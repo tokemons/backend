@@ -1,0 +1,262 @@
+# Event Bus Architecture
+
+## Overview
+
+In-process async event bus for decoupled cross-module communication. Not a message queue — all handlers execute within the same process and the same database transaction as the emitter.
+
+## Design Principles
+
+1. **Same-transaction**: handlers receive the same `AsyncSession` as the emitter; if any handler fails, the entire transaction rolls back
+2. **In-process**: no external infrastructure (Redis, RabbitMQ), just Python async
+3. **Type-safe**: events are dataclasses with typed fields
+4. **Startup registration**: handlers are registered when the app starts, not dynamically at runtime
+
+## EventBus API
+
+```python
+from dataclasses import dataclass
+from typing import Any, Callable, Coroutine
+from sqlalchemy.ext.asyncio import AsyncSession
+
+type EventHandler[E] = Callable[[E, AsyncSession], Coroutine[Any, Any, None]]
+
+class EventBus:
+    _handlers: dict[type, list[EventHandler]]
+
+    def __init__(self) -> None:
+        self._handlers = {}
+
+    def subscribe[E](self, event_type: type[E], handler: EventHandler[E]) -> None:
+        """Register a handler for an event type."""
+        self._handlers.setdefault(event_type, []).append(handler)
+
+    async def emit[E](self, event: E, session: AsyncSession) -> None:
+        """Emit an event, calling all registered handlers in order.
+
+        All handlers run in the same session/transaction.
+        If any handler raises, the exception propagates and the
+        calling code's transaction will roll back.
+        """
+        handlers = self._handlers.get(type(event), [])
+        for handler in handlers:
+            await handler(event, session)
+```
+
+## Event Types
+
+### Game Events
+
+```python
+@dataclass(frozen=True)
+class CreatureCaptured:
+    character_id: UUID
+    creature_id: UUID
+    species_id: UUID
+    map_id: UUID | None
+    is_shiny: bool
+
+@dataclass(frozen=True)
+class CreatureDefeated:
+    character_id: UUID
+    creature_id: UUID
+    species_id: UUID
+    battle_id: UUID
+
+@dataclass(frozen=True)
+class CreatureLevelUp:
+    character_id: UUID
+    creature_id: UUID
+    species_id: UUID
+    old_level: int
+    new_level: int
+
+@dataclass(frozen=True)
+class CreatureEvolved:
+    character_id: UUID
+    creature_id: UUID
+    from_species_id: UUID
+    to_species_id: UUID
+
+@dataclass(frozen=True)
+class BattleCompleted:
+    battle_id: UUID
+    winner_character_id: UUID
+    loser_character_id: UUID
+    battle_type: str  # "pvp", "pve", "wild"
+
+@dataclass(frozen=True)
+class PvPBattleWon:
+    character_id: UUID
+    opponent_character_id: UUID
+    battle_id: UUID
+
+@dataclass(frozen=True)
+class TrainerDefeated:
+    character_id: UUID
+    npc_id: UUID
+    battle_id: UUID
+
+@dataclass(frozen=True)
+class TradeCompleted:
+    initiator_character_id: UUID
+    partner_character_id: UUID
+    trade_id: UUID
+```
+
+### Map Events
+
+```python
+@dataclass(frozen=True)
+class ZoneEntered:
+    character_id: UUID
+    map_id: UUID
+    x: int
+    y: int
+
+@dataclass(frozen=True)
+class MapVisited:
+    character_id: UUID
+    map_id: UUID
+```
+
+### Item Events
+
+```python
+@dataclass(frozen=True)
+class ItemAcquired:
+    character_id: UUID
+    item_template_id: UUID
+    quantity: int
+    source: str  # "shop", "quest", "trade", "drop"
+
+@dataclass(frozen=True)
+class ItemUsed:
+    character_id: UUID
+    item_template_id: UUID
+    target_creature_id: UUID | None
+```
+
+### NPC Events
+
+```python
+@dataclass(frozen=True)
+class NPCTalkedTo:
+    character_id: UUID
+    npc_id: UUID
+```
+
+## Handler Registration
+
+Handlers are registered at application startup in the app factory.
+
+```python
+# src/core/events/registry.py
+
+def register_event_handlers(event_bus: EventBus) -> None:
+    """Register all event handlers at startup."""
+
+    # Quest triggers
+    event_bus.subscribe(CreatureCaptured, handle_quest_creature_captured)
+    event_bus.subscribe(CreatureDefeated, handle_quest_creature_defeated)
+    event_bus.subscribe(CreatureLevelUp, handle_quest_creature_level_up)
+    event_bus.subscribe(BattleCompleted, handle_quest_battle_completed)
+    event_bus.subscribe(PvPBattleWon, handle_quest_pvp_win)
+    event_bus.subscribe(TrainerDefeated, handle_quest_trainer_defeated)
+    event_bus.subscribe(TradeCompleted, handle_quest_trade_completed)
+    event_bus.subscribe(ZoneEntered, handle_quest_zone_entered)
+    event_bus.subscribe(MapVisited, handle_quest_map_visited)
+    event_bus.subscribe(ItemAcquired, handle_quest_item_acquired)
+    event_bus.subscribe(ItemUsed, handle_quest_item_used)
+    event_bus.subscribe(NPCTalkedTo, handle_quest_npc_talked)
+
+    # Currency rewards
+    event_bus.subscribe(PvPBattleWon, handle_pvp_victory_reward)
+    event_bus.subscribe(BattleCompleted, handle_pve_completion_reward)
+
+    # Tournament integration
+    event_bus.subscribe(BattleCompleted, handle_tournament_battle_result)
+```
+
+## Transactional Integrity
+
+### Same Session, Same Transaction
+
+```python
+# In a route handler
+async with db_session_maker as session:
+    battle_service = BattleService(session)
+
+    # Battle ends, winner determined
+    result = await battle_service.resolve_turn(battle_id, actions)
+
+    if result.battle_ended:
+        # Emit event — handlers run in the SAME session
+        await event_bus.emit(
+            BattleCompleted(
+                battle_id=battle_id,
+                winner_character_id=result.winner_id,
+                loser_character_id=result.loser_id,
+                battle_type="pvp",
+            ),
+            session,
+        )
+        # Quest progress, currency rewards, tournament advancement
+        # all happened inside the same transaction
+
+    await session.commit()  # One commit for everything
+```
+
+### Error Handling
+
+If a handler raises an exception:
+1. The exception propagates to the route handler
+2. The `async with` block exits with an exception
+3. `AsyncSession.__aexit__` rolls back the transaction
+4. All changes from all handlers are undone
+5. The route returns an error response
+
+This guarantees atomicity: either all side effects happen, or none do.
+
+### Handler Implementation Pattern
+
+```python
+async def handle_quest_creature_captured(event: CreatureCaptured, session: AsyncSession) -> None:
+    """Process quest triggers for creature capture events."""
+    trigger_service = QuestTriggerService(session)
+    await trigger_service.process_event(
+        event_type="creature_capture",
+        character_id=event.character_id,
+        conditions={"species_id": str(event.species_id)},
+    )
+```
+
+## EventBus Lifecycle
+
+```python
+# src/core/asgi.py
+def get_app() -> FastAPIWrapper:
+    container = Container()
+
+    event_bus = EventBus()
+    register_event_handlers(event_bus)
+
+    # Make event_bus available via DI
+    container.event_bus = providers.Object(event_bus)
+
+    app = FastAPIWrapper(...)
+    app.container = container
+    ...
+```
+
+The EventBus is a singleton, created once at startup and shared across all requests via the DI container.
+
+## When to Use Events vs Direct Calls
+
+| Scenario | Use | Rationale |
+|----------|-----|-----------|
+| Quest completion + grant rewards | Direct call | Single caller, clear dependency |
+| Character creation + starting currency | Direct call | Sequential steps, one module |
+| Battle completed + quest progress + currency reward + tournament update | Event bus | Multiple independent listeners |
+| Creature captured + quest trigger + daily challenge | Event bus | Cross-cutting concern |
+| Creature evolved (just update species) | Direct call | Single operation, no listeners |
+| Item acquired from any source + quest trigger | Event bus | Multiple sources emit same event |
