@@ -108,6 +108,7 @@ external = [ "WPS" ]
   "S404", # subprocess calls are for tests
   "S603", # do not require `shell=True`
   "S607", # partial executable paths
+  "PLR2004", # magic values in test assertions
 ]
 "plugins/*.py" = [
   "S603", # subprocess calls for plugin CLI

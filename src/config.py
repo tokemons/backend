@@ -50,6 +50,96 @@ class RateLimitSettings(BaseModel):
     burst_size: int = 10
 
 
+class JWTSettings(BaseModel):
+    secret: SecretStr = SecretStr("dev-secret-change-in-production")
+    algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
+    access_token_ttl_minutes: int = 30
+    refresh_token_ttl_days: int = 7
+    cookie_secure: bool = True
+    cookie_samesite: Literal["strict", "lax", "none"] = "lax"
+
+
+class TonSettings(BaseModel):
+    network: Literal["mainnet", "testnet"] = "mainnet"
+    allowed_domains: list[str] = []
+    proof_ttl_seconds: int = 300
+    base_breeding_fee_nanoton: int = 500_000_000
+
+
+class TelegramSettings(BaseModel):
+    bot_token: SecretStr = SecretStr("")
+    auth_ttl_seconds: int = 300
+
+
+class EconomyCostSettings(BaseModel):
+    breeding_base: int = 100
+    evolution_base: int = 50
+    tournament_entry: int = 100
+    craft_common: int = 10
+    craft_uncommon: int = 25
+    craft_rare: int = 50
+    craft_epic: int = 100
+    craft_legendary: int = 250
+    marketplace_fee_percent: int = 5
+    move_relearn: int = 20
+    name_change: int = 50
+
+
+class EconomyRewardSettings(BaseModel):
+    pvp_victory: int = 10
+    pve_completion: int = 5
+    quest_reward: int = 20
+    daily_challenge: int = 15
+    weekly_challenge: int = 100
+    first_catch_daily: int = 5
+    tournament_1st: int = 500
+    tournament_2nd: int = 250
+    tournament_3rd: int = 125
+    tournament_top_8: int = 50
+    achievement_bronze: int = 10
+    achievement_silver: int = 25
+    achievement_gold: int = 50
+    achievement_platinum: int = 100
+    gym_badge: int = 50
+    elite_four_victory: int = 200
+
+
+class EconomySettings(BaseModel):
+    starting_gold: int = 500
+    starting_tokecoin: int = 500
+    cost: EconomyCostSettings = EconomyCostSettings()
+    reward: EconomyRewardSettings = EconomyRewardSettings()
+
+
+class GameSettings(BaseModel):
+    max_party_size: int = 6
+    max_move_slots: int = 4
+    max_iv_value: int = 31
+    max_ev_per_stat: int = 252
+    max_ev_total: int = 510
+    shiny_rate_base: int = 4096
+    critical_hit_base_rate: float = 0.0417
+    critical_hit_high_rate: float = 0.125
+    critical_hit_multiplier: float = 1.5
+    stab_multiplier: float = 1.5
+    weather_duration_turns: int = 5
+    max_breed_count: int = 7
+    auction_min_duration_hours: int = 12
+    auction_max_duration_hours: int = 48
+    tournament_min_participants: int = 2
+    tournament_max_participants: int = 256
+    happiness_evolution_threshold: int = 220
+    happiness_default_wild: int = 70
+    happiness_default_egg: int = 120
+    auction_settlement_batch_size: int = 100
+    tournament_match_timeout_minutes: int = 30
+    tournament_forfeit_no_show_minutes: int = 10
+
+
+class SpriteSettings(BaseModel):
+    base_url: str = ""
+
+
 class Config(BaseSettings):
     root_dir: Path = Path(__file__).parent.parent.resolve()
     logging_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
@@ -62,6 +152,12 @@ class Config(BaseSettings):
     sentry: SentrySettings = SentrySettings()
     cors: CORSSettings = CORSSettings()
     rate_limit: RateLimitSettings = RateLimitSettings()
+    jwt: JWTSettings = JWTSettings()
+    ton: TonSettings = TonSettings()
+    telegram: TelegramSettings = TelegramSettings()
+    economy: EconomySettings = EconomySettings()
+    game: GameSettings = GameSettings()
+    sprites: SpriteSettings = SpriteSettings()
 
     model_config = SettingsConfigDict(
         env_file=f"{root_dir}/.env",
