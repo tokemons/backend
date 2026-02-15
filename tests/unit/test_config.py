@@ -17,7 +17,7 @@ from src.config import (
 class TestJWTSettings:
     def test_defaults(self) -> None:
         s = JWTSettings()
-        assert s.secret == SecretStr("dev-secret-change-in-production")
+        assert s.secret == SecretStr("dev-secret-change-in-production!")
         assert s.algorithm == "HS256"
         assert s.access_token_ttl_minutes == 30
         assert s.refresh_token_ttl_days == 7

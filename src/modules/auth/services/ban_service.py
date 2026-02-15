@@ -3,7 +3,6 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.exceptions import NotFoundError
 from src.modules.auth.models import User
 from src.modules.auth.repositories import UserRepository
 
@@ -13,20 +12,13 @@ class BanService:
         self._session = session
         self._user_repo = user_repo
 
-    async def _get_user(self, user_id: uuid.UUID) -> User:
-        user = await self._user_repo.get_by_id(user_id)
-        if user is None:
-            msg = "User not found"
-            raise NotFoundError(msg)
-        return user
-
     async def ban_user(
         self,
         user_id: uuid.UUID,
         reason: str,
         duration_hours: int | None = None,
     ) -> User:
-        user = await self._get_user(user_id)
+        user = await self._user_repo.get_by_id_or_raise(user_id)
 
         user.is_banned = True
         user.ban_reason = reason
@@ -37,7 +29,7 @@ class BanService:
         return user
 
     async def unban_user(self, user_id: uuid.UUID) -> User:
-        user = await self._get_user(user_id)
+        user = await self._user_repo.get_by_id_or_raise(user_id)
 
         user.is_banned = False
         user.banned_until = None

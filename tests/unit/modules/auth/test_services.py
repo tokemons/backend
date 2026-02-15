@@ -291,7 +291,7 @@ class TestRBACService:
         user_repo = AsyncMock()
         role_repo = AsyncMock()
         role_repo.get_by_slug.return_value = role
-        user_repo.get_by_id.return_value = user
+        user_repo.get_by_id_or_raise.return_value = user
 
         service = RBACService(mock_session, user_repo=user_repo, role_repo=role_repo)
 
@@ -312,7 +312,7 @@ class TestRBACService:
         user_repo = AsyncMock()
         role_repo = AsyncMock()
         role_repo.get_by_slug.return_value = role
-        user_repo.get_by_id.return_value = user
+        user_repo.get_by_id_or_raise.return_value = user
 
         service = RBACService(mock_session, user_repo=user_repo, role_repo=role_repo)
 
@@ -372,7 +372,7 @@ class TestRBACService:
         user = self._make_user(roles=[role])
 
         user_repo = AsyncMock()
-        user_repo.get_by_id.return_value = user
+        user_repo.get_by_id_or_raise.return_value = user
 
         service = RBACService(mock_session, user_repo=user_repo, role_repo=AsyncMock())
 
@@ -395,7 +395,7 @@ class TestBanService:
         user = self._make_user()
 
         user_repo = AsyncMock()
-        user_repo.get_by_id.return_value = user
+        user_repo.get_by_id_or_raise.return_value = user
 
         service = BanService(mock_session, user_repo=user_repo)
 
@@ -410,7 +410,7 @@ class TestBanService:
         user = self._make_user()
 
         user_repo = AsyncMock()
-        user_repo.get_by_id.return_value = user
+        user_repo.get_by_id_or_raise.return_value = user
 
         service = BanService(mock_session, user_repo=user_repo)
 
@@ -423,7 +423,7 @@ class TestBanService:
 
     async def test_ban_user_not_found(self, mock_session: AsyncMock) -> None:
         user_repo = AsyncMock()
-        user_repo.get_by_id.return_value = None
+        user_repo.get_by_id_or_raise.side_effect = NotFoundError("User not found")
 
         service = BanService(mock_session, user_repo=user_repo)
 
@@ -437,7 +437,7 @@ class TestBanService:
         user.banned_until = datetime.now(tz=UTC) + timedelta(hours=24)
 
         user_repo = AsyncMock()
-        user_repo.get_by_id.return_value = user
+        user_repo.get_by_id_or_raise.return_value = user
 
         service = BanService(mock_session, user_repo=user_repo)
 
@@ -450,7 +450,7 @@ class TestBanService:
 
     async def test_unban_user_not_found(self, mock_session: AsyncMock) -> None:
         user_repo = AsyncMock()
-        user_repo.get_by_id.return_value = None
+        user_repo.get_by_id_or_raise.side_effect = NotFoundError("User not found")
 
         service = BanService(mock_session, user_repo=user_repo)
 

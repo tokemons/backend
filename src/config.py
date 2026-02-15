@@ -51,7 +51,7 @@ class RateLimitSettings(BaseModel):
 
 
 class JWTSettings(BaseModel):
-    secret: SecretStr = SecretStr("dev-secret-change-in-production")
+    secret: SecretStr = SecretStr("dev-secret-change-in-production!")
     algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
     access_token_ttl_minutes: int = 30
     refresh_token_ttl_days: int = 7

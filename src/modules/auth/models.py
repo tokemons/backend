@@ -1,10 +1,11 @@
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import BigInteger, ForeignKey, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from src.core.exceptions import ForbiddenError
 from src.db.base import SAModel
 
 
@@ -116,3 +117,18 @@ class User(SAModel):
                     seen.add(slug)
                     result.append(slug)
         return result
+
+    def clear_expired_ban(self) -> bool:
+        """Clear ban if temporary and expired. Returns True if ban was cleared.
+
+        Raises ForbiddenError if user is actively banned.
+        """
+        if not self.is_banned:
+            return False
+        if self.banned_until is not None and self.banned_until <= datetime.now(tz=UTC):
+            self.is_banned = False
+            self.banned_until = None
+            self.ban_reason = None
+            return True
+        msg = f"User is banned: {self.ban_reason}"
+        raise ForbiddenError(msg)

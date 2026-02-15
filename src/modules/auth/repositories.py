@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from src.core.exceptions import NotFoundError
 from src.core.types.repositories import BaseRepository
 from src.modules.auth.dto import UserCreateDTO, UserReadDTO
 from src.modules.auth.models import Permission, Role, User
@@ -23,6 +24,13 @@ class UserRepository(BaseRepository[User, UserCreateDTO, UserReadDTO]):
         query = select(User).where(User.id == user_id).options(*_user_eager_options)
         result = await self._session.execute(query)
         return result.scalar_one_or_none()
+
+    async def get_by_id_or_raise(self, user_id: uuid.UUID) -> User:
+        user = await self.get_by_id(user_id)
+        if user is None:
+            msg = "User not found"
+            raise NotFoundError(msg)
+        return user
 
     async def get_by_public_key(self, public_key: str) -> User | None:
         query = select(User).where(User.public_key == public_key).options(*_user_eager_options)
@@ -46,6 +54,11 @@ class RoleRepository:
 
     async def get_by_slug(self, slug: str) -> Role | None:
         query = select(Role).where(Role.slug == slug).options(selectinload(Role.permissions))
+        result = await self._session.execute(query)
+        return result.scalar_one_or_none()
+
+    async def get_by_id(self, role_id: uuid.UUID) -> Role | None:
+        query = select(Role).where(Role.id == role_id).options(selectinload(Role.permissions))
         result = await self._session.execute(query)
         return result.scalar_one_or_none()
 

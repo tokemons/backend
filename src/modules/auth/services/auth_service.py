@@ -1,10 +1,9 @@
 import uuid
-from datetime import UTC, datetime
 
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.exceptions import AuthenticationError, ForbiddenError
+from src.core.exceptions import AuthenticationError
 from src.modules.auth.dto import TelegramAuthRequest, TokenResponse, TonProofRequest, UserCreateDTO
 from src.modules.auth.models import User
 from src.modules.auth.repositories import UserRepository
@@ -104,19 +103,8 @@ class AuthService:
         return user
 
     async def _handle_ban_status(self, user: User) -> None:
-        if not user.is_banned:
-            return
-
-        # Auto-expire temporary bans (BR-AUTH-014)
-        if user.banned_until is not None and user.banned_until <= datetime.now(tz=UTC):
-            user.is_banned = False
-            user.banned_until = None
-            user.ban_reason = None
+        if user.clear_expired_ban():
             await self._session.flush()
-            return
-
-        msg = f"User is banned: {user.ban_reason}"
-        raise ForbiddenError(msg)
 
     def _issue_tokens(self, user: User, response: Response) -> TokenResponse:
         permissions = user.permission_slugs
