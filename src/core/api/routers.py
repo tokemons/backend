@@ -9,10 +9,6 @@ from src.db.session import AsyncSessionMaker
 
 __all__ = ("router", "v1_router")
 
-# Version 1 API router
-# Add your module routers here, e.g.:
-# from src.modules.users import router as users_router
-# v1_router.include_router(users_router)
 v1_router = APIRouter(prefix="/v1")
 
 

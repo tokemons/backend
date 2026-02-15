@@ -152,10 +152,3 @@ async def api_client(test_app: "FastAPIWrapper") -> AsyncGenerator[AsyncClient]:
     async with AsyncClient(transport=transport, base_url="http://0.0.0.0/") as client:
         yield client
     test_app.container.db_session_maker.reset_override()
-
-
-# Module fixtures - add your module-specific fixtures here
-# Example:
-# @pytest.fixture
-# def user_repository(session: AsyncSession) -> UserRepository:
-#     return UserRepository(session)

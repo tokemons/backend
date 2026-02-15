@@ -102,9 +102,10 @@ ignore = [
 external = [ "WPS" ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*.py" = [
+"tests/**/*.py" = [
   "S101", # asserts
   "S105", # hardcoded passwords
+  "S106", # hardcoded password arguments
   "S404", # subprocess calls are for tests
   "S603", # do not require `shell=True`
   "S607", # partial executable paths
