@@ -13,6 +13,7 @@ from starlette.middleware.cors import CORSMiddleware
 from src.config import settings
 from src.core.api import core_router
 from src.core.dependencies.containers import Container
+from src.core.events.registry import register_event_handlers
 from src.core.exceptions import AppError
 from src.core.middleware import InMemoryRateLimiter, RateLimitMiddleware, RequestIDMiddleware
 
@@ -84,6 +85,7 @@ async def generic_exception_handler(request: Request, exc: Exception) -> JSONRes
 
 def get_app() -> FastAPIWrapper:
     container = Container()
+    register_event_handlers(container.event_bus())
 
     if sentry_dsn := settings.sentry.dsn.get_secret_value():
         sentry_init(
