@@ -1,99 +1,73 @@
-# Architecture Overview
+# Architecture Documentation
 
 Tokemons API — game server in Pokemon style with multi-auth (TON wallet + Telegram), 15 modules, 214 business rules, 156 endpoints.
 
-## Tech Stack
-
-- **Framework**: FastAPI + Uvicorn (async ASGI)
-- **ORM**: SQLAlchemy 2.0 async (asyncpg driver)
-- **Database**: PostgreSQL 15+
-- **DI**: dependency-injector (DeclarativeContainer, wired to `src` package)
-- **Validation**: Pydantic v2 (BaseSettings for config, BaseDTO for data transfer)
-- **Migrations**: Alembic (async, autogenerate)
-- **Auth**: JWT (access + refresh tokens, HTTP-only cookies)
-- **Real-time**: WebSocket (battles, trades)
-- **Monitoring**: Sentry (asyncio, asyncpg, SQLAlchemy, loguru integrations)
-- **Logging**: Loguru with request_id context binding
-
-## Architecture Documents
+## Documents
 
 | Document | Description |
 |----------|-------------|
-| [database.md](database.md) | ER-map (~35 tables), cascade strategy, index strategy, JSONB usage |
-| [modules.md](modules.md) | Module dependency graph, service communication patterns, implementation order |
-| [auth.md](auth.md) | JWT flow, FastAPI dependencies, RBAC, permission guards, token lifecycle |
-| [events.md](events.md) | In-process async event bus, event types, transactional integrity |
-| [websocket.md](websocket.md) | Single WS endpoint, connection management, battle/trade sessions |
-| [transactions.md](transactions.md) | Transaction boundaries, session management, savepoints |
-| [configuration.md](configuration.md) | Config extension, env naming, game balance settings |
-| [testing.md](testing.md) | Fixture hierarchy, cross-module tests, mock strategy |
-| [trade-offs.md](trade-offs.md) | Key architectural decisions and their rationale |
+| [overview.md](overview.md) | System context (C4), design principles, tech stack, directory structure, request lifecycle |
+| [database.md](database.md) | ER diagram (~35 tables), cascade strategy, index strategy, JSONB usage, migrations |
+| [modules.md](modules.md) | Tier system, dependency graph, communication patterns, implementation order |
+| [auth-and-security.md](auth-and-security.md) | TON/Telegram auth flows, JWT lifecycle, RBAC, ban system, threat model |
+| [real-time.md](real-time.md) | WebSocket endpoint, connection manager, message protocol, battle/trade sessions |
+| [transactions-and-sessions.md](transactions-and-sessions.md) | Session lifecycle, flush vs commit, savepoints, WebSocket transaction pattern |
+| [event-system.md](event-system.md) | In-process event bus, event catalog, handler registration, transactional integrity |
+| [configuration.md](configuration.md) | Pydantic BaseSettings, full env vars reference, game balance tuning tables |
+| [testing.md](testing.md) | Test structure, fixture hierarchy, mock strategy, CI pipeline |
+| [observability.md](observability.md) | Loguru logging, request tracing, Sentry integration, health checks, error format |
 
-## Module Tiers
+## Architecture Decision Records
 
-The system is organized into 4 dependency tiers:
+All significant architectural decisions are documented as ADRs in [adr/](adr/README.md).
 
-```
-Tier 0 — Foundational (no game-domain dependencies)
-├── auth (users, roles, permissions, JWT, RBAC)
-├── creature_species (reference data: species, abilities, types)
-├── maps (maps, portals, collision, weather)
-└── items (item templates)
+| ADR | Title | Status |
+|-----|-------|--------|
+| [001](adr/001-in-memory-battle-state.md) | In-Memory Battle State | Accepted |
+| [002](adr/002-single-websocket-endpoint.md) | Single WebSocket Endpoint | Accepted |
+| [003](adr/003-hybrid-event-communication.md) | Hybrid Event Communication | Accepted |
+| [004](adr/004-computed-stats-storage.md) | Computed Stats Storage | Accepted |
+| [005](adr/005-balance-plus-audit-log.md) | Balance Field + Audit Log | Accepted |
+| [006](adr/006-jsonb-vs-normalized.md) | JSONB vs Normalized Tables | Accepted |
+| [007](adr/007-in-process-event-bus.md) | In-Process Event Bus | Accepted |
+| [008](adr/008-cookie-based-jwt.md) | Cookie-Based JWT | Accepted |
+| [009](adr/009-permissions-in-jwt-claims.md) | Permissions in JWT Claims | Accepted |
+| [010](adr/010-one-session-per-request.md) | One AsyncSession per Request | Accepted |
+| [011](adr/011-rate-limiter-strategy.md) | Rate Limiter Strategy | Proposed |
+| [012](adr/012-dependency-injection-approach.md) | Dependency Injection Approach | Proposed |
+| [013](adr/013-pagination-bounds.md) | Pagination Bounds | Proposed |
+| [014](adr/014-jsonb-condition-semantics.md) | JSONB Condition Semantics | Proposed |
+| [015](adr/015-stat-recalculation.md) | Stat Recalculation Strategy | Proposed |
+| [016](adr/016-breeding-fee-model.md) | Breeding Fee Model | Proposed |
+| [017](adr/017-lazy-engine-initialization.md) | Lazy Engine Initialization | Proposed |
 
-Tier 1 — Character Layer (depends on Tier 0)
-├── characters (player characters, position, rebate accounts)
-├── currency (accounts, transactions, economy config)
-└── npcs (NPCs, dialogue trees, quest indicators)
+## Quick Reference
 
-Tier 2 — Game Objects (depends on Tier 0-1)
-├── player_creatures (creature instances, party, moves, starters)
-├── inventory (player item ownership, use effects)
-└── wild_encounters (spawn zones, encounter triggers)
+### Key Patterns
 
-Tier 3 — Workflows (depends on Tier 0-2)
-├── battles (turn-based PVP/PVE combat, WebSocket)
-├── evolution (trigger-based species change)
-├── breeding (eggs, hatching, on-chain breeding)
-├── quests (templates, steps, triggers, rewards)
-├── economy (shops, trading, auctions)
-└── tournaments (brackets, matches, prizes)
-```
+- **Route handler = transaction boundary**: one `AsyncSession` per request, one `commit()` at the end
+- **Services never commit**: `flush()` only, route handler owns the commit
+- **BaseRepository[Model, CreateDTO, ReadDTO]**: generic CRUD with `get_all()`, `get_paginated()`, `save()`
+- **PaginatedResponse[T]**: standard list response with `items`, `total`, `limit`, `offset`, `has_more`
+- **Custom exceptions**: `AppError` → `NotFoundError`, `ConflictError`, `ValidationError`, `RateLimitExceededError`
+- **Request ID**: UUID per request, bound to loguru, returned in `X-Request-ID` header
 
-## Key Patterns
-
-- **Route handler = transaction boundary**: one `async with db_session_maker` per request, one `await session.commit()` at the end
-- **Services take AsyncSession**: instantiated in route handlers, share the same session for atomicity
-- **BaseRepository[Model, CreateDTO, ReadDTO]**: generic data access with `get_all()`, `get_paginated()`, `save()`, `save_bulk()`
-- **PaginatedResponse[T]**: standard wrapper for list endpoints with `items`, `total`, `limit`, `offset`, `has_more`
-- **Custom exceptions**: `AppError`, `NotFoundError`, `ConflictError`, `ValidationError`, `RateLimitExceededError`
-- **Request ID middleware**: UUID per request, bound to loguru context, returned in `X-Request-ID` header
-- **Rate limiting**: token bucket algorithm, per-IP, configurable via `RATE_LIMIT__*` env vars
-
-## Directory Structure
+### Module Tiers
 
 ```
-src/
-├── config.py                    # Pydantic BaseSettings with nested models
-├── core/
-│   ├── api/
-│   │   ├── __init__.py          # core_router export
-│   │   └── routers.py           # v1_router + module registration
-│   ├── asgi.py                  # FastAPI app factory, middleware, exception handlers
-│   ├── dependencies/
-│   │   └── containers.py        # DI container (dependency-injector)
-│   ├── exceptions.py            # Custom exception hierarchy
-│   ├── middleware/
-│   │   ├── rate_limit.py        # Token bucket rate limiter
-│   │   └── request_id.py        # Request ID generation + loguru binding
-│   └── types/
-│       ├── dto.py               # BaseDTO, PaginatedResponse
-│       └── repositories.py      # BaseRepository, PaginatedResult
-├── db/
-│   ├── base.py                  # SAModel (DeclarativeBase with PG naming conventions)
-│   └── session.py               # AsyncSessionMaker (engine + sessionmaker)
-└── modules/                     # Feature modules (see modules.md)
-    ├── auth/
-    ├── characters/
-    ├── creature_species/
-    ├── ...
+Tier 0 — Foundational: auth, creature_species, maps, items
+Tier 1 — Character:    characters, currency, npcs
+Tier 2 — Game Objects: player_creatures, inventory, wild_encounters
+Tier 3 — Workflows:    battles, evolution, breeding, quests, economy, tournaments
+```
+
+### Commands
+
+```bash
+make                # fmt, lint, db, test
+make ci             # full CI pipeline
+uv run pytest -k unit -v
+uv run pytest -k integration -v
+uv run alembic upgrade head
+uv run uvicorn main:app --host 0.0.0.0 --port 8000
 ```

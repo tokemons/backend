@@ -1,15 +1,37 @@
-# Event Bus Architecture
+# Event System
+
+In-process async event bus for decoupled cross-module communication. See [ADR-003](adr/003-hybrid-event-communication.md) for the hybrid communication decision and [ADR-007](adr/007-in-process-event-bus.md) for why the bus is in-process.
 
 ## Overview
 
-In-process async event bus for decoupled cross-module communication. Not a message queue — all handlers execute within the same process and the same database transaction as the emitter.
+```mermaid
+graph LR
+    subgraph "Emitter (e.g., BattleService)"
+        E[emit BattleCompleted]
+    end
 
-## Design Principles
+    subgraph "EventBus"
+        D{Dispatch}
+    end
 
-1. **Same-transaction**: handlers receive the same `AsyncSession` as the emitter; if any handler fails, the entire transaction rolls back
-2. **In-process**: no external infrastructure (Redis, RabbitMQ), just Python async
-3. **Type-safe**: events are dataclasses with typed fields
-4. **Startup registration**: handlers are registered when the app starts, not dynamically at runtime
+    subgraph "Handlers (same transaction)"
+        H1[Quest Progress]
+        H2[Currency Reward]
+        H3[Tournament Update]
+    end
+
+    E --> D
+    D --> H1
+    D --> H2
+    D --> H3
+```
+
+### Design Principles
+
+1. **Same-transaction**: handlers receive the same `AsyncSession` as the emitter. If any handler fails, the entire transaction rolls back.
+2. **In-process**: no external infrastructure. Just Python async calls.
+3. **Type-safe**: events are frozen dataclasses with typed fields. Mypy validates handler signatures.
+4. **Startup registration**: handlers are registered when the app starts, not dynamically at runtime.
 
 ## EventBus API
 
@@ -31,9 +53,8 @@ class EventBus:
         self._handlers.setdefault(event_type, []).append(handler)
 
     async def emit[E](self, event: E, session: AsyncSession) -> None:
-        """Emit an event, calling all registered handlers in order.
+        """Emit an event. All handlers run in the same session/transaction.
 
-        All handlers run in the same session/transaction.
         If any handler raises, the exception propagates and the
         calling code's transaction will roll back.
         """
@@ -42,7 +63,7 @@ class EventBus:
             await handler(event, session)
 ```
 
-## Event Types
+## Event Catalog
 
 ### Game Events
 
@@ -145,9 +166,19 @@ class NPCTalkedTo:
     npc_id: UUID
 ```
 
+### Stat Events (proposed — see [ADR-015](adr/015-stat-recalculation.md))
+
+```python
+@dataclass(frozen=True)
+class CreatureStatsChanged:
+    creature_id: UUID
+    character_id: UUID
+    reason: str  # "level_up", "evolution", "ev_change", "held_item"
+```
+
 ## Handler Registration
 
-Handlers are registered at application startup in the app factory.
+Handlers are registered at application startup in the app factory:
 
 ```python
 # src/core/events/registry.py
@@ -177,42 +208,63 @@ def register_event_handlers(event_bus: EventBus) -> None:
     event_bus.subscribe(BattleCompleted, handle_tournament_battle_result)
 ```
 
+### EventBus Lifecycle
+
+```python
+# src/core/asgi.py
+def get_app() -> FastAPIWrapper:
+    container = Container()
+
+    event_bus = EventBus()
+    register_event_handlers(event_bus)
+
+    container.event_bus = providers.Object(event_bus)
+
+    app = FastAPIWrapper(...)
+    app.container = container
+    ...
+```
+
+The EventBus is a singleton, created once at startup and shared across all requests via the DI container.
+
 ## Transactional Integrity
 
 ### Same Session, Same Transaction
 
-```python
-# In a route handler
-async with db_session_maker as session:
-    battle_service = BattleService(session)
+```mermaid
+sequenceDiagram
+    participant R as Route Handler
+    participant BS as BattleService
+    participant EB as EventBus
+    participant QH as Quest Handler
+    participant CH as Currency Handler
+    participant TH as Tournament Handler
+    participant DB as PostgreSQL
 
-    # Battle ends, winner determined
-    result = await battle_service.resolve_turn(battle_id, actions)
+    R->>R: async with session
+    R->>BS: battle_service.resolve_turn()
+    BS->>DB: flush (battle_turn)
 
-    if result.battle_ended:
-        # Emit event — handlers run in the SAME session
-        await event_bus.emit(
-            BattleCompleted(
-                battle_id=battle_id,
-                winner_character_id=result.winner_id,
-                loser_character_id=result.loser_id,
-                battle_type="pvp",
-            ),
-            session,
-        )
-        # Quest progress, currency rewards, tournament advancement
-        # all happened inside the same transaction
+    BS->>EB: emit(BattleCompleted, session)
+    EB->>QH: handle_quest_battle_completed(event, session)
+    QH->>DB: flush (quest progress)
+    EB->>CH: handle_pve_completion_reward(event, session)
+    CH->>DB: flush (currency transaction)
+    EB->>TH: handle_tournament_battle_result(event, session)
+    TH->>DB: flush (tournament match)
 
-    await session.commit()  # One commit for everything
+    R->>DB: session.commit()
+    Note over R,DB: One commit for everything
 ```
 
 ### Error Handling
 
 If a handler raises an exception:
+
 1. The exception propagates to the route handler
 2. The `async with` block exits with an exception
 3. `AsyncSession.__aexit__` rolls back the transaction
-4. All changes from all handlers are undone
+4. **All** changes from **all** handlers are undone
 5. The route returns an error response
 
 This guarantees atomicity: either all side effects happen, or none do.
@@ -230,33 +282,23 @@ async def handle_quest_creature_captured(event: CreatureCaptured, session: Async
     )
 ```
 
-## EventBus Lifecycle
-
-```python
-# src/core/asgi.py
-def get_app() -> FastAPIWrapper:
-    container = Container()
-
-    event_bus = EventBus()
-    register_event_handlers(event_bus)
-
-    # Make event_bus available via DI
-    container.event_bus = providers.Object(event_bus)
-
-    app = FastAPIWrapper(...)
-    app.container = container
-    ...
-```
-
-The EventBus is a singleton, created once at startup and shared across all requests via the DI container.
-
-## When to Use Events vs Direct Calls
+## Events vs Direct Calls
 
 | Scenario | Use | Rationale |
 |----------|-----|-----------|
 | Quest completion + grant rewards | Direct call | Single caller, clear dependency |
-| Character creation + starting currency | Direct call | Sequential steps, one module |
-| Battle completed + quest progress + currency reward + tournament update | Event bus | Multiple independent listeners |
-| Creature captured + quest trigger + daily challenge | Event bus | Cross-cutting concern |
-| Creature evolved (just update species) | Direct call | Single operation, no listeners |
+| Character creation + starting currency | Direct call | Sequential steps, one consumer |
+| Creature evolved (update species) | Direct call | Single operation, no listeners |
+| Battle completed + quest + currency + tournament | Event bus | Multiple independent listeners |
+| Creature captured + quest + daily challenge | Event bus | Cross-cutting concern |
 | Item acquired from any source + quest trigger | Event bus | Multiple sources emit same event |
+
+## Scaling Considerations
+
+The in-process event bus works for a single server instance. When scaling to multiple instances:
+
+1. **Same-transaction handlers** continue using the in-process bus (quest progress, currency rewards)
+2. **Cross-instance notifications** (e.g., WebSocket messages to users on other servers) should use Redis Pub/Sub alongside the in-process bus
+3. The in-process bus is never replaced — it provides transactional guarantees that external message queues cannot
+
+See [ADR-007](adr/007-in-process-event-bus.md) for the full scaling boundary analysis.

@@ -1,273 +1,290 @@
-# Configuration Architecture
+# Configuration
 
-## Overview
+All configuration uses Pydantic `BaseSettings` with nested models. Environment variables use `__` as the nested delimiter. Every game-balance number is configurable via env vars with sensible defaults.
 
-All configuration uses Pydantic BaseSettings with nested models. Environment variables use `__` as nested delimiter. All game balance numbers are configurable via env vars with sensible defaults.
+## Config Class Hierarchy
 
-## Current Config Structure
+```mermaid
+classDiagram
+    class Config {
+        +Path root_dir
+        +str logging_level
+        +str environment
+        +str project_title
+        +DbSettings db
+        +SentrySettings sentry
+        +CORSSettings cors
+        +RateLimitSettings rate_limit
+        +JWTSettings jwt
+        +TonSettings ton
+        +TelegramSettings telegram
+        +EconomySettings economy
+        +GameSettings game
+        +SpriteSettings sprites
+    }
 
-```python
-# src/config.py (existing)
-class Config(BaseSettings):
-    root_dir: Path
-    logging_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
-    environment: str = "development"
-    project_title: str = "Tokemons API"
-    project_description: str = "Tokemons API"
+    class DbSettings {
+        +str host
+        +int port
+        +str name
+        +str username
+        +SecretStr password
+        +get_url() SecretStr
+    }
 
-    db: DbSettings
-    sentry: SentrySettings
-    cors: CORSSettings
-    rate_limit: RateLimitSettings
+    class SentrySettings {
+        +SecretStr dsn
+        +bool enable_tracing
+        +float traces_sample_rate
+        +float profiles_sample_rate
+    }
 
-    model_config = SettingsConfigDict(
-        env_nested_delimiter="__",
-        extra="ignore",
-    )
+    class CORSSettings {
+        +list allow_origins
+        +str allow_origin_regex
+        +bool allow_credentials
+        +list allow_methods
+        +list allow_headers
+        +int max_age
+    }
+
+    class RateLimitSettings {
+        +bool enabled
+        +int requests_per_minute
+        +int burst_size
+    }
+
+    class JWTSettings {
+        +SecretStr secret
+        +str algorithm
+        +int access_token_ttl_minutes
+        +int refresh_token_ttl_days
+        +bool cookie_secure
+        +str cookie_samesite
+    }
+
+    class TonSettings {
+        +str network
+        +list allowed_domains
+        +int proof_ttl_seconds
+        +int base_breeding_fee_nanoton
+    }
+
+    class TelegramSettings {
+        +SecretStr bot_token
+        +int auth_ttl_seconds
+    }
+
+    class EconomySettings {
+        +int starting_gold
+        +int starting_tokecoin
+        +EconomyCostSettings cost
+        +EconomyRewardSettings reward
+    }
+
+    class GameSettings {
+        +int max_party_size
+        +int max_move_slots
+        +float critical_hit_multiplier
+        +int auction_max_duration_hours
+        +int tournament_max_participants
+    }
+
+    Config --> DbSettings
+    Config --> SentrySettings
+    Config --> CORSSettings
+    Config --> RateLimitSettings
+    Config --> JWTSettings
+    Config --> TonSettings
+    Config --> TelegramSettings
+    Config --> EconomySettings
+    Config --> GameSettings
 ```
 
-## Extended Config Sections
+## Current Implementation
 
-The following sections should be added to `Config` as the modules are implemented:
-
-### JWT Settings
-
-```python
-class JWTSettings(BaseModel):
-    secret: SecretStr = SecretStr("change-me-in-production")
-    algorithm: str = "HS256"
-    access_token_ttl_minutes: int = 30
-    refresh_token_ttl_days: int = 7
-    cookie_secure: bool = True        # False for local dev
-    cookie_samesite: str = "lax"
-    cookie_domain: str | None = None  # None = current domain
-```
-
-```env
-JWT__SECRET=your-secret-key
-JWT__ALGORITHM=HS256
-JWT__ACCESS_TOKEN_TTL_MINUTES=30
-JWT__REFRESH_TOKEN_TTL_DAYS=7
-JWT__COOKIE_SECURE=true
-```
-
-### TON Settings
-
-```python
-class TonSettings(BaseModel):
-    network: str = "mainnet"                # mainnet or testnet
-    allowed_domains: list[str] = []         # domains for TON Connect
-    proof_ttl_seconds: int = 300            # proof payload expiration
-    base_breeding_fee_nanoton: int = 500_000_000  # 0.5 TON
-```
-
-```env
-TON__NETWORK=mainnet
-TON__ALLOWED_DOMAINS=["tokemons.io"]
-TON__PROOF_TTL_SECONDS=300
-TON__BASE_BREEDING_FEE_NANOTON=500000000
-```
-
-### Telegram Settings
-
-```python
-class TelegramSettings(BaseModel):
-    bot_token: SecretStr = SecretStr("")
-    auth_ttl_seconds: int = 300
-```
-
-```env
-TELEGRAM__BOT_TOKEN=123456:ABC-DEF
-TELEGRAM__AUTH_TTL_SECONDS=300
-```
-
-### Economy Settings
-
-All costs and rewards are configurable. Defaults allow immediate gameplay.
-
-```python
-class EconomyCostSettings(BaseModel):
-    breeding_base: int = 100
-    evolution_base: int = 50
-    tournament_entry: int = 100
-    craft_common: int = 10
-    craft_uncommon: int = 25
-    craft_rare: int = 50
-    craft_epic: int = 100
-    craft_legendary: int = 250
-    marketplace_fee_percent: int = 5
-    move_relearn: int = 20
-    name_change: int = 50
-
-class EconomyRewardSettings(BaseModel):
-    pvp_victory: int = 10
-    pve_completion: int = 5
-    quest_reward: int = 20
-    daily_challenge: int = 15
-    weekly_challenge: int = 100
-    tournament_1st: int = 500
-    tournament_2nd: int = 250
-    tournament_3rd: int = 125
-    tournament_top_8: int = 50
-    achievement_bronze: int = 10
-    achievement_silver: int = 25
-    achievement_gold: int = 50
-    achievement_platinum: int = 100
-    first_catch_daily: int = 5
-    gym_badge: int = 50
-    elite_four_victory: int = 200
-
-class EconomySettings(BaseModel):
-    starting_gold: int = 500
-    starting_tokecoin: int = 500
-    cost: EconomyCostSettings = EconomyCostSettings()
-    reward: EconomyRewardSettings = EconomyRewardSettings()
-```
-
-```env
-ECONOMY__STARTING_GOLD=500
-ECONOMY__STARTING_TOKECOIN=500
-ECONOMY__COST__BREEDING_BASE=100
-ECONOMY__COST__MARKETPLACE_FEE_PERCENT=5
-ECONOMY__REWARD__PVP_VICTORY=10
-ECONOMY__REWARD__TOURNAMENT_1ST=500
-```
-
-### Game Settings
-
-```python
-class GameSettings(BaseModel):
-    # Creatures
-    max_party_size: int = 6
-    max_move_slots: int = 4
-    max_iv_value: int = 31
-    max_ev_per_stat: int = 252
-    max_ev_total: int = 510
-    shiny_rate_base: int = 4096
-    max_catch_rate: int = 255
-    happiness_default_wild: int = 70
-    happiness_default_egg: int = 120
-    happiness_evolution_threshold: int = 220
-    max_breed_count: int = 7
-
-    # Battle
-    critical_hit_base_rate: float = 1 / 24
-    critical_hit_high_rate: float = 1 / 8
-    critical_hit_multiplier: float = 1.5
-    weather_duration_turns: int = 5
-    stab_multiplier: float = 1.5
-
-    # Auctions
-    auction_min_duration_hours: int = 12
-    auction_max_duration_hours: int = 48
-    auction_default_bid_increment: int = 1
-    auction_settlement_batch_size: int = 100
-
-    # Tournaments
-    tournament_min_participants: int = 2
-    tournament_max_participants: int = 256
-    tournament_match_timeout_minutes: int = 30
-    tournament_forfeit_no_show_minutes: int = 10
-```
-
-```env
-GAME__MAX_PARTY_SIZE=6
-GAME__SHINY_RATE_BASE=4096
-GAME__CRITICAL_HIT_MULTIPLIER=1.5
-GAME__AUCTION_MIN_DURATION_HOURS=12
-GAME__TOURNAMENT_MAX_PARTICIPANTS=256
-```
-
-### Sprite Settings
-
-```python
-class SpriteSettings(BaseModel):
-    base_url: str = ""  # S3/CDN base URL for sprite assets
-```
-
-```env
-SPRITES__BASE_URL=https://cdn.tokemons.io/sprites
-```
-
-## Full Config Class
+The existing `Config` class in `src/config.py`:
 
 ```python
 class Config(BaseSettings):
     root_dir: Path = Path(__file__).parent.parent.resolve()
     logging_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     environment: str = "development"
-
     project_title: str = "Tokemons API"
     project_description: str = "Tokemons API"
 
-    # Infrastructure
     db: DbSettings = DbSettings()
     sentry: SentrySettings = SentrySettings()
     cors: CORSSettings = CORSSettings()
     rate_limit: RateLimitSettings = RateLimitSettings()
 
-    # Auth
-    jwt: JWTSettings = JWTSettings()
-    ton: TonSettings = TonSettings()
-    telegram: TelegramSettings = TelegramSettings()
-
-    # Game
-    economy: EconomySettings = EconomySettings()
-    game: GameSettings = GameSettings()
-    sprites: SpriteSettings = SpriteSettings()
-
     model_config = SettingsConfigDict(
-        env_file=f"{root_dir}/.env",
-        env_file_encoding="utf-8",
-        case_sensitive=False,
-        validate_assignment=True,
         env_nested_delimiter="__",
         extra="ignore",
     )
 ```
 
-## Env Naming Convention
+Sections below (`jwt`, `ton`, `telegram`, `economy`, `game`, `sprites`) should be added to `Config` as modules are implemented.
 
-Pattern: `SECTION__SUBSECTION__FIELD`
+## Full Environment Variables Reference
 
-| Setting | Env Variable | Default |
-|---------|-------------|---------|
-| JWT secret | `JWT__SECRET` | (must set) |
-| Access token TTL | `JWT__ACCESS_TOKEN_TTL_MINUTES` | 30 |
-| TON network | `TON__NETWORK` | mainnet |
-| Breeding cost | `ECONOMY__COST__BREEDING_BASE` | 100 |
-| PVP reward | `ECONOMY__REWARD__PVP_VICTORY` | 10 |
-| Starting gold | `ECONOMY__STARTING_GOLD` | 500 |
-| Max party size | `GAME__MAX_PARTY_SIZE` | 6 |
-| Shiny rate | `GAME__SHINY_RATE_BASE` | 4096 |
-| DB host | `DB__HOST` | localhost |
-| CORS origins | `CORS__ALLOW_ORIGINS` | ["*"] |
-| Rate limit RPM | `RATE_LIMIT__REQUESTS_PER_MINUTE` | 60 |
+### Infrastructure
 
-## Usage in Code
+| Setting | Env Variable | Type | Default | Description |
+|---------|-------------|------|---------|-------------|
+| Logging level | `LOGGING_LEVEL` | str | `INFO` | Loguru log level |
+| Environment | `ENVIRONMENT` | str | `development` | deployment environment name |
+| DB host | `DB__HOST` | str | `localhost` | PostgreSQL host |
+| DB port | `DB__PORT` | int | `5432` | PostgreSQL port |
+| DB name | `DB__NAME` | str | `postgres` | Database name |
+| DB username | `DB__USERNAME` | str | `postgres` | Database user |
+| DB password | `DB__PASSWORD` | SecretStr | `postgres` | Database password |
+| Sentry DSN | `SENTRY__DSN` | SecretStr | `""` | Sentry error tracking DSN (empty = disabled) |
+| Sentry tracing | `SENTRY__ENABLE_TRACING` | bool | `true` | Enable Sentry performance tracing |
+| Sentry traces rate | `SENTRY__TRACES_SAMPLE_RATE` | float | `1.0` | Traces sample rate (0.0-1.0) |
+| CORS origins | `CORS__ALLOW_ORIGINS` | list | `["*"]` | Allowed CORS origins |
+| CORS credentials | `CORS__ALLOW_CREDENTIALS` | bool | `true` | Allow credentials in CORS |
+| CORS max age | `CORS__MAX_AGE` | int | `600` | Preflight cache duration (seconds) |
+| Rate limit enabled | `RATE_LIMIT__ENABLED` | bool | `true` | Enable rate limiting middleware |
+| Rate limit RPM | `RATE_LIMIT__REQUESTS_PER_MINUTE` | int | `60` | Requests per minute per IP |
+| Rate limit burst | `RATE_LIMIT__BURST_SIZE` | int | `10` | Token bucket burst size |
 
-```python
-from src.config import settings
+### Auth
 
-# Access any setting
-secret = settings.jwt.secret.get_secret_value()
-starting_gold = settings.economy.starting_gold
-max_party = settings.game.max_party_size
-breeding_cost = settings.economy.cost.breeding_base
+| Setting | Env Variable | Type | Default | Description |
+|---------|-------------|------|---------|-------------|
+| JWT secret | `JWT__SECRET` | SecretStr | — | JWT signing secret (must set in production) |
+| JWT algorithm | `JWT__ALGORITHM` | str | `HS256` | JWT signing algorithm |
+| Access token TTL | `JWT__ACCESS_TOKEN_TTL_MINUTES` | int | `30` | Access token lifetime (minutes) |
+| Refresh token TTL | `JWT__REFRESH_TOKEN_TTL_DAYS` | int | `7` | Refresh token lifetime (days) |
+| Cookie secure | `JWT__COOKIE_SECURE` | bool | `true` | HTTPS-only cookies |
+| Cookie SameSite | `JWT__COOKIE_SAMESITE` | str | `lax` | SameSite cookie policy |
+| TON network | `TON__NETWORK` | str | `mainnet` | TON network (mainnet/testnet) |
+| TON domains | `TON__ALLOWED_DOMAINS` | list | `[]` | Allowed TON Connect domains |
+| TON proof TTL | `TON__PROOF_TTL_SECONDS` | int | `300` | TON proof payload expiration |
+| TON breeding fee | `TON__BASE_BREEDING_FEE_NANOTON` | int | `500000000` | Base on-chain breeding fee (0.5 TON) |
+| Telegram bot token | `TELEGRAM__BOT_TOKEN` | SecretStr | `""` | Telegram bot token for auth verification |
+| Telegram auth TTL | `TELEGRAM__AUTH_TTL_SECONDS` | int | `300` | Telegram auth data expiration |
 
-# Scaling formulas reference config
-def calculate_breeding_cost(rarity_sum: int) -> int:
-    return settings.economy.cost.breeding_base * (2 ** (rarity_sum - 2))
+### Economy
 
-def calculate_evolution_cost(stage: int) -> int:
-    return settings.economy.cost.evolution_base * stage
-```
+| Setting | Env Variable | Type | Default | Description |
+|---------|-------------|------|---------|-------------|
+| Starting gold | `ECONOMY__STARTING_GOLD` | int | `500` | Gold granted on character creation |
+| Starting tokecoin | `ECONOMY__STARTING_TOKECOIN` | int | `500` | Tokecoin granted on character creation |
+| Breeding cost | `ECONOMY__COST__BREEDING_BASE` | int | `100` | Base breeding cost in gold |
+| Evolution cost | `ECONOMY__COST__EVOLUTION_BASE` | int | `50` | Base evolution cost in gold |
+| Tournament entry | `ECONOMY__COST__TOURNAMENT_ENTRY` | int | `100` | Tournament entry fee |
+| Marketplace fee % | `ECONOMY__COST__MARKETPLACE_FEE_PERCENT` | int | `5` | Auction marketplace fee percentage |
+| PVP reward | `ECONOMY__REWARD__PVP_VICTORY` | int | `10` | Gold reward for PVP victory |
+| PVE reward | `ECONOMY__REWARD__PVE_COMPLETION` | int | `5` | Gold reward for PVE completion |
+| Quest reward | `ECONOMY__REWARD__QUEST_REWARD` | int | `20` | Default quest completion reward |
+| Tournament 1st | `ECONOMY__REWARD__TOURNAMENT_1ST` | int | `500` | First place prize |
+| Tournament 2nd | `ECONOMY__REWARD__TOURNAMENT_2ND` | int | `250` | Second place prize |
+| Tournament 3rd | `ECONOMY__REWARD__TOURNAMENT_3RD` | int | `125` | Third place prize |
+
+### Game Mechanics
+
+| Setting | Env Variable | Type | Default | Description |
+|---------|-------------|------|---------|-------------|
+| Max party size | `GAME__MAX_PARTY_SIZE` | int | `6` | Maximum creatures in party |
+| Max move slots | `GAME__MAX_MOVE_SLOTS` | int | `4` | Maximum moves per creature |
+| Max IV value | `GAME__MAX_IV_VALUE` | int | `31` | Maximum individual value per stat |
+| Max EV per stat | `GAME__MAX_EV_PER_STAT` | int | `252` | Maximum effort value per stat |
+| Max EV total | `GAME__MAX_EV_TOTAL` | int | `510` | Maximum total effort values |
+| Shiny rate | `GAME__SHINY_RATE_BASE` | int | `4096` | 1/N chance of shiny encounter |
+| Critical hit rate | `GAME__CRITICAL_HIT_BASE_RATE` | float | `0.0417` | Base critical hit probability (1/24) |
+| Critical multiplier | `GAME__CRITICAL_HIT_MULTIPLIER` | float | `1.5` | Critical hit damage multiplier |
+| STAB multiplier | `GAME__STAB_MULTIPLIER` | float | `1.5` | Same-type attack bonus |
+| Weather duration | `GAME__WEATHER_DURATION_TURNS` | int | `5` | Weather effect duration in turns |
+| Max breed count | `GAME__MAX_BREED_COUNT` | int | `7` | Maximum breed count per creature |
+| Auction min hours | `GAME__AUCTION_MIN_DURATION_HOURS` | int | `12` | Minimum auction duration |
+| Auction max hours | `GAME__AUCTION_MAX_DURATION_HOURS` | int | `48` | Maximum auction duration |
+| Tournament min | `GAME__TOURNAMENT_MIN_PARTICIPANTS` | int | `2` | Minimum tournament participants |
+| Tournament max | `GAME__TOURNAMENT_MAX_PARTICIPANTS` | int | `256` | Maximum tournament participants |
+| Sprite base URL | `SPRITES__BASE_URL` | str | `""` | CDN base URL for sprite assets |
 
 ## Design Principles
 
 1. **No hardcoded game numbers**: every balance-affecting value comes from config
 2. **Sensible defaults**: the game works out of the box without any env vars set
-3. **SecretStr for secrets**: JWT secret, bot tokens, DB password — never logged
-4. **Nested delimiter `__`**: clear hierarchy in env vars
+3. **`SecretStr` for secrets**: JWT secret, bot tokens, DB password — never logged or serialized
+4. **Nested delimiter `__`**: clear hierarchy in env vars (e.g., `ECONOMY__COST__BREEDING_BASE`)
 5. **`extra="ignore"`**: unknown env vars don't crash the app
 6. **Per-environment overrides**: same defaults in dev, override in production via env
+
+## Extending Configuration
+
+To add a new config section:
+
+```python
+# 1. Define the settings model
+class MyFeatureSettings(BaseModel):
+    enabled: bool = True
+    timeout_seconds: int = 30
+    api_key: SecretStr = SecretStr("")
+
+# 2. Add to Config class
+class Config(BaseSettings):
+    ...
+    my_feature: MyFeatureSettings = MyFeatureSettings()
+
+# 3. Set via env vars
+# MY_FEATURE__ENABLED=false
+# MY_FEATURE__TIMEOUT_SECONDS=60
+# MY_FEATURE__API_KEY=secret-key
+
+# 4. Access in code
+from src.config import settings
+if settings.my_feature.enabled:
+    ...
+```
+
+## Game Balance Tuning Tables
+
+### Economy: Costs
+
+| Operation | Config Path | Default | Formula |
+|-----------|-----------|---------|---------|
+| Breeding | `economy.cost.breeding_base` | 100 | `base * 2^(rarity_sum - 2)` |
+| Evolution | `economy.cost.evolution_base` | 50 | `base * stage` |
+| Tournament entry | `economy.cost.tournament_entry` | 100 | flat |
+| Crafting (common) | `economy.cost.craft_common` | 10 | flat |
+| Crafting (legendary) | `economy.cost.craft_legendary` | 250 | flat |
+| Marketplace fee | `economy.cost.marketplace_fee_percent` | 5% | `price * fee / 100` |
+| Move relearn | `economy.cost.move_relearn` | 20 | flat |
+| Name change | `economy.cost.name_change` | 50 | flat |
+
+### Economy: Rewards
+
+| Source | Config Path | Default |
+|--------|-----------|---------|
+| PVP victory | `economy.reward.pvp_victory` | 10 |
+| PVE completion | `economy.reward.pve_completion` | 5 |
+| Quest completion | `economy.reward.quest_reward` | 20 |
+| Daily challenge | `economy.reward.daily_challenge` | 15 |
+| Weekly challenge | `economy.reward.weekly_challenge` | 100 |
+| First catch daily | `economy.reward.first_catch_daily` | 5 |
+
+### Creature Mechanics
+
+| Mechanic | Config Path | Default |
+|----------|-----------|---------|
+| Max party size | `game.max_party_size` | 6 |
+| Max moves | `game.max_move_slots` | 4 |
+| IV range | `0` — `game.max_iv_value` | 0-31 |
+| EV per stat cap | `game.max_ev_per_stat` | 252 |
+| EV total cap | `game.max_ev_total` | 510 |
+| Shiny chance | `1 / game.shiny_rate_base` | 1/4096 |
+| Happiness evolution | `game.happiness_evolution_threshold` | 220 |
+| Max breed count | `game.max_breed_count` | 7 |
+
+### Battle Mechanics
+
+| Mechanic | Config Path | Default |
+|----------|-----------|---------|
+| Critical hit base | `game.critical_hit_base_rate` | 1/24 |
+| Critical hit high | `game.critical_hit_high_rate` | 1/8 |
+| Critical multiplier | `game.critical_hit_multiplier` | 1.5x |
+| STAB bonus | `game.stab_multiplier` | 1.5x |
+| Weather turns | `game.weather_duration_turns` | 5 |
