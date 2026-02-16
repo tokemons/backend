@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [main, master]
+  pull_request:
+    branches: [main, master]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -82,7 +84,10 @@ jobs:
         run: uv run alembic upgrade head
 
       - name: Run tests with coverage
-        run: uv run pytest --cov --cov-report=xml --cov-report=term-missing
+        run: uv run pytest
+
+      - name: Check coverage threshold
+        run: uv run coverage-threshold
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
@@ -103,9 +108,7 @@ jobs:
         if: always()
         with:
           name: coverage-report
-          path: |
-            coverage.xml
-            htmlcov/
+          path: coverage.xml
           retention-days: 7
 
   migrations:
