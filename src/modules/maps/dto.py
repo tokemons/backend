@@ -161,6 +161,15 @@ class CollisionTileBatchDTO(BaseDTO):
         return v
 
 
+# ── Access Conditions ─────────────────────────────────────
+
+
+class AccessConditionsDTO(BaseDTO):
+    required_item: str | None = None
+    min_badges: int | None = Field(default=None, ge=0)
+    min_level: int | None = Field(default=None, ge=1)
+
+
 # ── Editor ────────────────────────────────────────────────
 
 
