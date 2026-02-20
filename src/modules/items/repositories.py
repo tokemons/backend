@@ -13,6 +13,7 @@ class ItemTemplateRepository(
     _model = ItemTemplate
     _create_dto = ItemTemplateCreateDTO
     _read_dto = ItemTemplateReadDTO
+    _default_order_by = (ItemTemplate.created_at,)
 
     async def get_by_id(self, item_id: uuid.UUID) -> ItemTemplate | None:
         query = select(ItemTemplate).where(ItemTemplate.id == item_id)

@@ -8,7 +8,7 @@ from src.core.types.dto import BaseDTO
 
 
 class ItemTemplateCreateDTO(BaseDTO):
-    slug: str = Field(max_length=50)
+    slug: str = Field(max_length=50, pattern=r"^[a-z0-9-]+$")
     name: str = Field(max_length=100)
     description: str = ""
     item_type: str = Field(default="misc", max_length=20)

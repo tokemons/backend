@@ -32,16 +32,6 @@ async def list_items(
     )
 
 
-@router.get("/{item_id}")
-async def get_item_by_id(
-    item_id: uuid.UUID,
-    _user: OptionalUser,
-    session: DBSession,
-) -> ItemTemplateReadDTO:
-    service = create_item_service(session)
-    return await service.get_by_id(item_id)
-
-
 @router.get("/slug/{slug}")
 async def get_item_by_slug(
     slug: str,
@@ -50,6 +40,16 @@ async def get_item_by_slug(
 ) -> ItemTemplateReadDTO:
     service = create_item_service(session)
     return await service.get_by_slug(slug)
+
+
+@router.get("/{item_id}")
+async def get_item_by_id(
+    item_id: uuid.UUID,
+    _user: OptionalUser,
+    session: DBSession,
+) -> ItemTemplateReadDTO:
+    service = create_item_service(session)
+    return await service.get_by_id(item_id)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

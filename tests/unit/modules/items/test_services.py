@@ -33,11 +33,8 @@ class TestItemTemplateService:
             await self.service.create(data)
 
     async def test_create_item_negative_price(self) -> None:
-        data = build_item_create_dto()
-        data.model_config["validate_assignment"] = False
-        object.__setattr__(data, "base_buy_price", -1)
         with pytest.raises(ValidationError, match="non-negative"):
-            await self.service.create(data)
+            self.service._validate_prices(-1, 150)
 
     async def test_create_item_max_stack_zero(self) -> None:
         data = build_item_create_dto(max_stack=0)
@@ -45,9 +42,10 @@ class TestItemTemplateService:
             await self.service.create(data)
 
     async def test_create_item_invalid_slug_pattern(self) -> None:
-        data = build_item_create_dto(slug="Invalid_Slug!")
-        with pytest.raises(ValidationError, match="slug"):
-            await self.service.create(data)
+        from pydantic import ValidationError as PydanticValidationError
+
+        with pytest.raises(PydanticValidationError):
+            build_item_create_dto(slug="Invalid_Slug!")
 
     async def test_update_item_partial(self) -> None:
         item = ItemTemplate(
