@@ -125,6 +125,33 @@ async def test_get_map_by_slug(admin_client: AsyncClient, api_client: AsyncClien
     assert response.json()["slug"] == "pallet-town"
 
 
+# ── Map Update ────────────────────────────────────────────
+
+
+async def test_resize_map_invalidates_collision(admin_client: AsyncClient) -> None:
+    map_data = await _create_map(admin_client, width=3, height=2, default_spawn_x=0, default_spawn_y=0)
+
+    # Set collision
+    collision = [[0, 1, 0], [1, 0, 1]]
+    await admin_client.put(f"/v1/maps/{map_data['id']}/collision", json={"data": collision})
+
+    # Verify collision is set
+    response = await admin_client.get(f"/v1/maps/{map_data['id']}/collision")
+    assert response.json() == collision
+
+    # Resize map → collision should be invalidated
+    response = await admin_client.patch(
+        f"/v1/maps/{map_data['id']}",
+        json={"width": 5},
+    )
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["collision_data"] is None
+
+    # Verify via collision endpoint
+    response = await admin_client.get(f"/v1/maps/{map_data['id']}/collision")
+    assert response.json() is None
+
+
 # ── Portals ───────────────────────────────────────────────
 
 
@@ -138,6 +165,40 @@ async def test_create_portal(admin_client: AsyncClient) -> None:
     data = response.json()
     assert data["from_map_id"] == map1["id"]
     assert data["to_map_id"] == map2["id"]
+
+
+async def test_deactivate_portal(admin_client: AsyncClient) -> None:
+    map1 = await _create_map(admin_client, slug="map-x", name="Map X")
+    map2 = await _create_map(admin_client, slug="map-y", name="Map Y")
+
+    payload = build_portal_payload(to_map_id=map2["id"], from_x=0, from_y=0, to_x=0, to_y=0)
+    response = await admin_client.post(f"/v1/maps/{map1['id']}/portals", json=payload)
+    portal_id = response.json()["id"]
+    assert response.json()["is_active"] is True
+
+    # Deactivate
+    response = await admin_client.patch(
+        f"/v1/maps/{map1['id']}/portals/{portal_id}",
+        json={"is_active": False},
+    )
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["is_active"] is False
+
+
+async def test_list_portals_paginated(admin_client: AsyncClient) -> None:
+    map1 = await _create_map(admin_client, slug="map-pg", name="Map PG")
+    map2 = await _create_map(admin_client, slug="map-pg2", name="Map PG2")
+
+    for i in range(3):
+        payload = build_portal_payload(to_map_id=map2["id"], from_x=i, from_y=0, to_x=0, to_y=0)
+        await admin_client.post(f"/v1/maps/{map1['id']}/portals", json=payload)
+
+    response = await admin_client.get(f"/v1/maps/{map1['id']}/portals?limit=2&offset=0")
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()
+    assert data["total"] == 3
+    assert len(data["items"]) == 2
+    assert data["has_more"] is True
 
 
 # ── Collision ─────────────────────────────────────────────

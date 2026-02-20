@@ -148,46 +148,32 @@ class TestPortalBounds:
         return m
 
     def test_portal_source_in_bounds(self) -> None:
-        from src.modules.maps.dto import MapPortalCreateDTO
         from src.modules.maps.services import MapPortalService
 
         fake_map = self._make_fake_map(20, 20)
-        dummy_id = "00000000-0000-0000-0000-000000000001"
-        dto = MapPortalCreateDTO(
-            from_x=0, from_y=0, width=2, height=2, to_map_id=dummy_id, to_x=0, to_y=0,
-        )
         # Should not raise
-        MapPortalService._validate_portal_source(fake_map, dto)  # type: ignore[arg-type]
+        MapPortalService._validate_portal_source_area(fake_map, 0, 0, 2, 2)  # type: ignore[arg-type]
 
     def test_portal_source_out_of_bounds(self) -> None:
-        from src.modules.maps.dto import MapPortalCreateDTO
         from src.modules.maps.services import MapPortalService
 
         fake_map = self._make_fake_map(10, 10)
-        dummy_id = "00000000-0000-0000-0000-000000000001"
-        dto = MapPortalCreateDTO(
-            from_x=9, from_y=9, width=2, height=2, to_map_id=dummy_id, to_x=0, to_y=0,
-        )
         with pytest.raises(ValidationError, match="beyond map bounds"):
-            MapPortalService._validate_portal_source(fake_map, dto)  # type: ignore[arg-type]
+            MapPortalService._validate_portal_source_area(fake_map, 9, 9, 2, 2)  # type: ignore[arg-type]
 
     def test_portal_dest_in_bounds(self) -> None:
-        from src.modules.maps.dto import MapPortalCreateDTO
         from src.modules.maps.services import MapPortalService
 
         fake_map = self._make_fake_map(20, 20)
-        dto = MapPortalCreateDTO(from_x=0, from_y=0, to_map_id="00000000-0000-0000-0000-000000000001", to_x=19, to_y=19)
         # Should not raise
-        MapPortalService._validate_portal_dest(fake_map, dto)  # type: ignore[arg-type]
+        MapPortalService._validate_portal_destination(fake_map, 19, 19)  # type: ignore[arg-type]
 
     def test_portal_dest_out_of_bounds(self) -> None:
-        from src.modules.maps.dto import MapPortalCreateDTO
         from src.modules.maps.services import MapPortalService
 
         fake_map = self._make_fake_map(10, 10)
-        dto = MapPortalCreateDTO(from_x=0, from_y=0, to_map_id="00000000-0000-0000-0000-000000000001", to_x=10, to_y=10)
         with pytest.raises(ValidationError, match="out of target map bounds"):
-            MapPortalService._validate_portal_dest(fake_map, dto)  # type: ignore[arg-type]
+            MapPortalService._validate_portal_destination(fake_map, 10, 10)  # type: ignore[arg-type]
 
 
 # ── Region Fill ──────────────────────────────────────────

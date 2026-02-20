@@ -1,6 +1,7 @@
 import enum
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.dialects import postgresql
@@ -32,7 +33,7 @@ class Map(SAModel):
         default=Weather.CLEAR,
         server_default=Weather.CLEAR.value,
     )
-    access_conditions: Mapped[dict[str, object] | None] = mapped_column(postgresql.JSONB)
+    access_conditions: Mapped[dict[str, Any] | None] = mapped_column(postgresql.JSONB)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
@@ -58,6 +59,6 @@ class MapPortal(SAModel):
     )
     to_x: Mapped[int] = mapped_column(Integer)
     to_y: Mapped[int] = mapped_column(Integer)
-    conditions: Mapped[dict[str, object] | None] = mapped_column(postgresql.JSONB)
+    conditions: Mapped[dict[str, Any] | None] = mapped_column(postgresql.JSONB)
     name: Mapped[str | None] = mapped_column(String(100))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")

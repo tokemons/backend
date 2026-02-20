@@ -12,7 +12,7 @@ from src.modules.maps.dto import (
     MapReadDTO,
     MapUpdateDTO,
 )
-from src.modules.maps.models import Map
+from src.modules.maps.models import Map, MapPortal
 from src.modules.maps.repositories import MapPortalRepository, MapRepository
 
 
@@ -57,15 +57,17 @@ class MapService:
             raise NotFoundError(msg)
 
         update_data = data.model_dump(exclude_unset=True)
+        dimensions_changed = "width" in update_data or "height" in update_data
+
         for field, value in update_data.items():
             setattr(model, field, value)
 
         # Validate spawn after update
-        width = update_data.get("width", model.width)
-        height = update_data.get("height", model.height)
-        spawn_x = update_data.get("default_spawn_x", model.default_spawn_x)
-        spawn_y = update_data.get("default_spawn_y", model.default_spawn_y)
-        self._validate_spawn_position(width, height, spawn_x, spawn_y)
+        self._validate_spawn_position(model.width, model.height, model.default_spawn_x, model.default_spawn_y)
+
+        # Invalidate collision_data when dimensions change (BR-MAP-004)
+        if dimensions_changed and model.collision_data is not None:
+            model.collision_data = None
 
         return await self._map_repo.save(model)
 
@@ -107,16 +109,11 @@ class MapPortalService:
             msg = "Target map not found"
             raise NotFoundError(msg)
 
-        # Validate portal source area within source map
-        self._validate_portal_source(from_map, data)
-        # Validate portal destination within target map
-        self._validate_portal_dest(to_map, data)
+        self._validate_portal_source_area(from_map, data.from_x, data.from_y, data.width, data.height)
+        self._validate_portal_destination(to_map, data.to_x, data.to_y)
 
-        # Build the model with from_map_id
         portal_model_data = data.model_dump()
         portal_model_data["from_map_id"] = from_map_id
-        from src.modules.maps.models import MapPortal
-
         portal = MapPortal(**portal_model_data)
         return await self._portal_repo.save_model(portal)
 
@@ -127,8 +124,13 @@ class MapPortalService:
             raise NotFoundError(msg)
         return MapPortalReadDTO.model_validate(portal)
 
-    async def get_portals_for_map(self, map_id: uuid.UUID) -> list[MapPortalReadDTO]:
-        return await self._portal_repo.get_portals_for_map(map_id)
+    async def get_portals_for_map(
+        self,
+        map_id: uuid.UUID,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> PaginatedResult[MapPortalReadDTO]:
+        return await self._portal_repo.get_portals_for_map(map_id, limit=limit, offset=offset)
 
     async def update(
         self,
@@ -159,17 +161,8 @@ class MapPortalService:
             msg = "Source map not found"
             raise NotFoundError(msg)
 
-        source_dto = MapPortalCreateDTO(
-            from_x=portal.from_x,
-            from_y=portal.from_y,
-            width=portal.width,
-            height=portal.height,
-            to_map_id=portal.to_map_id,
-            to_x=portal.to_x,
-            to_y=portal.to_y,
-        )
-        self._validate_portal_source(from_map, source_dto)
-        self._validate_portal_dest(to_map, source_dto)
+        self._validate_portal_source_area(from_map, portal.from_x, portal.from_y, portal.width, portal.height)
+        self._validate_portal_destination(to_map, portal.to_x, portal.to_y)
 
         return await self._portal_repo.save_model(portal)
 
@@ -181,22 +174,20 @@ class MapPortalService:
         await self._portal_repo.delete(portal)
 
     @staticmethod
-    def _validate_portal_source(from_map: Map, data: MapPortalCreateDTO) -> None:
-        width = from_map.width
-        height = from_map.height
-        if not (0 <= data.from_x < width and 0 <= data.from_y < height):
-            msg = f"Portal source origin ({data.from_x}, {data.from_y}) is out of map bounds"
+    def _validate_portal_source_area(
+        from_map: Map, from_x: int, from_y: int, width: int, height: int,
+    ) -> None:
+        if not (0 <= from_x < from_map.width and 0 <= from_y < from_map.height):
+            msg = f"Portal source origin ({from_x}, {from_y}) is out of map bounds"
             raise ValidationError(msg)
-        if not (data.from_x + data.width <= width and data.from_y + data.height <= height):
+        if not (from_x + width <= from_map.width and from_y + height <= from_map.height):
             msg = "Portal source area extends beyond map bounds"
             raise ValidationError(msg)
 
     @staticmethod
-    def _validate_portal_dest(to_map: Map, data: MapPortalCreateDTO) -> None:
-        width = to_map.width
-        height = to_map.height
-        if not (0 <= data.to_x < width and 0 <= data.to_y < height):
-            msg = f"Portal destination ({data.to_x}, {data.to_y}) is out of target map bounds"
+    def _validate_portal_destination(to_map: Map, to_x: int, to_y: int) -> None:
+        if not (0 <= to_x < to_map.width and 0 <= to_y < to_map.height):
+            msg = f"Portal destination ({to_x}, {to_y}) is out of target map bounds"
             raise ValidationError(msg)
 
 

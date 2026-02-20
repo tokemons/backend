@@ -1,8 +1,8 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from src.core.types.repositories import BaseRepository
+from src.core.types.repositories import BaseRepository, PaginatedResult
 from src.modules.maps.dto import MapCreateDTO, MapPortalCreateDTO, MapPortalReadDTO, MapReadDTO
 from src.modules.maps.models import Map, MapPortal
 
@@ -23,6 +23,21 @@ class MapRepository(
         query = select(Map).where(Map.slug == slug)
         result = await self._session.execute(query)
         return result.scalar_one_or_none()
+
+    async def get_paginated(
+        self,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> PaginatedResult[MapReadDTO]:
+        count_query = select(func.count()).select_from(Map)
+        total_result = await self._session.execute(count_query)
+        total = total_result.scalar_one()
+
+        query = select(Map).order_by(Map.created_at).limit(limit).offset(offset)
+        result = await self._session.execute(query)
+        items = [MapReadDTO.model_validate(m) for m in result.scalars().all()]
+
+        return PaginatedResult(items=items, total=total)
 
     async def save_model(self, model: Map) -> MapReadDTO:
         self._session.add(model)
@@ -54,10 +69,27 @@ class MapPortalRepository(
         result = await self._session.execute(query)
         return result.scalar_one_or_none()
 
-    async def get_portals_for_map(self, map_id: uuid.UUID) -> list[MapPortalReadDTO]:
-        query = select(MapPortal).where(MapPortal.from_map_id == map_id)
+    async def get_portals_for_map(
+        self,
+        map_id: uuid.UUID,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> PaginatedResult[MapPortalReadDTO]:
+        count_query = select(func.count()).select_from(MapPortal).where(MapPortal.from_map_id == map_id)
+        total_result = await self._session.execute(count_query)
+        total = total_result.scalar_one()
+
+        query = (
+            select(MapPortal)
+            .where(MapPortal.from_map_id == map_id)
+            .order_by(MapPortal.from_x, MapPortal.from_y)
+            .limit(limit)
+            .offset(offset)
+        )
         result = await self._session.execute(query)
-        return [MapPortalReadDTO.model_validate(p) for p in result.scalars().all()]
+        items = [MapPortalReadDTO.model_validate(p) for p in result.scalars().all()]
+
+        return PaginatedResult(items=items, total=total)
 
     async def save_model(self, model: MapPortal) -> MapPortalReadDTO:
         self._session.add(model)

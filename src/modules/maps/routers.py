@@ -113,9 +113,17 @@ async def list_portals(
     map_id: uuid.UUID,
     _user: OptionalUser,
     session: DBSession,
-) -> list[MapPortalReadDTO]:
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> PaginatedResponse[MapPortalReadDTO]:
     service = create_map_portal_service(session)
-    return await service.get_portals_for_map(map_id)
+    result = await service.get_portals_for_map(map_id, limit=limit, offset=offset)
+    return PaginatedResponse.create(
+        items=list(result.items),
+        total=result.total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/{map_id}/portals/{portal_id}")
@@ -237,6 +245,6 @@ async def get_editor_data(
     portal_service = create_map_portal_service(session)
 
     map_data = await map_service.get_by_id(map_id)
-    portals = await portal_service.get_portals_for_map(map_id)
+    portals_result = await portal_service.get_portals_for_map(map_id, limit=1000, offset=0)
 
-    return MapEditorDTO(map=map_data, portals=portals)
+    return MapEditorDTO(map=map_data, portals=list(portals_result.items))
