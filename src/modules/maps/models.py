@@ -27,6 +27,7 @@ class Map(SAModel):
     height: Mapped[int] = mapped_column(Integer)
     default_spawn_x: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     default_spawn_y: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     collision_data: Mapped[list[list[int]] | None] = mapped_column(postgresql.JSONB)
     weather: Mapped[Weather] = mapped_column(
         postgresql.ENUM(Weather, name="weather", create_type=False, values_callable=_enum_values),

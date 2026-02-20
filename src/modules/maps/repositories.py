@@ -25,6 +25,11 @@ class MapRepository(
         result = await self._session.execute(query)
         return result.scalar_one_or_none()
 
+    async def get_default(self) -> Map | None:
+        query = select(Map).where(Map.is_default.is_(True)).limit(1)
+        result = await self._session.execute(query)
+        return result.scalar_one_or_none()
+
     async def flush_model(self, model: Map) -> None:
         from sqlalchemy.orm.attributes import flag_modified
 
