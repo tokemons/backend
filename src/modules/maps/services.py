@@ -30,18 +30,18 @@ class MapService:
         return await self._map_repo.save(data)
 
     async def get_by_id(self, map_id: uuid.UUID) -> MapReadDTO:
-        model = await self._map_repo.get_by_id(map_id)
-        if model is None:
+        instance = await self._map_repo.get_by_id(map_id)
+        if instance is None:
             msg = "Map not found"
             raise NotFoundError(msg)
-        return MapReadDTO.model_validate(model)
+        return MapReadDTO.model_validate(instance)
 
     async def get_by_slug(self, slug: str) -> MapReadDTO:
-        model = await self._map_repo.get_by_slug(slug)
-        if model is None:
+        instance = await self._map_repo.get_by_slug(slug)
+        if instance is None:
             msg = f"Map with slug '{slug}' not found"
             raise NotFoundError(msg)
-        return MapReadDTO.model_validate(model)
+        return MapReadDTO.model_validate(instance)
 
     async def get_paginated(
         self,
@@ -51,8 +51,8 @@ class MapService:
         return await self._map_repo.get_paginated(limit=limit, offset=offset)
 
     async def update(self, map_id: uuid.UUID, data: MapUpdateDTO) -> MapReadDTO:
-        model = await self._map_repo.get_by_id(map_id)
-        if model is None:
+        instance = await self._map_repo.get_by_id(map_id)
+        if instance is None:
             msg = "Map not found"
             raise NotFoundError(msg)
 
@@ -60,23 +60,23 @@ class MapService:
         dimensions_changed = "width" in update_data or "height" in update_data
 
         for field, value in update_data.items():
-            setattr(model, field, value)
+            setattr(instance, field, value)
 
         # Validate spawn after update
-        self._validate_spawn_position(model.width, model.height, model.default_spawn_x, model.default_spawn_y)
+        self._validate_spawn_position(instance.width, instance.height, instance.default_spawn_x, instance.default_spawn_y)
 
         # Invalidate collision_data when dimensions change (BR-MAP-004)
-        if dimensions_changed and model.collision_data is not None:
-            model.collision_data = None
+        if dimensions_changed and instance.collision_data is not None:
+            instance.collision_data = None
 
-        return await self._map_repo.save(model)
+        return await self._map_repo.save(instance)
 
     async def delete(self, map_id: uuid.UUID) -> None:
-        model = await self._map_repo.get_by_id(map_id)
-        if model is None:
+        instance = await self._map_repo.get_by_id(map_id)
+        if instance is None:
             msg = "Map not found"
             raise NotFoundError(msg)
-        await self._map_repo.delete(model)
+        await self._map_repo.delete(instance)
 
     @staticmethod
     def validate_position(width: int, height: int, x: int, y: int) -> bool:
@@ -196,70 +196,70 @@ class MapCollisionService:
         self._map_repo = map_repo
 
     async def get_collision(self, map_id: uuid.UUID) -> list[list[int]] | None:
-        model = await self._map_repo.get_by_id(map_id)
-        if model is None:
+        instance = await self._map_repo.get_by_id(map_id)
+        if instance is None:
             msg = "Map not found"
             raise NotFoundError(msg)
-        return model.collision_data
+        return instance.collision_data
 
     async def replace_collision(self, map_id: uuid.UUID, data: list[list[int]]) -> None:
-        model = await self._map_repo.get_by_id(map_id)
-        if model is None:
+        instance = await self._map_repo.get_by_id(map_id)
+        if instance is None:
             msg = "Map not found"
             raise NotFoundError(msg)
 
-        self._validate_dimensions(model.width, model.height, data)
-        model.collision_data = data
-        await self._map_repo.flush_model(model)
+        self._validate_dimensions(instance.width, instance.height, data)
+        instance.collision_data = data
+        await self._map_repo.flush_model(instance)
 
     async def update_tiles(
         self,
         map_id: uuid.UUID,
         tiles: list[CollisionTileUpdateDTO],
     ) -> None:
-        model = await self._map_repo.get_by_id(map_id)
-        if model is None:
+        instance = await self._map_repo.get_by_id(map_id)
+        if instance is None:
             msg = "Map not found"
             raise NotFoundError(msg)
 
-        collision = model.collision_data
+        collision = instance.collision_data
         if collision is None:
             msg = "Collision data not initialized. Use PUT to set initial data."
             raise ValidationError(msg)
 
         for tile in tiles:
-            if not MapService.validate_position(model.width, model.height, tile.x, tile.y):
+            if not MapService.validate_position(instance.width, instance.height, tile.x, tile.y):
                 msg = f"Tile position ({tile.x}, {tile.y}) is out of map bounds"
                 raise ValidationError(msg)
             collision[tile.y][tile.x] = tile.value
 
         # Force JSONB update detection
-        model.collision_data = [row[:] for row in collision]
-        await self._map_repo.flush_model(model)
+        instance.collision_data = [row[:] for row in collision]
+        await self._map_repo.flush_model(instance)
 
     async def region_fill(
         self,
         map_id: uuid.UUID,
         region: CollisionRegionFillDTO,
     ) -> None:
-        model = await self._map_repo.get_by_id(map_id)
-        if model is None:
+        instance = await self._map_repo.get_by_id(map_id)
+        if instance is None:
             msg = "Map not found"
             raise NotFoundError(msg)
 
-        collision = model.collision_data
+        collision = instance.collision_data
         if collision is None:
             msg = "Collision data not initialized. Use PUT to set initial data."
             raise ValidationError(msg)
 
-        self._validate_region_in_bounds(model.width, model.height, region)
+        self._validate_region_in_bounds(instance.width, instance.height, region)
 
         for y in range(region.y, region.y + region.height):
             for x in range(region.x, region.x + region.width):
                 collision[y][x] = region.value
 
-        model.collision_data = [row[:] for row in collision]
-        await self._map_repo.flush_model(model)
+        instance.collision_data = [row[:] for row in collision]
+        await self._map_repo.flush_model(instance)
 
     @staticmethod
     def _validate_dimensions(width: int, height: int, data: list[list[int]]) -> None:

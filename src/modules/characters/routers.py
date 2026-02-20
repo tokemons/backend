@@ -28,7 +28,7 @@ def _require_public_key(user: CurrentUser) -> str:
 async def get_my_character(
     user: CurrentUser,
     session: DBSession,
-) -> PlayerCharacterReadDTO | None:
+) -> PlayerCharacterReadDTO:
     public_key = _require_public_key(user)
     service = create_character_service(session)
     return await service.get_my_character(public_key)
@@ -61,7 +61,7 @@ async def update_character(
     return result
 
 
-@router.get("", dependencies=[])
+@router.get("")
 async def list_characters(
     user: CurrentUser,
     session: DBSession,

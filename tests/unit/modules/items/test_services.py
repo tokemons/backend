@@ -33,8 +33,10 @@ class TestItemTemplateService:
             await self.service.create(data)
 
     async def test_create_item_negative_price(self) -> None:
-        with pytest.raises(ValidationError, match="non-negative"):
-            self.service._validate_prices(-1, 150)
+        from pydantic import ValidationError as PydanticValidationError
+
+        with pytest.raises(PydanticValidationError):
+            build_item_create_dto(base_buy_price=-1)
 
     async def test_create_item_max_stack_zero(self) -> None:
         data = build_item_create_dto(max_stack=0)

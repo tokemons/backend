@@ -4,6 +4,7 @@ from datetime import datetime
 from pydantic import Field
 
 from src.core.types.dto import BaseDTO
+from src.modules.characters.constants import Direction
 
 
 class PlayerCharacterCreateDTO(BaseDTO):
@@ -17,7 +18,7 @@ class PlayerCharacterReadDTO(BaseDTO):
     current_map_id: uuid.UUID | None
     x: int
     y: int
-    direction: str
+    direction: Direction
     last_active_at: datetime | None
     created_at: datetime
     updated_at: datetime
@@ -25,7 +26,7 @@ class PlayerCharacterReadDTO(BaseDTO):
 
 class PlayerCharacterUpdateDTO(BaseDTO):
     display_name: str | None = Field(default=None, max_length=50)
-    direction: str | None = None
+    direction: Direction | None = None
 
 
 class PlayerCharacterPublicDTO(BaseDTO):
@@ -34,7 +35,7 @@ class PlayerCharacterPublicDTO(BaseDTO):
     current_map_id: uuid.UUID | None
     x: int
     y: int
-    direction: str
+    direction: Direction
 
 
 class RebateAccountReadDTO(BaseDTO):

@@ -23,7 +23,7 @@ class PlayerCharacter(SAModel):
         unique=True,
         index=True,
     )
-    display_name: Mapped[str] = mapped_column(String(50))
+    display_name: Mapped[str] = mapped_column(String(50), unique=True)
     current_map_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("maps.id"),
         index=True,

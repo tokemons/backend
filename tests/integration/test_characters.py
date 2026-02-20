@@ -111,6 +111,30 @@ async def admin_client(
 # ── Integration Tests ─────────────────────────────────────
 
 
+async def test_get_my_character_not_exists(
+    player_client: AsyncClient,
+) -> None:
+    """GET /v1/characters/me returns 404 when no character exists."""
+    response = await player_client.get("/v1/characters/me")
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
+async def test_require_public_key_no_wallet(
+    api_client: AsyncClient,
+    session: AsyncSession,
+) -> None:
+    """Endpoints reject users without public_key (no wallet)."""
+    user, perms = await _create_user_with_permissions(
+        session,
+        permission_slugs=[],
+        role_slug="no_wallet_role",
+        public_key=None,
+    )
+    api_client.cookies = _auth_cookies(user.id, perms)
+    response = await api_client.get("/v1/characters/me")
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+
 async def test_create_character_endpoint(
     player_client: AsyncClient,
     default_map: dict[str, object],

@@ -66,18 +66,18 @@ class CreatureSpeciesService:
         return await self._species_repo.save(data)
 
     async def get_by_id(self, species_id: uuid.UUID) -> CreatureSpeciesReadDTO:
-        model = await self._species_repo.get_by_id(species_id)
-        if model is None:
+        instance = await self._species_repo.get_by_id(species_id)
+        if instance is None:
             msg = "Species not found"
             raise NotFoundError(msg)
-        return CreatureSpeciesReadDTO.model_validate(model)
+        return CreatureSpeciesReadDTO.model_validate(instance)
 
     async def get_by_slug(self, slug: str) -> CreatureSpeciesReadDTO:
-        model = await self._species_repo.get_by_slug(slug)
-        if model is None:
+        instance = await self._species_repo.get_by_slug(slug)
+        if instance is None:
             msg = f"Species with slug '{slug}' not found"
             raise NotFoundError(msg)
-        return CreatureSpeciesReadDTO.model_validate(model)
+        return CreatureSpeciesReadDTO.model_validate(instance)
 
     async def get_paginated(
         self,
@@ -91,20 +91,20 @@ class CreatureSpeciesService:
         species_id: uuid.UUID,
         data: CreatureSpeciesUpdateDTO,
     ) -> CreatureSpeciesReadDTO:
-        model = await self._species_repo.get_by_id(species_id)
-        if model is None:
+        instance = await self._species_repo.get_by_id(species_id)
+        if instance is None:
             msg = "Species not found"
             raise NotFoundError(msg)
 
         update_data = data.model_dump(exclude_unset=True)
         for field, value in update_data.items():
-            setattr(model, field, value)
+            setattr(instance, field, value)
 
-        return await self._species_repo.save(model)
+        return await self._species_repo.save(instance)
 
     async def delete(self, species_id: uuid.UUID) -> None:
-        model = await self._species_repo.get_by_id(species_id)
-        if model is None:
+        instance = await self._species_repo.get_by_id(species_id)
+        if instance is None:
             msg = "Species not found"
             raise NotFoundError(msg)
-        await self._species_repo.delete(model)
+        await self._species_repo.delete(instance)

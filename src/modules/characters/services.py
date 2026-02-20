@@ -2,6 +2,7 @@ import uuid
 
 from src.core.exceptions import ConflictError, NotFoundError, ValidationError
 from src.core.types.repositories import PaginatedResult
+from src.modules.characters.constants import Direction
 from src.modules.characters.dto import (
     PlayerCharacterCreateDTO,
     PlayerCharacterPublicDTO,
@@ -56,15 +57,16 @@ class PlayerCharacterService:
         )
         return await self._character_repo.save(character)
 
-    async def get_my_character(self, user_id: str) -> PlayerCharacterReadDTO | None:
-        model = await self._character_repo.get_by_user_id(user_id)
-        if model is None:
-            return None
-        return PlayerCharacterReadDTO.model_validate(model)
+    async def get_my_character(self, user_id: str) -> PlayerCharacterReadDTO:
+        instance = await self._character_repo.get_by_user_id(user_id)
+        if instance is None:
+            msg = "Character not found"
+            raise NotFoundError(msg)
+        return PlayerCharacterReadDTO.model_validate(instance)
 
     async def update(self, user_id: str, data: PlayerCharacterUpdateDTO) -> PlayerCharacterReadDTO:
-        model = await self._character_repo.get_by_user_id(user_id)
-        if model is None:
+        instance = await self._character_repo.get_by_user_id(user_id)
+        if instance is None:
             msg = "Character not found"
             raise NotFoundError(msg)
 
@@ -72,7 +74,7 @@ class PlayerCharacterService:
 
         if "display_name" in update_data and update_data["display_name"] is not None:
             new_name = update_data["display_name"].strip()
-            if new_name and new_name != model.display_name:
+            if new_name and new_name != instance.display_name:
                 existing = await self._character_repo.get_by_display_name(new_name)
                 if existing is not None:
                     msg = "Display name already taken"
@@ -80,23 +82,23 @@ class PlayerCharacterService:
                 update_data["display_name"] = new_name
 
         for field, value in update_data.items():
-            setattr(model, field, value)
+            setattr(instance, field, value)
 
-        return await self._character_repo.save(model)
+        return await self._character_repo.save(instance)
 
     async def get_by_id(self, character_id: uuid.UUID) -> PlayerCharacterReadDTO:
-        model = await self._character_repo.get_by_id(character_id)
-        if model is None:
+        instance = await self._character_repo.get_by_id(character_id)
+        if instance is None:
             msg = "Character not found"
             raise NotFoundError(msg)
-        return PlayerCharacterReadDTO.model_validate(model)
+        return PlayerCharacterReadDTO.model_validate(instance)
 
     async def get_public(self, character_id: uuid.UUID) -> PlayerCharacterPublicDTO:
-        model = await self._character_repo.get_by_id(character_id)
-        if model is None:
+        instance = await self._character_repo.get_by_id(character_id)
+        if instance is None:
             msg = "Character not found"
             raise NotFoundError(msg)
-        return PlayerCharacterPublicDTO.model_validate(model)
+        return PlayerCharacterPublicDTO.model_validate(instance)
 
     async def get_paginated(
         self,
@@ -110,20 +112,20 @@ class PlayerCharacterService:
         character_id: uuid.UUID,
         x: int,
         y: int,
-        direction: str,
+        direction: Direction,
     ) -> None:
-        model = await self._character_repo.get_by_id(character_id)
-        if model is None:
+        instance = await self._character_repo.get_by_id(character_id)
+        if instance is None:
             msg = "Character not found"
             raise NotFoundError(msg)
 
-        if model.current_map_id is not None:
-            current_map = await self._map_repo.get_by_id(model.current_map_id)
+        if instance.current_map_id is not None:
+            current_map = await self._map_repo.get_by_id(instance.current_map_id)
             if current_map is not None and not (0 <= x < current_map.width and 0 <= y < current_map.height):
                 msg = f"Position ({x}, {y}) is out of map bounds ({current_map.width}x{current_map.height})"
                 raise ValidationError(msg)
 
-        model.x = x
-        model.y = y
-        model.direction = direction
-        await self._character_repo.save(model)
+        instance.x = x
+        instance.y = y
+        instance.direction = direction.value
+        await self._character_repo.save(instance)

@@ -88,15 +88,15 @@ class AuthService:
         telegram_id: int | None = None,
     ) -> User:
         create_dto = UserCreateDTO(public_key=public_key, telegram_id=telegram_id)
-        model = User(**create_dto.model_dump())
-        self._session.add(model)
+        instance = User(**create_dto.model_dump())
+        self._session.add(instance)
         await self._session.flush()
-        await self._session.refresh(model)
+        await self._session.refresh(instance)
 
-        await self._rbac.assign_role(model.id, "player")
+        await self._rbac.assign_role(instance.id, "player")
 
         # Re-fetch with relationships loaded
-        user = await self._user_repo.get_by_id(model.id)
+        user = await self._user_repo.get_by_id(instance.id)
         if user is None:  # pragma: no cover
             msg = "Failed to create user"
             raise AuthenticationError(msg)
