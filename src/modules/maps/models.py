@@ -41,9 +41,7 @@ class Map(SAModel):
 
 class MapPortal(SAModel):
     __tablename__ = "map_portals"
-    __table_args__ = (
-        Index("map_portals_from_map_id_from_x_from_y_idx", "from_map_id", "from_x", "from_y"),
-    )
+    __table_args__ = (Index("map_portals_from_map_id_from_x_from_y_idx", "from_map_id", "from_x", "from_y"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     from_map_id: Mapped[uuid.UUID] = mapped_column(

@@ -63,7 +63,9 @@ class MapService:
             setattr(instance, field, value)
 
         # Validate spawn after update
-        self._validate_spawn_position(instance.width, instance.height, instance.default_spawn_x, instance.default_spawn_y)
+        self._validate_spawn_position(
+            instance.width, instance.height, instance.default_spawn_x, instance.default_spawn_y
+        )
 
         # Invalidate collision_data when dimensions change (BR-MAP-004)
         if dimensions_changed and instance.collision_data is not None:
@@ -175,7 +177,11 @@ class MapPortalService:
 
     @staticmethod
     def _validate_portal_source_area(
-        from_map: Map, from_x: int, from_y: int, width: int, height: int,
+        from_map: Map,
+        from_x: int,
+        from_y: int,
+        width: int,
+        height: int,
     ) -> None:
         if not (0 <= from_x < from_map.width and 0 <= from_y < from_map.height):
             msg = f"Portal source origin ({from_x}, {from_y}) is out of map bounds"

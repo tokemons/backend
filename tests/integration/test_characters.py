@@ -220,14 +220,18 @@ async def test_list_characters_admin_endpoint(
     """GET /v1/characters returns paginated list for admin."""
     # Create a character for another user
     another_user = User(
-        id=uuid.uuid4(), public_key="c" * 64, wallet_addresses=[],
+        id=uuid.uuid4(),
+        public_key="c" * 64,
+        wallet_addresses=[],
     )
     session.add(another_user)
     await session.flush()
     from src.modules.characters.models import PlayerCharacter
 
     char = PlayerCharacter(
-        user_id="c" * 64, display_name="ListHero", current_map_id=None,
+        user_id="c" * 64,
+        display_name="ListHero",
+        current_map_id=None,
     )
     session.add(char)
     await session.flush()
@@ -246,14 +250,18 @@ async def test_get_character_by_id_admin_endpoint(
 ) -> None:
     """GET /v1/characters/{id} returns full data for admin."""
     another_user = User(
-        id=uuid.uuid4(), public_key="d" * 64, wallet_addresses=[],
+        id=uuid.uuid4(),
+        public_key="d" * 64,
+        wallet_addresses=[],
     )
     session.add(another_user)
     await session.flush()
     from src.modules.characters.models import PlayerCharacter
 
     char = PlayerCharacter(
-        user_id="d" * 64, display_name="AdminViewHero", current_map_id=None,
+        user_id="d" * 64,
+        display_name="AdminViewHero",
+        current_map_id=None,
     )
     session.add(char)
     await session.flush()

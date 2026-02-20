@@ -85,7 +85,8 @@ async def admin_client(
 async def _create_map(client: AsyncClient, **overrides: object) -> dict[str, object]:
     response = await client.post("/v1/maps", json=build_map_payload(**overrides))
     assert response.status_code == status.HTTP_201_CREATED
-    return response.json()
+    result: dict[str, object] = response.json()
+    return result
 
 
 # ── Map CRUD ──────────────────────────────────────────────

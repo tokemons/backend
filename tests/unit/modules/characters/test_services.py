@@ -11,6 +11,7 @@ from src.modules.characters.dto import (
     PlayerCharacterReadDTO,
     PlayerCharacterUpdateDTO,
 )
+from src.modules.characters.constants import Direction
 from src.modules.characters.factories import create_character_service
 from src.modules.characters.models import PlayerCharacter
 from src.modules.maps.models import Map
@@ -153,11 +154,11 @@ async def test_get_my_character(session: AsyncSession) -> None:
 
 
 async def test_get_my_character_not_found(session: AsyncSession) -> None:
-    """Returns None when no character for user."""
+    """Raises NotFoundError when no character for user."""
     service = create_character_service(session)
-    result = await service.get_my_character("f" * 64)
 
-    assert result is None
+    with pytest.raises(NotFoundError, match="Character not found"):
+        await service.get_my_character("f" * 64)
 
 
 # ── Test 7: Update Character ────────────────────────────
@@ -243,11 +244,14 @@ async def test_update_position(session: AsyncSession) -> None:
     default_map = await _seed_default_map(session)
     user_id = "m" * 64
     char = await _seed_character(
-        session, user_id=user_id, display_name="PosHero", map_id=default_map.id,
+        session,
+        user_id=user_id,
+        display_name="PosHero",
+        map_id=default_map.id,
     )
 
     service = create_character_service(session)
-    await service.update_position(char.id, x=5, y=10, direction="up")
+    await service.update_position(char.id, x=5, y=10, direction=Direction.UP)
 
     updated = await service.get_by_id(char.id)
     assert updated.x == 5
@@ -263,10 +267,13 @@ async def test_update_position_out_of_bounds(session: AsyncSession) -> None:
     default_map = await _seed_default_map(session)
     user_id = "n" * 64
     char = await _seed_character(
-        session, user_id=user_id, display_name="OobHero", map_id=default_map.id,
+        session,
+        user_id=user_id,
+        display_name="OobHero",
+        map_id=default_map.id,
     )
 
     service = create_character_service(session)
 
     with pytest.raises(ValidationError, match="out of map bounds"):
-        await service.update_position(char.id, x=25, y=10, direction="up")
+        await service.update_position(char.id, x=25, y=10, direction=Direction.UP)
