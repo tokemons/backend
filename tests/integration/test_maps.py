@@ -274,6 +274,44 @@ async def test_editor_endpoint(admin_client: AsyncClient) -> None:
     assert len(data["portals"]) == 1
 
 
+# ── Edge Cases ────────────────────────────────────────────
+
+
+async def test_create_map_duplicate_slug(admin_client: AsyncClient) -> None:
+    await _create_map(admin_client)
+    response = await admin_client.post("/v1/maps", json=build_map_payload())
+    assert response.status_code == status.HTTP_409_CONFLICT
+
+
+async def test_create_map_spawn_out_of_bounds(admin_client: AsyncClient) -> None:
+    payload = build_map_payload(
+        slug="bad-spawn",
+        name="Bad Spawn",
+        width=10,
+        height=10,
+        default_spawn_x=10,
+        default_spawn_y=5,
+    )
+    response = await admin_client.post("/v1/maps", json=payload)
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+
+async def test_update_portal_nonexistent_target_map(admin_client: AsyncClient) -> None:
+    map1 = await _create_map(admin_client, slug="portal-src", name="Portal Src")
+    map2 = await _create_map(admin_client, slug="portal-dst", name="Portal Dst")
+
+    payload = build_portal_payload(to_map_id=map2["id"], from_x=0, from_y=0, to_x=0, to_y=0)
+    response = await admin_client.post(f"/v1/maps/{map1['id']}/portals", json=payload)
+    portal_id = response.json()["id"]
+
+    fake_id = str(uuid.uuid4())
+    response = await admin_client.patch(
+        f"/v1/maps/{map1['id']}/portals/{portal_id}",
+        json={"to_map_id": fake_id},
+    )
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
 # ── Cascade Delete ────────────────────────────────────────
 
 

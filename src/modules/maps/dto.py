@@ -104,6 +104,13 @@ class MapPortalUpdateDTO(BaseDTO):
 # ── Collision DTOs ────────────────────────────────────────
 
 
+def _check_collision_value(v: int) -> int:
+    if v not in COLLISION_VALUES:
+        msg = f"Collision value must be one of {COLLISION_VALUES}, got {v}"
+        raise ValueError(msg)
+    return v
+
+
 class CollisionTileUpdateDTO(BaseDTO):
     x: int = Field(ge=0)
     y: int = Field(ge=0)
@@ -112,10 +119,7 @@ class CollisionTileUpdateDTO(BaseDTO):
     @field_validator("value")
     @classmethod
     def validate_collision_value(cls, v: int) -> int:
-        if v not in COLLISION_VALUES:
-            msg = f"Collision value must be one of {COLLISION_VALUES}, got {v}"
-            raise ValueError(msg)
-        return v
+        return _check_collision_value(v)
 
 
 class CollisionRegionFillDTO(BaseDTO):
@@ -128,10 +132,7 @@ class CollisionRegionFillDTO(BaseDTO):
     @field_validator("value")
     @classmethod
     def validate_collision_value(cls, v: int) -> int:
-        if v not in COLLISION_VALUES:
-            msg = f"Collision value must be one of {COLLISION_VALUES}, got {v}"
-            raise ValueError(msg)
-        return v
+        return _check_collision_value(v)
 
 
 class CollisionReplaceDTO(BaseDTO):
@@ -158,15 +159,6 @@ class CollisionTileBatchDTO(BaseDTO):
             msg = f"Maximum {MAX_TILE_BATCH} tiles per batch, got {len(v)}"
             raise ValueError(msg)
         return v
-
-
-# ── Access Conditions ─────────────────────────────────────
-
-
-class AccessConditionsDTO(BaseDTO):
-    required_item: str | None = None
-    min_badges: int | None = Field(default=None, ge=0)
-    min_level: int | None = Field(default=None, ge=1)
 
 
 # ── Editor ────────────────────────────────────────────────

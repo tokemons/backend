@@ -5,6 +5,7 @@ from fastapi import APIRouter, Query, status
 
 from src.core.types.dto import PaginatedResponse
 from src.modules.auth.dependencies import CurrentUser, DBSession, OptionalUser, require_permission
+from src.modules.maps.constants import MAX_EDITOR_PORTALS
 from src.modules.maps.dto import (
     CollisionRegionFillDTO,
     CollisionReplaceDTO,
@@ -245,6 +246,6 @@ async def get_editor_data(
     portal_service = create_map_portal_service(session)
 
     map_data = await map_service.get_by_id(map_id)
-    portals_result = await portal_service.get_portals_for_map(map_id, limit=1000, offset=0)
+    portals_result = await portal_service.get_portals_for_map(map_id, limit=MAX_EDITOR_PORTALS, offset=0)
 
     return MapEditorDTO(map=map_data, portals=list(portals_result.items))

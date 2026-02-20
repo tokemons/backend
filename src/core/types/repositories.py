@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import func, inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +22,7 @@ class BaseRepository[MT: SAModel, CDT: BaseDTO, RDT: BaseDTO]:
     _create_dto: type[CDT]
     _read_dto: type[RDT]
     _session: AsyncSession
+    _default_order_by: tuple[Any, ...] = ()
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -48,6 +50,8 @@ class BaseRepository[MT: SAModel, CDT: BaseDTO, RDT: BaseDTO]:
 
         # Get paginated items
         query = select(self._model).limit(limit).offset(offset)
+        if self._default_order_by:
+            query = query.order_by(*self._default_order_by)
         result = await self._session.execute(query)
         items = [self._read_dto.model_validate(instance) for instance in result.scalars().all()]
 

@@ -115,7 +115,7 @@ class MapPortalService:
         portal_model_data = data.model_dump()
         portal_model_data["from_map_id"] = from_map_id
         portal = MapPortal(**portal_model_data)
-        return await self._portal_repo.save_model(portal)
+        return await self._portal_repo.save(portal)
 
     async def get_by_id(self, map_id: uuid.UUID, portal_id: uuid.UUID) -> MapPortalReadDTO:
         portal = await self._portal_repo.get_by_id(portal_id)
@@ -164,7 +164,7 @@ class MapPortalService:
         self._validate_portal_source_area(from_map, portal.from_x, portal.from_y, portal.width, portal.height)
         self._validate_portal_destination(to_map, portal.to_x, portal.to_y)
 
-        return await self._portal_repo.save_model(portal)
+        return await self._portal_repo.save(portal)
 
     async def delete(self, map_id: uuid.UUID, portal_id: uuid.UUID) -> None:
         portal = await self._portal_repo.get_by_id(portal_id)
