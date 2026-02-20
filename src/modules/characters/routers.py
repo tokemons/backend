@@ -3,6 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
+from src.config import settings
 from src.core.exceptions import ValidationError as AppValidationError
 from src.core.types.dto import PaginatedResponse
 from src.modules.auth.dependencies import CurrentUser, DBSession, require_permission
@@ -13,6 +14,7 @@ from src.modules.characters.dto import (
     PlayerCharacterUpdateDTO,
 )
 from src.modules.characters.factories import create_character_service
+from src.modules.currency.services import CurrencyService
 
 router = APIRouter(prefix="/characters", tags=["characters"])
 
@@ -43,6 +45,20 @@ async def create_character(
     public_key = _require_public_key(user)
     service = create_character_service(session)
     result = await service.create(public_key, data)
+
+    currency_service = CurrencyService(session)
+    await currency_service.credit(
+        result.id,
+        "GOLD",
+        settings.economy.starting_gold,
+        "CHARACTER_CREATION",
+    )
+    await currency_service.credit(
+        result.id,
+        "TOKECOIN",
+        settings.economy.starting_tokecoin,
+        "CHARACTER_CREATION",
+    )
 
     await session.commit()
     return result
