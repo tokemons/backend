@@ -5,13 +5,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import ConflictError, NotFoundError, ValidationError
 from src.modules.auth.models import User
+from src.modules.characters.constants import Direction
 from src.modules.characters.dto import (
     PlayerCharacterCreateDTO,
     PlayerCharacterPublicDTO,
     PlayerCharacterReadDTO,
     PlayerCharacterUpdateDTO,
 )
-from src.modules.characters.constants import Direction
 from src.modules.characters.factories import create_character_service
 from src.modules.characters.models import PlayerCharacter
 from src.modules.maps.models import Map
