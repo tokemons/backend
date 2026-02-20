@@ -7,6 +7,7 @@ from sqlalchemy import text
 from src.core.dependencies.containers import Container
 from src.db.session import AsyncSessionMaker
 from src.modules.auth.routers import router as auth_router
+from src.modules.creature_species.routers import router as species_router
 
 __all__ = ("router", "v1_router")
 
@@ -25,6 +26,7 @@ async def health_route(
 
 
 v1_router.include_router(auth_router)
+v1_router.include_router(species_router)
 
 # Main router includes all API versions
 router = APIRouter()

@@ -1,0 +1,148 @@
+import uuid
+from datetime import datetime
+from typing import Any
+
+from pydantic import Field
+
+from src.core.types.dto import BaseDTO
+from src.modules.creature_species.constants import AbilityEffectType, CreatureType
+
+
+class CreatureSpeciesCreateDTO(BaseDTO):
+    slug: str = Field(max_length=100)
+    name: str = Field(max_length=100)
+    pokedex_number: int = Field(gt=0)
+    description: str | None = None
+
+    base_hp: int = Field(gt=0)
+    base_attack: int = Field(gt=0)
+    base_defense: int = Field(gt=0)
+    base_special_attack: int = Field(gt=0)
+    base_special_defense: int = Field(gt=0)
+    base_speed: int = Field(gt=0)
+    base_experience_yield: int = Field(gt=0)
+
+    ev_hp: int = Field(default=0, ge=0)
+    ev_attack: int = Field(default=0, ge=0)
+    ev_defense: int = Field(default=0, ge=0)
+    ev_special_attack: int = Field(default=0, ge=0)
+    ev_special_defense: int = Field(default=0, ge=0)
+    ev_speed: int = Field(default=0, ge=0)
+
+    primary_type: CreatureType
+    secondary_type: CreatureType | None = None
+
+    catch_rate: int = Field(default=128, ge=0, le=255)
+    egg_groups: list[str] = Field(default_factory=list)
+    gender_ratio: int | None = None
+    hatch_steps: int = Field(default=5000, gt=0)
+
+    sprite_front: str | None = Field(default=None, max_length=500)
+    sprite_back: str | None = Field(default=None, max_length=500)
+    sprite_front_shiny: str | None = Field(default=None, max_length=500)
+    sprite_back_shiny: str | None = Field(default=None, max_length=500)
+
+
+class CreatureSpeciesReadDTO(BaseDTO):
+    id: uuid.UUID
+    slug: str
+    name: str
+    pokedex_number: int
+    description: str | None
+
+    base_hp: int
+    base_attack: int
+    base_defense: int
+    base_special_attack: int
+    base_special_defense: int
+    base_speed: int
+    base_experience_yield: int
+
+    ev_hp: int
+    ev_attack: int
+    ev_defense: int
+    ev_special_attack: int
+    ev_special_defense: int
+    ev_speed: int
+
+    primary_type: str
+    secondary_type: str | None
+
+    catch_rate: int
+    egg_groups: list[str]
+    gender_ratio: int | None
+    hatch_steps: int
+
+    sprite_front: str | None
+    sprite_back: str | None
+    sprite_front_shiny: str | None
+    sprite_back_shiny: str | None
+
+    created_at: datetime
+    updated_at: datetime
+
+
+class CreatureSpeciesUpdateDTO(BaseDTO):
+    name: str | None = Field(default=None, max_length=100)
+    description: str | None = None
+
+    base_hp: int | None = Field(default=None, gt=0)
+    base_attack: int | None = Field(default=None, gt=0)
+    base_defense: int | None = Field(default=None, gt=0)
+    base_special_attack: int | None = Field(default=None, gt=0)
+    base_special_defense: int | None = Field(default=None, gt=0)
+    base_speed: int | None = Field(default=None, gt=0)
+    base_experience_yield: int | None = Field(default=None, gt=0)
+
+    ev_hp: int | None = Field(default=None, ge=0)
+    ev_attack: int | None = Field(default=None, ge=0)
+    ev_defense: int | None = Field(default=None, ge=0)
+    ev_special_attack: int | None = Field(default=None, ge=0)
+    ev_special_defense: int | None = Field(default=None, ge=0)
+    ev_speed: int | None = Field(default=None, ge=0)
+
+    primary_type: CreatureType | None = None
+    secondary_type: CreatureType | None = None
+
+    catch_rate: int | None = Field(default=None, ge=0, le=255)
+    egg_groups: list[str] | None = None
+    gender_ratio: int | None = None
+    hatch_steps: int | None = Field(default=None, gt=0)
+
+    sprite_front: str | None = Field(default=None, max_length=500)
+    sprite_back: str | None = Field(default=None, max_length=500)
+    sprite_front_shiny: str | None = Field(default=None, max_length=500)
+    sprite_back_shiny: str | None = Field(default=None, max_length=500)
+
+
+class AbilityCreateDTO(BaseDTO):
+    slug: str = Field(max_length=100)
+    name: str = Field(max_length=100)
+    description: str
+    effect_type: AbilityEffectType
+    effect_value: int
+    effect_metadata: dict[str, Any] | None = None
+    is_hidden: bool = False
+
+
+class AbilityReadDTO(BaseDTO):
+    id: uuid.UUID
+    slug: str
+    name: str
+    description: str
+    effect_type: str
+    effect_value: int
+    effect_metadata: dict[str, Any] | None
+    is_hidden: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class StarterInfoDTO(BaseDTO):
+    species_id: uuid.UUID
+    slug: str
+    name: str
+    primary_type: str
+    secondary_type: str | None
+    sprite_front: str | None
+    sprite_back: str | None
