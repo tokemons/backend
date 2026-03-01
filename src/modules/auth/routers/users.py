@@ -4,15 +4,15 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from src.core.exceptions import NotFoundError
-from src.core.types.dto import PaginatedResponse
+from src.core.types.dto import DetailResponse, PaginatedResponse
 from src.modules.auth.dependencies import CurrentUser, DBSession, require_permission
 from src.modules.auth.dto import (
     BanRequestDTO,
     RoleAssignDTO,
     UserReadDTO,
 )
-from src.modules.auth.factories import create_ban_service, create_rbac_service
 from src.modules.auth.repositories import UserRepository
+from src.modules.auth.services import ban_service, rbac_service
 
 users_router = APIRouter(prefix="/users", tags=["users"])
 
@@ -58,8 +58,7 @@ async def ban_user(
     session: DBSession,
 ) -> UserReadDTO:
     require_permission(user, "users.ban")
-    service = create_ban_service(session)
-    target = await service.ban_user(user_id, data.reason, data.duration_hours)
+    target = await ban_service.ban_user(session, user_id, data.reason, data.duration_hours)
     await session.commit()
     await session.refresh(target)
     return UserReadDTO.model_validate(target)
@@ -72,8 +71,7 @@ async def unban_user(
     session: DBSession,
 ) -> UserReadDTO:
     require_permission(user, "users.ban")
-    service = create_ban_service(session)
-    target = await service.unban_user(user_id)
+    target = await ban_service.unban_user(session, user_id)
     await session.commit()
     await session.refresh(target)
     return UserReadDTO.model_validate(target)
@@ -85,12 +83,11 @@ async def assign_role(
     data: RoleAssignDTO,
     user: CurrentUser,
     session: DBSession,
-) -> dict[str, str]:
+) -> DetailResponse:
     require_permission(user, "roles.assign")
-    service = create_rbac_service(session)
-    await service.assign_role(user_id, data.role_slug)
+    await rbac_service.assign_role(session, user_id, data.role_slug)
     await session.commit()
-    return {"detail": "ok"}
+    return DetailResponse(detail="ok")
 
 
 @users_router.delete("/{user_id}/roles/{role_id}")
@@ -99,9 +96,8 @@ async def revoke_role(
     role_id: uuid.UUID,
     user: CurrentUser,
     session: DBSession,
-) -> dict[str, str]:
+) -> DetailResponse:
     require_permission(user, "roles.assign")
-    service = create_rbac_service(session)
-    await service.revoke_role_by_id(user_id, role_id)
+    await rbac_service.revoke_role_by_id(session, user_id, role_id)
     await session.commit()
-    return {"detail": "ok"}
+    return DetailResponse(detail="ok")

@@ -3,9 +3,10 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import BigInteger, ForeignKey, Integer, String, func
+from sqlalchemy.dialects.postgresql import ENUM as PG_ENUM
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from src.db.base import SAModel
+from src.db.base import SAModel, enum_values
 from src.modules.characters.constants import Direction
 
 if TYPE_CHECKING:
@@ -31,7 +32,7 @@ class PlayerCharacter(SAModel):
     x: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     y: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     direction: Mapped[str] = mapped_column(
-        String(10),
+        PG_ENUM(*enum_values(Direction), name="direction_type", create_type=False),
         default=Direction.DOWN.value,
         server_default=Direction.DOWN.value,
     )

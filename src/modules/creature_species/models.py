@@ -1,4 +1,3 @@
-import enum
 import uuid
 from datetime import datetime
 
@@ -6,12 +5,8 @@ from sqlalchemy import Integer, String, Text, func
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column
 
-from src.db.base import SAModel
+from src.db.base import SAModel, enum_values
 from src.modules.creature_species.constants import AbilityEffectType, CreatureType
-
-
-def _enum_values(e: type[enum.Enum]) -> list[str]:
-    return [m.value for m in e]
 
 
 class CreatureSpecies(SAModel):
@@ -42,10 +37,10 @@ class CreatureSpecies(SAModel):
 
     # Types
     primary_type: Mapped[CreatureType] = mapped_column(
-        postgresql.ENUM(CreatureType, name="creaturetype", create_type=False, values_callable=_enum_values),
+        postgresql.ENUM(CreatureType, name="creaturetype", create_type=False, values_callable=enum_values),
     )
     secondary_type: Mapped[CreatureType | None] = mapped_column(
-        postgresql.ENUM(CreatureType, name="creaturetype", create_type=False, values_callable=_enum_values),
+        postgresql.ENUM(CreatureType, name="creaturetype", create_type=False, values_callable=enum_values),
     )
 
     # Catch & breeding
@@ -73,7 +68,7 @@ class Ability(SAModel):
     name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str] = mapped_column(Text)
     effect_type: Mapped[AbilityEffectType] = mapped_column(
-        postgresql.ENUM(AbilityEffectType, name="abilityeffecttype", create_type=False, values_callable=_enum_values),
+        postgresql.ENUM(AbilityEffectType, name="abilityeffecttype", create_type=False, values_callable=enum_values),
     )
     effect_value: Mapped[int] = mapped_column(Integer)
     effect_metadata: Mapped[dict[str, object] | None] = mapped_column(postgresql.JSONB)

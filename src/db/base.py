@@ -1,9 +1,16 @@
+import enum
 import uuid
 from datetime import datetime
 from typing import Any, ClassVar
 
 from sqlalchemy import UUID, DateTime, MetaData
 from sqlalchemy.orm import DeclarativeBase
+
+
+def enum_values(e: type[enum.Enum]) -> list[str]:
+    """Extract string values from an Enum for PostgreSQL ENUM columns."""
+    return [m.value for m in e]
+
 
 POSTGRES_NAMING_CONVENTION = {
     "ix": "%(table_name)s_%(column_0_N_name)s_idx",

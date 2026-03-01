@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import ConflictError, NotFoundError, ValidationError
 from src.modules.auth.models import User
+from src.modules.characters import services
 from src.modules.characters.constants import Direction
 from src.modules.characters.dto import (
     PlayerCharacterCreateDTO,
@@ -12,7 +13,6 @@ from src.modules.characters.dto import (
     PlayerCharacterReadDTO,
     PlayerCharacterUpdateDTO,
 )
-from src.modules.characters.factories import create_character_service
 from src.modules.characters.models import PlayerCharacter
 from src.modules.maps.models import Map
 
@@ -72,10 +72,9 @@ async def test_create_character_happy_path(session: AsyncSession) -> None:
     default_map = await _seed_default_map(session)
     user_id = "a" * 64
     await _seed_user(session, user_id)
-    service = create_character_service(session)
 
     data = PlayerCharacterCreateDTO(display_name="Hero")
-    result = await service.create(user_id, data)
+    result = await services.create_character(session, user_id, data)
 
     assert isinstance(result, PlayerCharacterReadDTO)
     assert result.display_name == "Hero"
@@ -95,11 +94,10 @@ async def test_create_character_one_per_user(session: AsyncSession) -> None:
     user_id = "b" * 64
     await _seed_character(session, user_id=user_id)
 
-    service = create_character_service(session)
     data = PlayerCharacterCreateDTO(display_name="AnotherHero")
 
     with pytest.raises(ConflictError, match="User already has a character"):
-        await service.create(user_id, data)
+        await services.create_character(session, user_id, data)
 
 
 # ── Test 3: Unique Display Name ──────────────────────────
@@ -112,11 +110,10 @@ async def test_create_character_unique_name(session: AsyncSession) -> None:
 
     new_user_id = "d" * 64
     await _seed_user(session, new_user_id)
-    service = create_character_service(session)
     data = PlayerCharacterCreateDTO(display_name="TakenName")
 
     with pytest.raises(ConflictError, match="Display name already taken"):
-        await service.create(new_user_id, data)
+        await services.create_character(session, new_user_id, data)
 
 
 # ── Test 4: Auto-Generated Name ─────────────────────────
@@ -127,9 +124,8 @@ async def test_auto_generated_name(session: AsyncSession) -> None:
     await _seed_default_map(session)
     user_id = "abc12345def67890" + "0" * 48
     await _seed_user(session, user_id)
-    service = create_character_service(session)
     data = PlayerCharacterCreateDTO(display_name="")
-    result = await service.create(user_id, data)
+    result = await services.create_character(session, user_id, data)
 
     assert result.display_name == "Player_abc12345"
 
@@ -142,8 +138,7 @@ async def test_get_my_character(session: AsyncSession) -> None:
     user_id = "e" * 64
     await _seed_character(session, user_id=user_id, display_name="MyHero")
 
-    service = create_character_service(session)
-    result = await service.get_my_character(user_id)
+    result = await services.get_my_character(session, user_id)
 
     assert result is not None
     assert result.display_name == "MyHero"
@@ -155,10 +150,8 @@ async def test_get_my_character(session: AsyncSession) -> None:
 
 async def test_get_my_character_not_found(session: AsyncSession) -> None:
     """Raises NotFoundError when no character for user."""
-    service = create_character_service(session)
-
     with pytest.raises(NotFoundError, match="Character not found"):
-        await service.get_my_character("f" * 64)
+        await services.get_my_character(session, "f" * 64)
 
 
 # ── Test 7: Update Character ────────────────────────────
@@ -169,9 +162,8 @@ async def test_update_character(session: AsyncSession) -> None:
     user_id = "g" * 64
     await _seed_character(session, user_id=user_id, display_name="OldName")
 
-    service = create_character_service(session)
     data = PlayerCharacterUpdateDTO(display_name="NewName")
-    result = await service.update(user_id, data)
+    result = await services.update_character(session, user_id, data)
 
     assert result.display_name == "NewName"
 
@@ -186,11 +178,10 @@ async def test_update_display_name_uniqueness(session: AsyncSession) -> None:
     user_id = "i" * 64
     await _seed_character(session, user_id=user_id, display_name="MyName")
 
-    service = create_character_service(session)
     data = PlayerCharacterUpdateDTO(display_name="TakenUpdate")
 
     with pytest.raises(ConflictError, match="Display name already taken"):
-        await service.update(user_id, data)
+        await services.update_character(session, user_id, data)
 
 
 # ── Test 9: Update Character Not Found ───────────────────
@@ -198,11 +189,10 @@ async def test_update_display_name_uniqueness(session: AsyncSession) -> None:
 
 async def test_update_character_not_found(session: AsyncSession) -> None:
     """NotFoundError when no character for user."""
-    service = create_character_service(session)
     data = PlayerCharacterUpdateDTO(display_name="Whatever")
 
     with pytest.raises(NotFoundError, match="Character not found"):
-        await service.update("j" * 64, data)
+        await services.update_character(session, "j" * 64, data)
 
 
 # ── Test 10: Get By ID ──────────────────────────────────
@@ -213,8 +203,7 @@ async def test_get_by_id(session: AsyncSession) -> None:
     user_id = "k" * 64
     char = await _seed_character(session, user_id=user_id, display_name="ByIdHero")
 
-    service = create_character_service(session)
-    result = await service.get_by_id(char.id)
+    result = await services.get_character_by_id(session, char.id)
 
     assert result.id == char.id
     assert result.display_name == "ByIdHero"
@@ -228,8 +217,7 @@ async def test_get_public(session: AsyncSession) -> None:
     user_id = "l" * 64
     char = await _seed_character(session, user_id=user_id, display_name="PublicHero")
 
-    service = create_character_service(session)
-    result = await service.get_public(char.id)
+    result = await services.get_public_profile(session, char.id)
 
     assert isinstance(result, PlayerCharacterPublicDTO)
     assert result.display_name == "PublicHero"
@@ -250,10 +238,9 @@ async def test_update_position(session: AsyncSession) -> None:
         map_id=default_map.id,
     )
 
-    service = create_character_service(session)
-    await service.update_position(char.id, x=5, y=10, direction=Direction.UP)
+    await services.update_position(session, char.id, x=5, y=10, direction=Direction.UP)
 
-    updated = await service.get_by_id(char.id)
+    updated = await services.get_character_by_id(session, char.id)
     assert updated.x == 5
     assert updated.y == 10
     assert updated.direction == "up"
@@ -273,7 +260,5 @@ async def test_update_position_out_of_bounds(session: AsyncSession) -> None:
         map_id=default_map.id,
     )
 
-    service = create_character_service(session)
-
     with pytest.raises(ValidationError, match="out of map bounds"):
-        await service.update_position(char.id, x=25, y=10, direction=Direction.UP)
+        await services.update_position(session, char.id, x=25, y=10, direction=Direction.UP)

@@ -9,6 +9,12 @@ from src.core.types.dto import BaseDTO
 from src.db.base import SAModel
 
 
+def apply_update(instance: SAModel, data: BaseDTO) -> None:
+    """Apply partial update from DTO to model instance."""
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(instance, field, value)
+
+
 @dataclass
 class PaginatedResult[RDT: BaseDTO]:
     """Result from paginated query."""
@@ -71,11 +77,21 @@ class BaseRepository[MT: SAModel, CDT: BaseDTO, RDT: BaseDTO]:
 
         return self._read_dto.model_validate(data)
 
-    async def save_bulk(self, data: Sequence[CDT | MT]) -> None:
-        for item in data:
-            instance = self._model(**item.model_dump()) if isinstance(item, self._create_dto) else item
+    async def get_by_id(self, entity_id: object) -> MT | None:
+        """Get entity by primary key. Override for custom eager loading."""
 
-            if isinstance(instance, self._model) and self.is_modified(instance):
-                self._session.add(instance)
+        query = select(self._model).where(self._model.id == entity_id)  # type: ignore[attr-defined]
+        result = await self._session.execute(query)
+        return result.scalar_one_or_none()
 
+    async def get_by_id_or_raise(self, entity_id: object, msg: str = "Resource not found") -> MT:
+        from src.core.exceptions import NotFoundError
+
+        instance = await self.get_by_id(entity_id)
+        if instance is None:
+            raise NotFoundError(msg)
+        return instance
+
+    async def delete(self, instance: MT) -> None:
+        await self._session.delete(instance)
         await self._session.flush()

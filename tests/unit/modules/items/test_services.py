@@ -1,19 +1,19 @@
 import uuid
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from src.core.exceptions import ConflictError, NotFoundError, ValidationError
+from src.modules.items import services
 from src.modules.items.dto import ItemTemplateUpdateDTO
 from src.modules.items.models import ItemTemplate
-from src.modules.items.services import ItemTemplateService
 from tests.factories.items import build_item_create_dto, build_item_read_dto
 
 
-class TestItemTemplateService:
+class TestItemServices:
     def setup_method(self) -> None:
+        self.session = AsyncMock()
         self.item_repo = AsyncMock()
-        self.service = ItemTemplateService(item_repo=self.item_repo)
 
     async def test_create_item_valid(self) -> None:
         self.item_repo.get_by_slug.return_value = None
@@ -21,7 +21,8 @@ class TestItemTemplateService:
         self.item_repo.save.return_value = expected
 
         data = build_item_create_dto()
-        result = await self.service.create(data)
+        with patch("src.modules.items.services.ItemTemplateRepository", return_value=self.item_repo):
+            result = await services.create_item(self.session, data)
 
         assert result == expected
         self.item_repo.save.assert_awaited_once_with(data)
@@ -29,8 +30,11 @@ class TestItemTemplateService:
     async def test_create_item_duplicate_slug(self) -> None:
         self.item_repo.get_by_slug.return_value = ItemTemplate(slug="potion")
         data = build_item_create_dto()
-        with pytest.raises(ConflictError, match="slug"):
-            await self.service.create(data)
+        with (
+            patch("src.modules.items.services.ItemTemplateRepository", return_value=self.item_repo),
+            pytest.raises(ConflictError, match="slug"),
+        ):
+            await services.create_item(self.session, data)
 
     async def test_create_item_negative_price(self) -> None:
         from pydantic import ValidationError as PydanticValidationError
@@ -41,7 +45,7 @@ class TestItemTemplateService:
     async def test_create_item_max_stack_zero(self) -> None:
         data = build_item_create_dto(max_stack=0)
         with pytest.raises(ValidationError, match="max_stack"):
-            await self.service.create(data)
+            await services.create_item(self.session, data)
 
     async def test_create_item_invalid_slug_pattern(self) -> None:
         from pydantic import ValidationError as PydanticValidationError
@@ -58,21 +62,25 @@ class TestItemTemplateService:
             base_sell_price=150,
             max_stack=99,
         )
-        self.item_repo.get_by_id.return_value = item
+        self.item_repo.get_by_id_or_raise.return_value = item
         updated = build_item_read_dto(name="Super Potion", base_buy_price=700)
         self.item_repo.save.return_value = updated
 
         data = ItemTemplateUpdateDTO(name="Super Potion", base_buy_price=700)
-        result = await self.service.update(item.id, data)
+        with patch("src.modules.items.services.ItemTemplateRepository", return_value=self.item_repo):
+            result = await services.update_item(self.session, item.id, data)
 
         assert result.name == "Super Potion"
         assert result.base_buy_price == 700
         self.item_repo.save.assert_awaited_once()
 
     async def test_get_item_not_found(self) -> None:
-        self.item_repo.get_by_id.return_value = None
-        with pytest.raises(NotFoundError):
-            await self.service.get_by_id(uuid.uuid4())
+        self.item_repo.get_by_id_or_raise.side_effect = NotFoundError("Item not found")
+        with (
+            patch("src.modules.items.services.ItemTemplateRepository", return_value=self.item_repo),
+            pytest.raises(NotFoundError),
+        ):
+            await services.get_item_by_id(self.session, uuid.uuid4())
 
     async def test_get_by_slug(self) -> None:
         from datetime import UTC, datetime
@@ -98,7 +106,8 @@ class TestItemTemplateService:
         )
         self.item_repo.get_by_slug.return_value = item
 
-        result = await self.service.get_by_slug("potion")
+        with patch("src.modules.items.services.ItemTemplateRepository", return_value=self.item_repo):
+            result = await services.get_item_by_slug(self.session, "potion")
 
         assert result.slug == "potion"
         self.item_repo.get_by_slug.assert_awaited_once_with("potion")
@@ -110,13 +119,17 @@ class TestItemTemplateService:
         paginated = PaginatedResult(items=items, total=2)
         self.item_repo.get_paginated.return_value = paginated
 
-        result = await self.service.get_paginated(limit=10, offset=0)
+        with patch("src.modules.items.services.ItemTemplateRepository", return_value=self.item_repo):
+            result = await services.get_items_paginated(self.session, limit=10, offset=0)
 
         assert result.total == 2
         assert len(result.items) == 2
         self.item_repo.get_paginated.assert_awaited_once_with(limit=10, offset=0)
 
     async def test_delete_not_found(self) -> None:
-        self.item_repo.get_by_id.return_value = None
-        with pytest.raises(NotFoundError):
-            await self.service.delete(uuid.uuid4())
+        self.item_repo.get_by_id_or_raise.side_effect = NotFoundError("Item not found")
+        with (
+            patch("src.modules.items.services.ItemTemplateRepository", return_value=self.item_repo),
+            pytest.raises(NotFoundError),
+        ):
+            await services.delete_item(self.session, uuid.uuid4())

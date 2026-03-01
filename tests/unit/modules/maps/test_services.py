@@ -9,7 +9,13 @@ from src.modules.maps.dto import (
     CollisionTileUpdateDTO,
     MapCreateDTO,
 )
-from src.modules.maps.services import MapCollisionService, MapService
+from src.modules.maps.services import (
+    _validate_collision_dimensions,
+    _validate_portal_destination,
+    _validate_portal_source_area,
+    _validate_region_in_bounds,
+    validate_position,
+)
 
 # ── Slug Pattern ──────────────────────────────────────────
 
@@ -71,22 +77,22 @@ class TestSlugPattern:
 
 class TestValidatePosition:
     def test_in_bounds_origin(self) -> None:
-        assert MapService.validate_position(10, 10, 0, 0) is True
+        assert validate_position(10, 10, 0, 0) is True
 
     def test_in_bounds_max(self) -> None:
-        assert MapService.validate_position(10, 10, 9, 9) is True
+        assert validate_position(10, 10, 9, 9) is True
 
     def test_in_bounds_middle(self) -> None:
-        assert MapService.validate_position(20, 20, 10, 10) is True
+        assert validate_position(20, 20, 10, 10) is True
 
     def test_out_of_bounds_x(self) -> None:
-        assert MapService.validate_position(10, 10, 10, 0) is False
+        assert validate_position(10, 10, 10, 0) is False
 
     def test_out_of_bounds_y(self) -> None:
-        assert MapService.validate_position(10, 10, 0, 10) is False
+        assert validate_position(10, 10, 0, 10) is False
 
     def test_out_of_bounds_negative(self) -> None:
-        assert MapService.validate_position(10, 10, -1, 0) is False
+        assert validate_position(10, 10, -1, 0) is False
 
 
 # ── Collision Dimensions ─────────────────────────────────
@@ -96,17 +102,17 @@ class TestCollisionDimensions:
     def test_dimensions_match(self) -> None:
         data = [[0, 0, 0], [0, 0, 0]]
         # Should not raise
-        MapCollisionService._validate_dimensions(3, 2, data)
+        _validate_collision_dimensions(3, 2, data)
 
     def test_dimensions_mismatch_rows(self) -> None:
         data = [[0, 0, 0]]
         with pytest.raises(ValidationError, match="2 rows"):
-            MapCollisionService._validate_dimensions(3, 2, data)
+            _validate_collision_dimensions(3, 2, data)
 
     def test_dimensions_mismatch_cols(self) -> None:
         data = [[0, 0], [0, 0]]
         with pytest.raises(ValidationError, match="3 columns"):
-            MapCollisionService._validate_dimensions(3, 2, data)
+            _validate_collision_dimensions(3, 2, data)
 
 
 # ── Collision Values ─────────────────────────────────────
@@ -136,7 +142,7 @@ class TestCollisionValues:
 
 
 class TestPortalBounds:
-    """Test portal validation via MapPortalService static methods."""
+    """Test portal validation via standalone functions."""
 
     def _make_fake_map(self, width: int, height: int) -> object:
         class FakeMap:
@@ -148,32 +154,24 @@ class TestPortalBounds:
         return m
 
     def test_portal_source_in_bounds(self) -> None:
-        from src.modules.maps.services import MapPortalService
-
         fake_map = self._make_fake_map(20, 20)
         # Should not raise
-        MapPortalService._validate_portal_source_area(fake_map, 0, 0, 2, 2)  # type: ignore[arg-type]
+        _validate_portal_source_area(fake_map, 0, 0, 2, 2)  # type: ignore[arg-type]
 
     def test_portal_source_out_of_bounds(self) -> None:
-        from src.modules.maps.services import MapPortalService
-
         fake_map = self._make_fake_map(10, 10)
         with pytest.raises(ValidationError, match="beyond map bounds"):
-            MapPortalService._validate_portal_source_area(fake_map, 9, 9, 2, 2)  # type: ignore[arg-type]
+            _validate_portal_source_area(fake_map, 9, 9, 2, 2)  # type: ignore[arg-type]
 
     def test_portal_dest_in_bounds(self) -> None:
-        from src.modules.maps.services import MapPortalService
-
         fake_map = self._make_fake_map(20, 20)
         # Should not raise
-        MapPortalService._validate_portal_destination(fake_map, 19, 19)  # type: ignore[arg-type]
+        _validate_portal_destination(fake_map, 19, 19)  # type: ignore[arg-type]
 
     def test_portal_dest_out_of_bounds(self) -> None:
-        from src.modules.maps.services import MapPortalService
-
         fake_map = self._make_fake_map(10, 10)
         with pytest.raises(ValidationError, match="out of target map bounds"):
-            MapPortalService._validate_portal_destination(fake_map, 10, 10)  # type: ignore[arg-type]
+            _validate_portal_destination(fake_map, 10, 10)  # type: ignore[arg-type]
 
 
 # ── Region Fill ──────────────────────────────────────────
@@ -183,12 +181,12 @@ class TestRegionFill:
     def test_region_in_bounds(self) -> None:
         region = CollisionRegionFillDTO(x=0, y=0, width=5, height=5, value=1)
         # Should not raise
-        MapCollisionService._validate_region_in_bounds(10, 10, region)
+        _validate_region_in_bounds(10, 10, region)
 
     def test_region_out_of_bounds(self) -> None:
         region = CollisionRegionFillDTO(x=8, y=8, width=5, height=5, value=1)
         with pytest.raises(ValidationError, match="beyond map bounds"):
-            MapCollisionService._validate_region_in_bounds(10, 10, region)
+            _validate_region_in_bounds(10, 10, region)
 
 
 # ── Tile Batch Limit ────────────────────────────────────

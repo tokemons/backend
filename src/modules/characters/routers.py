@@ -3,18 +3,16 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
-from src.config import settings
 from src.core.exceptions import ValidationError as AppValidationError
 from src.core.types.dto import PaginatedResponse
 from src.modules.auth.dependencies import CurrentUser, DBSession, require_permission
+from src.modules.characters import services
 from src.modules.characters.dto import (
     PlayerCharacterCreateDTO,
     PlayerCharacterPublicDTO,
     PlayerCharacterReadDTO,
     PlayerCharacterUpdateDTO,
 )
-from src.modules.characters.factories import create_character_service
-from src.modules.currency.services import CurrencyService
 
 router = APIRouter(prefix="/characters", tags=["characters"])
 
@@ -32,8 +30,7 @@ async def get_my_character(
     session: DBSession,
 ) -> PlayerCharacterReadDTO:
     public_key = _require_public_key(user)
-    service = create_character_service(session)
-    return await service.get_my_character(public_key)
+    return await services.get_my_character(session, public_key)
 
 
 @router.post("/me", status_code=status.HTTP_201_CREATED)
@@ -43,23 +40,7 @@ async def create_character(
     session: DBSession,
 ) -> PlayerCharacterReadDTO:
     public_key = _require_public_key(user)
-    service = create_character_service(session)
-    result = await service.create(public_key, data)
-
-    currency_service = CurrencyService(session)
-    await currency_service.credit(
-        result.id,
-        "GOLD",
-        settings.economy.starting_gold,
-        "CHARACTER_CREATION",
-    )
-    await currency_service.credit(
-        result.id,
-        "TOKECOIN",
-        settings.economy.starting_tokecoin,
-        "CHARACTER_CREATION",
-    )
-
+    result = await services.create_character(session, public_key, data)
     await session.commit()
     return result
 
@@ -71,8 +52,7 @@ async def update_character(
     session: DBSession,
 ) -> PlayerCharacterReadDTO:
     public_key = _require_public_key(user)
-    service = create_character_service(session)
-    result = await service.update(public_key, data)
+    result = await services.update_character(session, public_key, data)
     await session.commit()
     return result
 
@@ -85,8 +65,7 @@ async def list_characters(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PaginatedResponse[PlayerCharacterReadDTO]:
     require_permission(user, "characters.list")
-    service = create_character_service(session)
-    result = await service.get_paginated(limit=limit, offset=offset)
+    result = await services.get_characters_paginated(session, limit=limit, offset=offset)
     return PaginatedResponse.create(
         items=list(result.items),
         total=result.total,
@@ -101,8 +80,7 @@ async def get_public_profile(
     _user: CurrentUser,
     session: DBSession,
 ) -> PlayerCharacterPublicDTO:
-    service = create_character_service(session)
-    return await service.get_public(character_id)
+    return await services.get_public_profile(session, character_id)
 
 
 @router.get("/{character_id}")
@@ -112,5 +90,4 @@ async def get_character_by_id(
     session: DBSession,
 ) -> PlayerCharacterReadDTO:
     require_permission(user, "characters.read")
-    service = create_character_service(session)
-    return await service.get_by_id(character_id)
+    return await services.get_character_by_id(session, character_id)

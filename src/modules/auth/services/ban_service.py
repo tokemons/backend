@@ -7,32 +7,28 @@ from src.modules.auth.models import User
 from src.modules.auth.repositories import UserRepository
 
 
-class BanService:
-    def __init__(self, session: AsyncSession, user_repo: UserRepository) -> None:
-        self._session = session
-        self._user_repo = user_repo
+async def ban_user(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    reason: str,
+    duration_hours: int | None = None,
+) -> User:
+    user_repo = UserRepository(session)
+    user = await user_repo.get_by_id_or_raise(user_id, "User not found")
 
-    async def ban_user(
-        self,
-        user_id: uuid.UUID,
-        reason: str,
-        duration_hours: int | None = None,
-    ) -> User:
-        user = await self._user_repo.get_by_id_or_raise(user_id)
+    user.is_banned = True
+    user.ban_reason = reason
+    user.banned_until = datetime.now(tz=UTC) + timedelta(hours=duration_hours) if duration_hours is not None else None
+    await session.flush()
+    return user
 
-        user.is_banned = True
-        user.ban_reason = reason
-        user.banned_until = (
-            datetime.now(tz=UTC) + timedelta(hours=duration_hours) if duration_hours is not None else None
-        )
-        await self._session.flush()
-        return user
 
-    async def unban_user(self, user_id: uuid.UUID) -> User:
-        user = await self._user_repo.get_by_id_or_raise(user_id)
+async def unban_user(session: AsyncSession, user_id: uuid.UUID) -> User:
+    user_repo = UserRepository(session)
+    user = await user_repo.get_by_id_or_raise(user_id, "User not found")
 
-        user.is_banned = False
-        user.banned_until = None
-        user.ban_reason = None
-        await self._session.flush()
-        return user
+    user.is_banned = False
+    user.banned_until = None
+    user.ban_reason = None
+    await session.flush()
+    return user

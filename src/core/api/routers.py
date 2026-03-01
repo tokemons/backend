@@ -1,11 +1,7 @@
-from typing import Annotated
-
-from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from sqlalchemy import text
 
-from src.core.dependencies.containers import Container
-from src.db.session import AsyncSessionMaker
+from src.modules.auth.dependencies import DBSession
 from src.modules.auth.routers import router as auth_router
 from src.modules.characters.routers import router as characters_router
 from src.modules.creature_species.routers import router as species_router
@@ -19,13 +15,9 @@ v1_router = APIRouter(prefix="/v1")
 
 
 @v1_router.get("/health")
-@inject
-async def health_route(
-    db_session_maker: Annotated[AsyncSessionMaker, Depends(Provide[Container.db_session_maker])],
-) -> dict[str, str]:
+async def health_route(session: DBSession) -> dict[str, str]:
     """Check database connectivity."""
-    async with db_session_maker as session:
-        await session.execute(text("SELECT 1"))
+    await session.execute(text("SELECT 1"))
     return {"status": "healthy"}
 
 

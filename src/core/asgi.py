@@ -1,5 +1,9 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
+from dishka import make_async_container
+from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -12,14 +16,11 @@ from starlette.middleware.cors import CORSMiddleware
 
 from src.config import settings
 from src.core.api import core_router
-from src.core.dependencies.containers import Container
+from src.core.events import EventBus
 from src.core.events.registry import register_event_handlers
 from src.core.exceptions import AppError
 from src.core.middleware import InMemoryRateLimiter, RateLimitMiddleware, RequestIDMiddleware
-
-
-class FastAPIWrapper(FastAPI):
-    container: Container
+from src.modules.auth.providers import AuthProvider
 
 
 def _get_request_id(request: Request) -> str | None:
@@ -83,9 +84,15 @@ async def generic_exception_handler(request: Request, exc: Exception) -> JSONRes
     )
 
 
-def get_app() -> FastAPIWrapper:
-    container = Container()
-    register_event_handlers(container.event_bus())
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    yield
+    await app.state.dishka_container.close()
+
+
+def get_app() -> FastAPI:
+    event_bus = EventBus()
+    register_event_handlers(event_bus)
 
     if sentry_dsn := settings.sentry.dsn.get_secret_value():
         sentry_init(
@@ -102,12 +109,16 @@ def get_app() -> FastAPIWrapper:
             ],
         )
 
-    app = FastAPIWrapper(
+    app = FastAPI(
         title=settings.project_title,
         description=settings.project_description,
         version="2.0.0",
+        lifespan=lifespan,
     )
-    app.container = container
+
+    # Dishka: APP-scoped singletons (JWT, TonProof, TelegramAuth services)
+    container = make_async_container(AuthProvider())
+    setup_dishka(container, app)
 
     # Register exception handlers
     app.add_exception_handler(AppError, app_exception_handler)  # type: ignore[arg-type]

@@ -12,6 +12,12 @@ class BaseDTO(BaseModel):
     )
 
 
+class DetailResponse(BaseModel):
+    """Standard response for actions returning a simple detail message."""
+
+    detail: str
+
+
 class PaginatedResponse(BaseModel, Generic[T]):
     """Generic paginated response wrapper."""
 

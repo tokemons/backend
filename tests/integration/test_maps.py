@@ -5,9 +5,9 @@ from fastapi import status
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.modules.auth.factories import create_jwt_service
 from src.modules.auth.models import Permission, Role, RolePermission, User, UserRole
 from tests.factories.maps import build_map_payload, build_portal_payload
+from tests.integration.conftest import create_jwt_service
 
 
 async def _create_user_with_permissions(

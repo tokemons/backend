@@ -4,7 +4,7 @@ import struct
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from freezegun import freeze_time
@@ -13,10 +13,9 @@ from nacl.signing import SigningKey
 from src.core.exceptions import AuthenticationError, ForbiddenError, NotFoundError
 from src.modules.auth.dto import TelegramAuthRequest, TonProofPayload, TonProofRequest
 from src.modules.auth.models import Permission, Role, User, UserRole
+from src.modules.auth.services import ban_service, rbac_service
 from src.modules.auth.services.auth_service import AuthService
-from src.modules.auth.services.ban_service import BanService
 from src.modules.auth.services.jwt_service import JWTService
-from src.modules.auth.services.rbac_service import RBACService
 from src.modules.auth.services.telegram_auth_service import TelegramAuthService
 from src.modules.auth.services.ton_proof_service import TonProofService
 
@@ -293,9 +292,11 @@ class TestRBACService:
         role_repo.get_by_slug.return_value = role
         user_repo.get_by_id_or_raise.return_value = user
 
-        service = RBACService(mock_session, user_repo=user_repo, role_repo=role_repo)
-
-        await service.assign_role(user.id, "player")
+        with (
+            patch("src.modules.auth.services.rbac_service.RoleRepository", return_value=role_repo),
+            patch("src.modules.auth.services.rbac_service.UserRepository", return_value=user_repo),
+        ):
+            await rbac_service.assign_role(mock_session, user.id, "player")
 
         mock_session.add.assert_called_once()
         added = mock_session.add.call_args[0][0]
@@ -314,9 +315,11 @@ class TestRBACService:
         role_repo.get_by_slug.return_value = role
         user_repo.get_by_id_or_raise.return_value = user
 
-        service = RBACService(mock_session, user_repo=user_repo, role_repo=role_repo)
-
-        await service.assign_role(user.id, "player")
+        with (
+            patch("src.modules.auth.services.rbac_service.RoleRepository", return_value=role_repo),
+            patch("src.modules.auth.services.rbac_service.UserRepository", return_value=user_repo),
+        ):
+            await rbac_service.assign_role(mock_session, user.id, "player")
 
         mock_session.add.assert_not_called()
 
@@ -327,14 +330,13 @@ class TestRBACService:
         role_repo = AsyncMock()
         role_repo.get_by_slug.return_value = role
 
-        service = RBACService(mock_session, user_repo=AsyncMock(), role_repo=role_repo)
-
         execute_result = MagicMock()
         execute_result.rowcount = 1
         mock_session.execute.return_value = execute_result
 
         user_id = uuid.uuid4()
-        await service.revoke_role(user_id, "admin")
+        with patch("src.modules.auth.services.rbac_service.RoleRepository", return_value=role_repo):
+            await rbac_service.revoke_role(mock_session, user_id, "admin")
 
         mock_session.execute.assert_awaited_once()
         mock_session.flush.assert_awaited_once()
@@ -343,10 +345,11 @@ class TestRBACService:
         role_repo = AsyncMock()
         role_repo.get_by_slug.return_value = None
 
-        service = RBACService(mock_session, user_repo=AsyncMock(), role_repo=role_repo)
-
-        with pytest.raises(NotFoundError, match="Role.*not found"):
-            await service.revoke_role(uuid.uuid4(), "nonexistent")
+        with (
+            patch("src.modules.auth.services.rbac_service.RoleRepository", return_value=role_repo),
+            pytest.raises(NotFoundError, match="Role.*not found"),
+        ):
+            await rbac_service.revoke_role(mock_session, uuid.uuid4(), "nonexistent")
 
     async def test_revoke_role_not_assigned(self, mock_session: AsyncMock) -> None:
         role = Role(id=uuid.uuid4(), slug="admin", name="Admin")
@@ -355,14 +358,15 @@ class TestRBACService:
         role_repo = AsyncMock()
         role_repo.get_by_slug.return_value = role
 
-        service = RBACService(mock_session, user_repo=AsyncMock(), role_repo=role_repo)
-
         execute_result = MagicMock()
         execute_result.rowcount = 0
         mock_session.execute.return_value = execute_result
 
-        with pytest.raises(NotFoundError, match="does not have role"):
-            await service.revoke_role(uuid.uuid4(), "admin")
+        with (
+            patch("src.modules.auth.services.rbac_service.RoleRepository", return_value=role_repo),
+            pytest.raises(NotFoundError, match="does not have role"),
+        ):
+            await rbac_service.revoke_role(mock_session, uuid.uuid4(), "admin")
 
     async def test_get_permissions(self, mock_session: AsyncMock) -> None:
         perm1 = Permission(slug="users.list", name="List Users")
@@ -374,9 +378,8 @@ class TestRBACService:
         user_repo = AsyncMock()
         user_repo.get_by_id_or_raise.return_value = user
 
-        service = RBACService(mock_session, user_repo=user_repo, role_repo=AsyncMock())
-
-        perms = await service.get_user_permissions(user.id)
+        with patch("src.modules.auth.services.rbac_service.UserRepository", return_value=user_repo):
+            perms = await rbac_service.get_user_permissions(mock_session, user.id)
 
         assert perms == ["users.list", "users.ban"]
 
@@ -397,9 +400,8 @@ class TestBanService:
         user_repo = AsyncMock()
         user_repo.get_by_id_or_raise.return_value = user
 
-        service = BanService(mock_session, user_repo=user_repo)
-
-        result = await service.ban_user(user.id, "cheating", duration_hours=24)
+        with patch("src.modules.auth.services.ban_service.UserRepository", return_value=user_repo):
+            result = await ban_service.ban_user(mock_session, user.id, "cheating", duration_hours=24)
 
         assert result.is_banned is True
         assert result.ban_reason == "cheating"
@@ -412,9 +414,8 @@ class TestBanService:
         user_repo = AsyncMock()
         user_repo.get_by_id_or_raise.return_value = user
 
-        service = BanService(mock_session, user_repo=user_repo)
-
-        result = await service.ban_user(user.id, "serious violation")
+        with patch("src.modules.auth.services.ban_service.UserRepository", return_value=user_repo):
+            result = await ban_service.ban_user(mock_session, user.id, "serious violation")
 
         assert result.is_banned is True
         assert result.ban_reason == "serious violation"
@@ -425,10 +426,11 @@ class TestBanService:
         user_repo = AsyncMock()
         user_repo.get_by_id_or_raise.side_effect = NotFoundError("User not found")
 
-        service = BanService(mock_session, user_repo=user_repo)
-
-        with pytest.raises(NotFoundError, match="User not found"):
-            await service.ban_user(uuid.uuid4(), "reason")
+        with (
+            patch("src.modules.auth.services.ban_service.UserRepository", return_value=user_repo),
+            pytest.raises(NotFoundError, match="User not found"),
+        ):
+            await ban_service.ban_user(mock_session, uuid.uuid4(), "reason")
 
     async def test_unban_user(self, mock_session: AsyncMock) -> None:
         user = self._make_user()
@@ -439,9 +441,8 @@ class TestBanService:
         user_repo = AsyncMock()
         user_repo.get_by_id_or_raise.return_value = user
 
-        service = BanService(mock_session, user_repo=user_repo)
-
-        result = await service.unban_user(user.id)
+        with patch("src.modules.auth.services.ban_service.UserRepository", return_value=user_repo):
+            result = await ban_service.unban_user(mock_session, user.id)
 
         assert result.is_banned is False
         assert result.ban_reason is None
@@ -452,10 +453,11 @@ class TestBanService:
         user_repo = AsyncMock()
         user_repo.get_by_id_or_raise.side_effect = NotFoundError("User not found")
 
-        service = BanService(mock_session, user_repo=user_repo)
-
-        with pytest.raises(NotFoundError, match="User not found"):
-            await service.unban_user(uuid.uuid4())
+        with (
+            patch("src.modules.auth.services.ban_service.UserRepository", return_value=user_repo),
+            pytest.raises(NotFoundError, match="User not found"),
+        ):
+            await ban_service.unban_user(mock_session, uuid.uuid4())
 
 
 def _make_auth_service(mock_session: AsyncMock) -> AuthService:
@@ -463,14 +465,12 @@ def _make_auth_service(mock_session: AsyncMock) -> AuthService:
     jwt_service = _make_jwt_service()
     ton_proof_service = TonProofService(proof_ttl_seconds=300, allowed_domains=[])
     telegram_auth_service = TelegramAuthService(bot_token="123456:ABC-DEF", auth_ttl_seconds=300)
-    rbac_service = AsyncMock()
     return AuthService(
         session=mock_session,
         user_repo=user_repo,
         jwt_service=jwt_service,
         ton_proof_service=ton_proof_service,
         telegram_auth_service=telegram_auth_service,
-        rbac_service=rbac_service,
     )
 
 
@@ -531,15 +531,17 @@ class TestAuthService:
         service._user_repo.get_by_public_key.return_value = None
         service._user_repo.get_by_id.return_value = new_user
 
-        service._rbac = AsyncMock()
         response = MagicMock()
 
-        result = await service.login_ton(ton_proof_request, response)
+        with patch(
+            "src.modules.auth.services.auth_service.rbac_service.assign_role", new_callable=AsyncMock
+        ) as mock_assign:
+            result = await service.login_ton(ton_proof_request, response)
+            mock_assign.assert_awaited_once()
 
         assert result.access_token
         assert result.token_type == "bearer"
         mock_session.add.assert_called()
-        service._rbac.assign_role.assert_awaited_once()
         # verify() should be called without known_public_key (new user)
         service._ton_proof.verify.assert_called_once_with(ton_proof_request, known_public_key=None)
 
@@ -623,7 +625,6 @@ class TestAuthService:
         service._user_repo.get_by_telegram_id.return_value = None
         service._user_repo.get_by_id.return_value = new_user
 
-        service._rbac = AsyncMock()
         response = MagicMock()
 
         bot_token = "123456:ABC-DEF"
@@ -641,12 +642,15 @@ class TestAuthService:
             hash=computed_hash,
         )
 
-        result = await service.login_telegram(auth_data, response)
+        with patch(
+            "src.modules.auth.services.auth_service.rbac_service.assign_role", new_callable=AsyncMock
+        ) as mock_assign:
+            result = await service.login_telegram(auth_data, response)
+            mock_assign.assert_awaited_once()
 
         assert result.access_token
         assert result.token_type == "bearer"
         mock_session.add.assert_called()
-        service._rbac.assign_role.assert_awaited_once()
 
     async def test_login_telegram_existing_user_updates_username(self, mock_session: AsyncMock) -> None:
         service = _make_auth_service(mock_session)

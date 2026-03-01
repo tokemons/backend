@@ -7,8 +7,8 @@ from src.core.exceptions import AuthenticationError
 from src.modules.auth.dto import TelegramAuthRequest, TokenResponse, TonProofRequest, UserCreateDTO
 from src.modules.auth.models import User
 from src.modules.auth.repositories import UserRepository
+from src.modules.auth.services import rbac_service
 from src.modules.auth.services.jwt_service import JWTService
-from src.modules.auth.services.rbac_service import RBACService
 from src.modules.auth.services.telegram_auth_service import TelegramAuthService
 from src.modules.auth.services.ton_proof_service import TonProofService
 
@@ -21,14 +21,12 @@ class AuthService:
         jwt_service: JWTService,
         ton_proof_service: TonProofService,
         telegram_auth_service: TelegramAuthService,
-        rbac_service: RBACService,
     ) -> None:
         self._session = session
         self._user_repo = user_repo
         self._jwt = jwt_service
         self._ton_proof = ton_proof_service
         self._telegram_auth = telegram_auth_service
-        self._rbac = rbac_service
 
     async def login_ton(self, request: TonProofRequest, response: Response) -> TokenResponse:
         # For returning users, use known public_key to skip state_init (BR-AUTH-002)
@@ -93,7 +91,7 @@ class AuthService:
         await self._session.flush()
         await self._session.refresh(instance)
 
-        await self._rbac.assign_role(instance.id, "player")
+        await rbac_service.assign_role(self._session, instance.id, "player")
 
         # Re-fetch with relationships loaded
         user = await self._user_repo.get_by_id(instance.id)

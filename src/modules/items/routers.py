@@ -5,12 +5,12 @@ from fastapi import APIRouter, Query, status
 
 from src.core.types.dto import PaginatedResponse
 from src.modules.auth.dependencies import CurrentUser, DBSession, OptionalUser, require_permission
+from src.modules.items import services
 from src.modules.items.dto import (
     ItemTemplateCreateDTO,
     ItemTemplateReadDTO,
     ItemTemplateUpdateDTO,
 )
-from src.modules.items.factories import create_item_service
 
 router = APIRouter(prefix="/items", tags=["items"])
 
@@ -22,8 +22,7 @@ async def list_items(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PaginatedResponse[ItemTemplateReadDTO]:
-    service = create_item_service(session)
-    result = await service.get_paginated(limit=limit, offset=offset)
+    result = await services.get_items_paginated(session, limit=limit, offset=offset)
     return PaginatedResponse.create(
         items=list(result.items),
         total=result.total,
@@ -38,8 +37,7 @@ async def get_item_by_slug(
     _user: OptionalUser,
     session: DBSession,
 ) -> ItemTemplateReadDTO:
-    service = create_item_service(session)
-    return await service.get_by_slug(slug)
+    return await services.get_item_by_slug(session, slug)
 
 
 @router.get("/{item_id}")
@@ -48,8 +46,7 @@ async def get_item_by_id(
     _user: OptionalUser,
     session: DBSession,
 ) -> ItemTemplateReadDTO:
-    service = create_item_service(session)
-    return await service.get_by_id(item_id)
+    return await services.get_item_by_id(session, item_id)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -59,8 +56,7 @@ async def create_item(
     session: DBSession,
 ) -> ItemTemplateReadDTO:
     require_permission(user, "items.create")
-    service = create_item_service(session)
-    result = await service.create(data)
+    result = await services.create_item(session, data)
     await session.commit()
     return result
 
@@ -73,8 +69,7 @@ async def update_item(
     session: DBSession,
 ) -> ItemTemplateReadDTO:
     require_permission(user, "items.update")
-    service = create_item_service(session)
-    result = await service.update(item_id, data)
+    result = await services.update_item(session, item_id, data)
     await session.commit()
     return result
 
@@ -86,6 +81,5 @@ async def delete_item(
     session: DBSession,
 ) -> None:
     require_permission(user, "items.delete")
-    service = create_item_service(session)
-    await service.delete(item_id)
+    await services.delete_item(session, item_id)
     await session.commit()

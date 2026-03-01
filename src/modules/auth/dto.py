@@ -31,7 +31,7 @@ class TelegramAuthRequest(BaseDTO):
 
 class TokenResponse(BaseDTO):
     access_token: str
-    token_type: str = "bearer"  # noqa: S105
+    token_type: str = "bearer"  # noqa: S105 — "bearer" is a token type, not a password
 
 
 class UserCreateDTO(BaseDTO):

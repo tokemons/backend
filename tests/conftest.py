@@ -1,7 +1,6 @@
 import asyncio
-from collections.abc import AsyncGenerator, Generator
+from collections.abc import AsyncGenerator, AsyncIterator, Generator
 from contextlib import suppress
-from typing import TYPE_CHECKING
 
 import alembic
 import alembic.command
@@ -10,6 +9,7 @@ import asyncpg
 import pytest
 import pytest_asyncio
 from _pytest.monkeypatch import MonkeyPatch
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from pytest_httpx import HTTPXMock
 from sqlalchemy import Connection
@@ -17,10 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, create_async_e
 
 from src.config import settings
 from src.core.asgi import get_app
-from tests.mimic.session import FakeSessionMaker
-
-if TYPE_CHECKING:
-    from src.core.asgi import FastAPIWrapper
+from src.modules.auth.dependencies import get_db_session
 
 
 @pytest.fixture(scope="session")
@@ -139,16 +136,20 @@ async def httpx_client(httpx_mock: HTTPXMock) -> AsyncGenerator[AsyncClient]:
 
 
 @pytest.fixture
-def test_app(session: AsyncSession) -> "FastAPIWrapper":
-    """Create app with overridden db_session_maker for test isolation."""
+def test_app(session: AsyncSession) -> FastAPI:
+    """Create app with overridden db session for test isolation."""
     app = get_app()
-    app.container.db_session_maker.override(FakeSessionMaker(session))
+
+    async def _test_session() -> AsyncIterator[AsyncSession]:
+        yield session
+
+    app.dependency_overrides[get_db_session] = _test_session
     return app
 
 
 @pytest.fixture
-async def api_client(test_app: "FastAPIWrapper") -> AsyncGenerator[AsyncClient]:
+async def api_client(test_app: FastAPI) -> AsyncGenerator[AsyncClient]:
     transport = ASGITransport(app=test_app)
     async with AsyncClient(transport=transport, base_url="http://0.0.0.0/") as client:
         yield client
-    test_app.container.db_session_maker.reset_override()
+    test_app.dependency_overrides.clear()

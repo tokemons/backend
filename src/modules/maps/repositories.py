@@ -15,11 +15,6 @@ class MapRepository(
     _read_dto = MapReadDTO
     _default_order_by = (Map.created_at,)
 
-    async def get_by_id(self, map_id: uuid.UUID) -> Map | None:
-        query = select(Map).where(Map.id == map_id)
-        result = await self._session.execute(query)
-        return result.scalar_one_or_none()
-
     async def get_by_slug(self, slug: str) -> Map | None:
         query = select(Map).where(Map.slug == slug)
         result = await self._session.execute(query)
@@ -30,15 +25,11 @@ class MapRepository(
         result = await self._session.execute(query)
         return result.scalar_one_or_none()
 
-    async def flush_model(self, model: Map) -> None:
+    async def save_jsonb(self, model: Map) -> None:
         from sqlalchemy.orm.attributes import flag_modified
 
         flag_modified(model, "collision_data")
         self._session.add(model)
-        await self._session.flush()
-
-    async def delete(self, model: Map) -> None:
-        await self._session.delete(model)
         await self._session.flush()
 
 
@@ -48,11 +39,6 @@ class MapPortalRepository(
     _model = MapPortal
     _create_dto = MapPortalCreateDTO
     _read_dto = MapPortalReadDTO
-
-    async def get_by_id(self, portal_id: uuid.UUID) -> MapPortal | None:
-        query = select(MapPortal).where(MapPortal.id == portal_id)
-        result = await self._session.execute(query)
-        return result.scalar_one_or_none()
 
     async def get_portals_for_map(
         self,
@@ -75,7 +61,3 @@ class MapPortalRepository(
         items = [MapPortalReadDTO.model_validate(p) for p in result.scalars().all()]
 
         return PaginatedResult(items=items, total=total)
-
-    async def delete(self, model: MapPortal) -> None:
-        await self._session.delete(model)
-        await self._session.flush()

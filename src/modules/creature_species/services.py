@@ -1,8 +1,10 @@
 import uuid
 from math import floor
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from src.core.exceptions import ConflictError, NotFoundError
-from src.core.types.repositories import PaginatedResult
+from src.core.types.repositories import PaginatedResult, apply_update
 from src.modules.creature_species.constants import NATURE_MODIFIERS
 from src.modules.creature_species.dto import (
     CreatureSpeciesCreateDTO,
@@ -45,66 +47,57 @@ class StatCalculator:
         return 1.0
 
 
-class CreatureSpeciesService:
-    def __init__(
-        self,
-        species_repo: CreatureSpeciesRepository,
-    ) -> None:
-        self._species_repo = species_repo
+async def create_species(session: AsyncSession, data: CreatureSpeciesCreateDTO) -> CreatureSpeciesReadDTO:
+    repo = CreatureSpeciesRepository(session)
+    existing = await repo.get_by_slug(data.slug)
+    if existing is not None:
+        msg = f"Species with slug '{data.slug}' already exists"
+        raise ConflictError(msg)
 
-    async def create(self, data: CreatureSpeciesCreateDTO) -> CreatureSpeciesReadDTO:
-        existing = await self._species_repo.get_by_slug(data.slug)
-        if existing is not None:
-            msg = f"Species with slug '{data.slug}' already exists"
-            raise ConflictError(msg)
+    existing_num = await repo.get_by_pokedex_number(data.pokedex_number)
+    if existing_num is not None:
+        msg = f"Species with pokedex number {data.pokedex_number} already exists"
+        raise ConflictError(msg)
 
-        existing_num = await self._species_repo.get_by_pokedex_number(data.pokedex_number)
-        if existing_num is not None:
-            msg = f"Species with pokedex number {data.pokedex_number} already exists"
-            raise ConflictError(msg)
+    return await repo.save(data)
 
-        return await self._species_repo.save(data)
 
-    async def get_by_id(self, species_id: uuid.UUID) -> CreatureSpeciesReadDTO:
-        instance = await self._species_repo.get_by_id(species_id)
-        if instance is None:
-            msg = "Species not found"
-            raise NotFoundError(msg)
-        return CreatureSpeciesReadDTO.model_validate(instance)
+async def get_species_by_id(session: AsyncSession, species_id: uuid.UUID) -> CreatureSpeciesReadDTO:
+    repo = CreatureSpeciesRepository(session)
+    instance = await repo.get_by_id_or_raise(species_id, "Species not found")
+    return CreatureSpeciesReadDTO.model_validate(instance)
 
-    async def get_by_slug(self, slug: str) -> CreatureSpeciesReadDTO:
-        instance = await self._species_repo.get_by_slug(slug)
-        if instance is None:
-            msg = f"Species with slug '{slug}' not found"
-            raise NotFoundError(msg)
-        return CreatureSpeciesReadDTO.model_validate(instance)
 
-    async def get_paginated(
-        self,
-        limit: int = 20,
-        offset: int = 0,
-    ) -> PaginatedResult[CreatureSpeciesReadDTO]:
-        return await self._species_repo.get_paginated(limit=limit, offset=offset)
+async def get_species_by_slug(session: AsyncSession, slug: str) -> CreatureSpeciesReadDTO:
+    repo = CreatureSpeciesRepository(session)
+    instance = await repo.get_by_slug(slug)
+    if instance is None:
+        msg = f"Species with slug '{slug}' not found"
+        raise NotFoundError(msg)
+    return CreatureSpeciesReadDTO.model_validate(instance)
 
-    async def update(
-        self,
-        species_id: uuid.UUID,
-        data: CreatureSpeciesUpdateDTO,
-    ) -> CreatureSpeciesReadDTO:
-        instance = await self._species_repo.get_by_id(species_id)
-        if instance is None:
-            msg = "Species not found"
-            raise NotFoundError(msg)
 
-        update_data = data.model_dump(exclude_unset=True)
-        for field, value in update_data.items():
-            setattr(instance, field, value)
+async def get_species_paginated(
+    session: AsyncSession,
+    limit: int = 20,
+    offset: int = 0,
+) -> PaginatedResult[CreatureSpeciesReadDTO]:
+    repo = CreatureSpeciesRepository(session)
+    return await repo.get_paginated(limit=limit, offset=offset)
 
-        return await self._species_repo.save(instance)
 
-    async def delete(self, species_id: uuid.UUID) -> None:
-        instance = await self._species_repo.get_by_id(species_id)
-        if instance is None:
-            msg = "Species not found"
-            raise NotFoundError(msg)
-        await self._species_repo.delete(instance)
+async def update_species(
+    session: AsyncSession,
+    species_id: uuid.UUID,
+    data: CreatureSpeciesUpdateDTO,
+) -> CreatureSpeciesReadDTO:
+    repo = CreatureSpeciesRepository(session)
+    instance = await repo.get_by_id_or_raise(species_id, "Species not found")
+    apply_update(instance, data)
+    return await repo.save(instance)
+
+
+async def delete_species(session: AsyncSession, species_id: uuid.UUID) -> None:
+    repo = CreatureSpeciesRepository(session)
+    instance = await repo.get_by_id_or_raise(species_id, "Species not found")
+    await repo.delete(instance)

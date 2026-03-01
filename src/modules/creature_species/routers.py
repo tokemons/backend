@@ -5,12 +5,12 @@ from fastapi import APIRouter, Query, status
 
 from src.core.types.dto import PaginatedResponse
 from src.modules.auth.dependencies import CurrentUser, DBSession, OptionalUser, require_permission
+from src.modules.creature_species import services
 from src.modules.creature_species.dto import (
     CreatureSpeciesCreateDTO,
     CreatureSpeciesReadDTO,
     CreatureSpeciesUpdateDTO,
 )
-from src.modules.creature_species.factories import create_species_service
 
 router = APIRouter(prefix="/creatures/species", tags=["creature-species"])
 
@@ -22,8 +22,7 @@ async def list_species(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PaginatedResponse[CreatureSpeciesReadDTO]:
-    service = create_species_service(session)
-    result = await service.get_paginated(limit=limit, offset=offset)
+    result = await services.get_species_paginated(session, limit=limit, offset=offset)
     return PaginatedResponse.create(
         items=list(result.items),
         total=result.total,
@@ -38,8 +37,7 @@ async def get_species_by_id(
     _user: OptionalUser,
     session: DBSession,
 ) -> CreatureSpeciesReadDTO:
-    service = create_species_service(session)
-    return await service.get_by_id(species_id)
+    return await services.get_species_by_id(session, species_id)
 
 
 @router.get("/slug/{slug}")
@@ -48,8 +46,7 @@ async def get_species_by_slug(
     _user: OptionalUser,
     session: DBSession,
 ) -> CreatureSpeciesReadDTO:
-    service = create_species_service(session)
-    return await service.get_by_slug(slug)
+    return await services.get_species_by_slug(session, slug)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -59,8 +56,7 @@ async def create_species(
     session: DBSession,
 ) -> CreatureSpeciesReadDTO:
     require_permission(user, "species.create")
-    service = create_species_service(session)
-    result = await service.create(data)
+    result = await services.create_species(session, data)
     await session.commit()
     return result
 
@@ -73,8 +69,7 @@ async def update_species(
     session: DBSession,
 ) -> CreatureSpeciesReadDTO:
     require_permission(user, "species.update")
-    service = create_species_service(session)
-    result = await service.update(species_id, data)
+    result = await services.update_species(session, species_id, data)
     await session.commit()
     return result
 
@@ -86,6 +81,5 @@ async def delete_species(
     session: DBSession,
 ) -> None:
     require_permission(user, "species.delete")
-    service = create_species_service(session)
-    await service.delete(species_id)
+    await services.delete_species(session, species_id)
     await session.commit()

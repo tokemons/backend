@@ -1,12 +1,13 @@
 import uuid
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from src.core.exceptions import ConflictError, NotFoundError
+from src.modules.creature_species import services
 from src.modules.creature_species.dto import CreatureSpeciesUpdateDTO
 from src.modules.creature_species.models import CreatureSpecies
-from src.modules.creature_species.services import CreatureSpeciesService, StatCalculator
+from src.modules.creature_species.services import StatCalculator
 from tests.factories.species import build_species_create_dto, build_species_read_dto
 
 
@@ -41,25 +42,29 @@ class TestStatCalculator:
         assert StatCalculator.get_nature_modifier("modest", "hp") == 1.0
 
 
-class TestCreatureSpeciesService:
+class TestCreatureSpeciesServices:
     def setup_method(self) -> None:
+        self.session = AsyncMock()
         self.species_repo = AsyncMock()
-        self.service = CreatureSpeciesService(
-            species_repo=self.species_repo,
-        )
 
     async def test_create_validates_unique_slug(self) -> None:
         self.species_repo.get_by_slug.return_value = CreatureSpecies(slug="bulbasaur")
         data = build_species_create_dto()
-        with pytest.raises(ConflictError, match="slug"):
-            await self.service.create(data)
+        with (
+            patch("src.modules.creature_species.services.CreatureSpeciesRepository", return_value=self.species_repo),
+            pytest.raises(ConflictError, match="slug"),
+        ):
+            await services.create_species(self.session, data)
 
     async def test_create_validates_unique_pokedex(self) -> None:
         self.species_repo.get_by_slug.return_value = None
         self.species_repo.get_by_pokedex_number.return_value = CreatureSpecies(pokedex_number=1)
         data = build_species_create_dto()
-        with pytest.raises(ConflictError, match="pokedex number"):
-            await self.service.create(data)
+        with (
+            patch("src.modules.creature_species.services.CreatureSpeciesRepository", return_value=self.species_repo),
+            pytest.raises(ConflictError, match="pokedex number"),
+        ):
+            await services.create_species(self.session, data)
 
     async def test_create_success(self) -> None:
         self.species_repo.get_by_slug.return_value = None
@@ -68,7 +73,8 @@ class TestCreatureSpeciesService:
         self.species_repo.save.return_value = expected
 
         data = build_species_create_dto()
-        result = await self.service.create(data)
+        with patch("src.modules.creature_species.services.CreatureSpeciesRepository", return_value=self.species_repo):
+            result = await services.create_species(self.session, data)
 
         assert result == expected
         self.species_repo.save.assert_awaited_once_with(data)
@@ -109,22 +115,29 @@ class TestCreatureSpeciesService:
             created_at=datetime.now(tz=UTC),
             updated_at=datetime.now(tz=UTC),
         )
-        self.species_repo.get_by_id.return_value = species
+        self.species_repo.get_by_id_or_raise.return_value = species
 
-        result = await self.service.get_by_id(species_id)
+        with patch("src.modules.creature_species.services.CreatureSpeciesRepository", return_value=self.species_repo):
+            result = await services.get_species_by_id(self.session, species_id)
 
         assert result.slug == "bulbasaur"
-        self.species_repo.get_by_id.assert_awaited_once_with(species_id)
+        self.species_repo.get_by_id_or_raise.assert_awaited_once_with(species_id, "Species not found")
 
     async def test_get_by_id_not_found(self) -> None:
-        self.species_repo.get_by_id.return_value = None
-        with pytest.raises(NotFoundError):
-            await self.service.get_by_id(uuid.uuid4())
+        self.species_repo.get_by_id_or_raise.side_effect = NotFoundError("Species not found")
+        with (
+            patch("src.modules.creature_species.services.CreatureSpeciesRepository", return_value=self.species_repo),
+            pytest.raises(NotFoundError),
+        ):
+            await services.get_species_by_id(self.session, uuid.uuid4())
 
     async def test_get_by_slug_not_found(self) -> None:
         self.species_repo.get_by_slug.return_value = None
-        with pytest.raises(NotFoundError):
-            await self.service.get_by_slug("nonexistent")
+        with (
+            patch("src.modules.creature_species.services.CreatureSpeciesRepository", return_value=self.species_repo),
+            pytest.raises(NotFoundError),
+        ):
+            await services.get_species_by_slug(self.session, "nonexistent")
 
     async def test_get_paginated(self) -> None:
         from src.core.types.repositories import PaginatedResult
@@ -133,7 +146,8 @@ class TestCreatureSpeciesService:
         paginated = PaginatedResult(items=items, total=2)
         self.species_repo.get_paginated.return_value = paginated
 
-        result = await self.service.get_paginated(limit=10, offset=0)
+        with patch("src.modules.creature_species.services.CreatureSpeciesRepository", return_value=self.species_repo):
+            result = await services.get_species_paginated(self.session, limit=10, offset=0)
 
         assert result.total == 2
         assert len(result.items) == 2
@@ -141,24 +155,31 @@ class TestCreatureSpeciesService:
 
     async def test_update_success(self) -> None:
         species = CreatureSpecies(id=uuid.uuid4(), slug="bulbasaur", name="Bulbasaur", base_hp=45)
-        self.species_repo.get_by_id.return_value = species
+        self.species_repo.get_by_id_or_raise.return_value = species
         updated = build_species_read_dto(name="Bulbasaur Updated", base_hp=50)
         self.species_repo.save.return_value = updated
 
         data = CreatureSpeciesUpdateDTO(name="Bulbasaur Updated", base_hp=50)
-        result = await self.service.update(species.id, data)
+        with patch("src.modules.creature_species.services.CreatureSpeciesRepository", return_value=self.species_repo):
+            result = await services.update_species(self.session, species.id, data)
 
         assert result.name == "Bulbasaur Updated"
         assert result.base_hp == 50
         self.species_repo.save.assert_awaited_once()
 
     async def test_update_not_found(self) -> None:
-        self.species_repo.get_by_id.return_value = None
+        self.species_repo.get_by_id_or_raise.side_effect = NotFoundError("Species not found")
         data = CreatureSpeciesUpdateDTO(name="Updated")
-        with pytest.raises(NotFoundError):
-            await self.service.update(uuid.uuid4(), data)
+        with (
+            patch("src.modules.creature_species.services.CreatureSpeciesRepository", return_value=self.species_repo),
+            pytest.raises(NotFoundError),
+        ):
+            await services.update_species(self.session, uuid.uuid4(), data)
 
     async def test_delete_not_found(self) -> None:
-        self.species_repo.get_by_id.return_value = None
-        with pytest.raises(NotFoundError):
-            await self.service.delete(uuid.uuid4())
+        self.species_repo.get_by_id_or_raise.side_effect = NotFoundError("Species not found")
+        with (
+            patch("src.modules.creature_species.services.CreatureSpeciesRepository", return_value=self.species_repo),
+            pytest.raises(NotFoundError),
+        ):
+            await services.delete_species(self.session, uuid.uuid4())

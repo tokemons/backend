@@ -1,35 +1,31 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.exceptions import NotFoundError
 from src.core.exceptions import ValidationError as AppValidationError
 from src.core.types.dto import PaginatedResponse
 from src.modules.auth.dependencies import CurrentUser, DBSession
-from src.modules.characters.models import PlayerCharacter
-from src.modules.characters.repositories import PlayerCharacterRepository
+from src.modules.auth.models import User
+from src.modules.characters import services as character_services
+from src.modules.characters.dto import PlayerCharacterReadDTO
+from src.modules.currency import services
 from src.modules.currency.dto import (
     CurrencyBalanceDTO,
     CurrencyBalancesResponseDTO,
     CurrencyTransactionReadDTO,
 )
-from src.modules.currency.services import CurrencyService
 
 __all__ = ("router",)
 
 router = APIRouter(prefix="/currency", tags=["currency"])
 
 
-async def _get_character(session: DBSession, user: CurrentUser) -> PlayerCharacter:
+async def _require_character(user: User, session: AsyncSession) -> PlayerCharacterReadDTO:
     if user.public_key is None:
         msg = "Wallet authentication required"
         raise AppValidationError(msg)
-    repo = PlayerCharacterRepository(session)
-    character = await repo.get_by_user_id(user.public_key)
-    if character is None:
-        msg = "Character not found"
-        raise NotFoundError(msg)
-    return character
+    return await character_services.get_my_character(session, user.public_key)
 
 
 @router.get("/balance")
@@ -38,9 +34,8 @@ async def get_all_balances(
     session: DBSession,
 ) -> CurrencyBalancesResponseDTO:
     """Get all currency balances for the current user's character."""
-    character = await _get_character(session, user)
-    service = CurrencyService(session)
-    balances = await service.get_all_balances(character.id)
+    character = await _require_character(user, session)
+    balances = await services.get_all_balances(session, character.id)
     return CurrencyBalancesResponseDTO(balances=balances)
 
 
@@ -51,9 +46,8 @@ async def get_balance(
     session: DBSession,
 ) -> CurrencyBalanceDTO:
     """Get balance for a specific currency."""
-    character = await _get_character(session, user)
-    service = CurrencyService(session)
-    balance = await service.get_balance(character.id, currency_code)
+    character = await _require_character(user, session)
+    balance = await services.get_balance(session, character.id, currency_code)
     return CurrencyBalanceDTO(currency_code=currency_code, balance=balance)
 
 
@@ -66,8 +60,7 @@ async def get_transaction_history(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PaginatedResponse[CurrencyTransactionReadDTO]:
     """Get paginated transaction history for the current user's character."""
-    character = await _get_character(session, user)
-    service = CurrencyService(session)
+    character = await _require_character(user, session)
 
-    items, total = await service.get_transaction_history(character.id, currency_code, limit, offset)
+    items, total = await services.get_transaction_history(session, character.id, currency_code, limit, offset)
     return PaginatedResponse.create(items=items, total=total, limit=limit, offset=offset)

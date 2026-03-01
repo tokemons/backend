@@ -1,4 +1,3 @@
-import enum
 import uuid
 from datetime import datetime
 from typing import Any
@@ -7,12 +6,8 @@ from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column
 
-from src.db.base import SAModel
+from src.db.base import SAModel, enum_values
 from src.modules.maps.constants import Weather
-
-
-def _enum_values(e: type[enum.Enum]) -> list[str]:
-    return [m.value for m in e]
 
 
 class Map(SAModel):
@@ -30,7 +25,7 @@ class Map(SAModel):
     is_default: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     collision_data: Mapped[list[list[int]] | None] = mapped_column(postgresql.JSONB)
     weather: Mapped[Weather] = mapped_column(
-        postgresql.ENUM(Weather, name="weather", create_type=False, values_callable=_enum_values),
+        postgresql.ENUM(Weather, name="weather", create_type=False, values_callable=enum_values),
         default=Weather.CLEAR,
         server_default=Weather.CLEAR.value,
     )
