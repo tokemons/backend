@@ -1,11 +1,11 @@
 from typing import Annotated
 
+from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import ValidationError as AppValidationError
 from src.core.types.dto import PaginatedResponse
-from src.modules.auth.dependencies import CurrentUser, DBSession
 from src.modules.auth.models import User
 from src.modules.characters import services as character_services
 from src.modules.characters.dto import PlayerCharacterReadDTO
@@ -18,7 +18,7 @@ from src.modules.currency.dto import (
 
 __all__ = ("router",)
 
-router = APIRouter(prefix="/currency", tags=["currency"])
+router = APIRouter(prefix="/currency", tags=["currency"], route_class=DishkaRoute)
 
 
 async def _require_character(user: User, session: AsyncSession) -> PlayerCharacterReadDTO:
@@ -30,8 +30,8 @@ async def _require_character(user: User, session: AsyncSession) -> PlayerCharact
 
 @router.get("/balance")
 async def get_all_balances(
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> CurrencyBalancesResponseDTO:
     """Get all currency balances for the current user's character."""
     character = await _require_character(user, session)
@@ -42,8 +42,8 @@ async def get_all_balances(
 @router.get("/balance/{currency_code}")
 async def get_balance(
     currency_code: str,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> CurrencyBalanceDTO:
     """Get balance for a specific currency."""
     character = await _require_character(user, session)
@@ -53,8 +53,8 @@ async def get_balance(
 
 @router.get("/history")
 async def get_transaction_history(
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
     currency_code: Annotated[str, Query(max_length=16)] = "GOLD",
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,

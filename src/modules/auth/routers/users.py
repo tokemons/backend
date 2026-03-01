@@ -1,26 +1,29 @@
 import uuid
 from typing import Annotated
 
+from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Query
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import NotFoundError
 from src.core.types.dto import DetailResponse, PaginatedResponse
-from src.modules.auth.dependencies import CurrentUser, DBSession, require_permission
+from src.modules.auth.dependencies import require_permission
 from src.modules.auth.dto import (
     BanRequestDTO,
     RoleAssignDTO,
     UserReadDTO,
 )
+from src.modules.auth.models import User
 from src.modules.auth.repositories import UserRepository
 from src.modules.auth.services import ban_service, rbac_service
 
-users_router = APIRouter(prefix="/users", tags=["users"])
+users_router = APIRouter(prefix="/users", tags=["users"], route_class=DishkaRoute)
 
 
 @users_router.get("")
 async def list_users(
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PaginatedResponse[UserReadDTO]:
@@ -38,8 +41,8 @@ async def list_users(
 @users_router.get("/{user_id}")
 async def get_user(
     user_id: uuid.UUID,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> UserReadDTO:
     require_permission(user, "users.read")
     user_repo = UserRepository(session)
@@ -54,8 +57,8 @@ async def get_user(
 async def ban_user(
     user_id: uuid.UUID,
     data: BanRequestDTO,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> UserReadDTO:
     require_permission(user, "users.ban")
     target = await ban_service.ban_user(session, user_id, data.reason, data.duration_hours)
@@ -67,8 +70,8 @@ async def ban_user(
 @users_router.post("/{user_id}/unban")
 async def unban_user(
     user_id: uuid.UUID,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> UserReadDTO:
     require_permission(user, "users.ban")
     target = await ban_service.unban_user(session, user_id)
@@ -81,8 +84,8 @@ async def unban_user(
 async def assign_role(
     user_id: uuid.UUID,
     data: RoleAssignDTO,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> DetailResponse:
     require_permission(user, "roles.assign")
     await rbac_service.assign_role(session, user_id, data.role_slug)
@@ -94,8 +97,8 @@ async def assign_role(
 async def revoke_role(
     user_id: uuid.UUID,
     role_id: uuid.UUID,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> DetailResponse:
     require_permission(user, "roles.assign")
     await rbac_service.revoke_role_by_id(session, user_id, role_id)

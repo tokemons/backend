@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from dishka import make_async_container
-from dishka.integrations.fastapi import setup_dishka
+from dishka.integrations.fastapi import FastapiProvider, setup_dishka
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -20,7 +20,7 @@ from src.core.events import EventBus
 from src.core.events.registry import register_event_handlers
 from src.core.exceptions import AppError
 from src.core.middleware import InMemoryRateLimiter, RateLimitMiddleware, RequestIDMiddleware
-from src.modules.auth.providers import AuthProvider
+from src.modules.auth.providers import AuthProvider, RequestProvider
 
 
 def _get_request_id(request: Request) -> str | None:
@@ -116,8 +116,8 @@ def get_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Dishka: APP-scoped singletons (JWT, TonProof, TelegramAuth services)
-    container = make_async_container(AuthProvider())
+    # Dishka: APP-scoped singletons + REQUEST-scoped services + FastAPI context
+    container = make_async_container(AuthProvider(), RequestProvider(), FastapiProvider())
     setup_dishka(container, app)
 
     # Register exception handlers

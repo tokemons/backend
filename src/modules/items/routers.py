@@ -1,10 +1,13 @@
 import uuid
 from typing import Annotated
 
+from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.types.dto import PaginatedResponse
-from src.modules.auth.dependencies import CurrentUser, DBSession, OptionalUser, require_permission
+from src.modules.auth.dependencies import require_permission
+from src.modules.auth.models import User
 from src.modules.items import services
 from src.modules.items.dto import (
     ItemTemplateCreateDTO,
@@ -12,13 +15,13 @@ from src.modules.items.dto import (
     ItemTemplateUpdateDTO,
 )
 
-router = APIRouter(prefix="/items", tags=["items"])
+router = APIRouter(prefix="/items", tags=["items"], route_class=DishkaRoute)
 
 
 @router.get("")
 async def list_items(
-    _user: OptionalUser,
-    session: DBSession,
+    _user: FromDishka[User | None],
+    session: FromDishka[AsyncSession],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PaginatedResponse[ItemTemplateReadDTO]:
@@ -34,8 +37,8 @@ async def list_items(
 @router.get("/slug/{slug}")
 async def get_item_by_slug(
     slug: str,
-    _user: OptionalUser,
-    session: DBSession,
+    _user: FromDishka[User | None],
+    session: FromDishka[AsyncSession],
 ) -> ItemTemplateReadDTO:
     return await services.get_item_by_slug(session, slug)
 
@@ -43,8 +46,8 @@ async def get_item_by_slug(
 @router.get("/{item_id}")
 async def get_item_by_id(
     item_id: uuid.UUID,
-    _user: OptionalUser,
-    session: DBSession,
+    _user: FromDishka[User | None],
+    session: FromDishka[AsyncSession],
 ) -> ItemTemplateReadDTO:
     return await services.get_item_by_id(session, item_id)
 
@@ -52,8 +55,8 @@ async def get_item_by_id(
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_item(
     data: ItemTemplateCreateDTO,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> ItemTemplateReadDTO:
     require_permission(user, "items.create")
     result = await services.create_item(session, data)
@@ -65,8 +68,8 @@ async def create_item(
 async def update_item(
     item_id: uuid.UUID,
     data: ItemTemplateUpdateDTO,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> ItemTemplateReadDTO:
     require_permission(user, "items.update")
     result = await services.update_item(session, item_id, data)
@@ -77,8 +80,8 @@ async def update_item(
 @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_item(
     item_id: uuid.UUID,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> None:
     require_permission(user, "items.delete")
     await services.delete_item(session, item_id)

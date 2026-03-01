@@ -1,7 +1,8 @@
+from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.modules.auth.dependencies import DBSession
 from src.modules.auth.routers import router as auth_router
 from src.modules.characters.routers import router as characters_router
 from src.modules.creature_species.routers import router as species_router
@@ -11,11 +12,11 @@ from src.modules.maps.routers import router as maps_router
 
 __all__ = ("router", "v1_router")
 
-v1_router = APIRouter(prefix="/v1")
+v1_router = APIRouter(prefix="/v1", route_class=DishkaRoute)
 
 
 @v1_router.get("/health")
-async def health_route(session: DBSession) -> dict[str, str]:
+async def health_route(session: FromDishka[AsyncSession]) -> dict[str, str]:
     """Check database connectivity."""
     await session.execute(text("SELECT 1"))
     return {"status": "healthy"}

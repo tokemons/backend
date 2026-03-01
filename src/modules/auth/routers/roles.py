@@ -1,16 +1,19 @@
+from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.modules.auth.dependencies import CurrentUser, DBSession, require_permission
+from src.modules.auth.dependencies import require_permission
 from src.modules.auth.dto import RoleReadDTO
+from src.modules.auth.models import User
 from src.modules.auth.repositories import RoleRepository
 
-roles_router = APIRouter(prefix="/roles", tags=["roles"])
+roles_router = APIRouter(prefix="/roles", tags=["roles"], route_class=DishkaRoute)
 
 
 @roles_router.get("")
 async def list_roles(
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> list[RoleReadDTO]:
     require_permission(user, "roles.list")
     role_repo = RoleRepository(session)

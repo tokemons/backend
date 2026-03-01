@@ -1,10 +1,13 @@
 import uuid
 from typing import Annotated
 
+from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.types.dto import PaginatedResponse
-from src.modules.auth.dependencies import CurrentUser, DBSession, OptionalUser, require_permission
+from src.modules.auth.dependencies import require_permission
+from src.modules.auth.models import User
 from src.modules.maps import services
 from src.modules.maps.constants import MAX_EDITOR_PORTALS
 from src.modules.maps.dto import (
@@ -20,7 +23,7 @@ from src.modules.maps.dto import (
     MapUpdateDTO,
 )
 
-router = APIRouter(prefix="/maps", tags=["maps"])
+router = APIRouter(prefix="/maps", tags=["maps"], route_class=DishkaRoute)
 
 
 # ── Map CRUD ──────────────────────────────────────────────
@@ -28,8 +31,8 @@ router = APIRouter(prefix="/maps", tags=["maps"])
 
 @router.get("")
 async def list_maps(
-    _user: OptionalUser,
-    session: DBSession,
+    _user: FromDishka[User | None],
+    session: FromDishka[AsyncSession],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PaginatedResponse[MapReadDTO]:
@@ -45,8 +48,8 @@ async def list_maps(
 @router.get("/{map_id}")
 async def get_map_by_id(
     map_id: uuid.UUID,
-    _user: OptionalUser,
-    session: DBSession,
+    _user: FromDishka[User | None],
+    session: FromDishka[AsyncSession],
 ) -> MapReadDTO:
     return await services.get_map_by_id(session, map_id)
 
@@ -54,8 +57,8 @@ async def get_map_by_id(
 @router.get("/slug/{slug}")
 async def get_map_by_slug(
     slug: str,
-    _user: OptionalUser,
-    session: DBSession,
+    _user: FromDishka[User | None],
+    session: FromDishka[AsyncSession],
 ) -> MapReadDTO:
     return await services.get_map_by_slug(session, slug)
 
@@ -63,8 +66,8 @@ async def get_map_by_slug(
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_map(
     data: MapCreateDTO,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> MapReadDTO:
     require_permission(user, "maps.create")
     result = await services.create_map(session, data)
@@ -76,8 +79,8 @@ async def create_map(
 async def update_map(
     map_id: uuid.UUID,
     data: MapUpdateDTO,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> MapReadDTO:
     require_permission(user, "maps.update")
     result = await services.update_map(session, map_id, data)
@@ -88,8 +91,8 @@ async def update_map(
 @router.delete("/{map_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_map(
     map_id: uuid.UUID,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> None:
     require_permission(user, "maps.delete")
     await services.delete_map(session, map_id)
@@ -102,8 +105,8 @@ async def delete_map(
 @router.get("/{map_id}/portals")
 async def list_portals(
     map_id: uuid.UUID,
-    _user: OptionalUser,
-    session: DBSession,
+    _user: FromDishka[User | None],
+    session: FromDishka[AsyncSession],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PaginatedResponse[MapPortalReadDTO]:
@@ -120,8 +123,8 @@ async def list_portals(
 async def get_portal(
     map_id: uuid.UUID,
     portal_id: uuid.UUID,
-    _user: OptionalUser,
-    session: DBSession,
+    _user: FromDishka[User | None],
+    session: FromDishka[AsyncSession],
 ) -> MapPortalReadDTO:
     return await services.get_portal_by_id(session, map_id, portal_id)
 
@@ -130,8 +133,8 @@ async def get_portal(
 async def create_portal(
     map_id: uuid.UUID,
     data: MapPortalCreateDTO,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> MapPortalReadDTO:
     require_permission(user, "maps.portals.create")
     result = await services.create_portal(session, map_id, data)
@@ -144,8 +147,8 @@ async def update_portal(
     map_id: uuid.UUID,
     portal_id: uuid.UUID,
     data: MapPortalUpdateDTO,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> MapPortalReadDTO:
     require_permission(user, "maps.portals.update")
     result = await services.update_portal(session, map_id, portal_id, data)
@@ -157,8 +160,8 @@ async def update_portal(
 async def delete_portal(
     map_id: uuid.UUID,
     portal_id: uuid.UUID,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> None:
     require_permission(user, "maps.portals.delete")
     await services.delete_portal(session, map_id, portal_id)
@@ -171,8 +174,8 @@ async def delete_portal(
 @router.get("/{map_id}/collision")
 async def get_collision(
     map_id: uuid.UUID,
-    _user: OptionalUser,
-    session: DBSession,
+    _user: FromDishka[User | None],
+    session: FromDishka[AsyncSession],
 ) -> list[list[int]] | None:
     return await services.get_collision(session, map_id)
 
@@ -181,8 +184,8 @@ async def get_collision(
 async def replace_collision(
     map_id: uuid.UUID,
     data: CollisionReplaceDTO,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> None:
     require_permission(user, "maps.collision.update")
     await services.replace_collision(session, map_id, data.data)
@@ -193,8 +196,8 @@ async def replace_collision(
 async def update_collision_tiles(
     map_id: uuid.UUID,
     data: CollisionTileBatchDTO,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> None:
     require_permission(user, "maps.collision.update")
     await services.update_tiles(session, map_id, data.tiles)
@@ -205,8 +208,8 @@ async def update_collision_tiles(
 async def region_fill(
     map_id: uuid.UUID,
     data: CollisionRegionFillDTO,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> None:
     require_permission(user, "maps.collision.update")
     await services.region_fill(session, map_id, data)
@@ -219,8 +222,8 @@ async def region_fill(
 @router.get("/{map_id}/editor")
 async def get_editor_data(
     map_id: uuid.UUID,
-    user: CurrentUser,
-    session: DBSession,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
 ) -> MapEditorDTO:
     require_permission(user, "maps.editor")
 

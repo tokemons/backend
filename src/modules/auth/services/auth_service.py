@@ -32,8 +32,10 @@ class AuthService:
         # For returning users, use known public_key to skip state_init (BR-AUTH-002)
         existing_user = await self._user_repo.get_by_wallet_address(request.address)
         known_public_key = existing_user.public_key if existing_user else None
+        # Fallback to client-provided key for new users
+        verification_key = known_public_key or request.public_key
 
-        public_key = self._ton_proof.verify(request, known_public_key=known_public_key)
+        public_key = self._ton_proof.verify(request, known_public_key=verification_key)
 
         user = existing_user or await self._user_repo.get_by_public_key(public_key)
         if user is None:

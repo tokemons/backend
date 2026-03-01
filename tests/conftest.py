@@ -9,6 +9,8 @@ import asyncpg
 import pytest
 import pytest_asyncio
 from _pytest.monkeypatch import MonkeyPatch
+from dishka import Provider, Scope, make_async_container, provide
+from dishka.integrations.fastapi import FastapiProvider
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from pytest_httpx import HTTPXMock
@@ -17,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, create_async_e
 
 from src.config import settings
 from src.core.asgi import get_app
-from src.modules.auth.dependencies import get_db_session
+from src.modules.auth.providers import AuthProvider, RequestProvider
 
 
 @pytest.fixture(scope="session")
@@ -135,15 +137,30 @@ async def httpx_client(httpx_mock: HTTPXMock) -> AsyncGenerator[AsyncClient]:
         yield client
 
 
+class _TestSessionProvider(Provider):
+    """Override REQUEST-scoped session with the test transaction session."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        super().__init__()
+        self._session = session
+
+    @provide(scope=Scope.REQUEST)
+    async def session(self) -> AsyncIterator[AsyncSession]:
+        yield self._session
+
+
 @pytest.fixture
 def test_app(session: AsyncSession) -> FastAPI:
     """Create app with overridden db session for test isolation."""
     app = get_app()
 
-    async def _test_session() -> AsyncIterator[AsyncSession]:
-        yield session
-
-    app.dependency_overrides[get_db_session] = _test_session
+    test_container = make_async_container(
+        AuthProvider(),
+        RequestProvider(),
+        FastapiProvider(),
+        _TestSessionProvider(session),
+    )
+    app.state.dishka_container = test_container
     return app
 
 
@@ -152,4 +169,3 @@ async def api_client(test_app: FastAPI) -> AsyncGenerator[AsyncClient]:
     transport = ASGITransport(app=test_app)
     async with AsyncClient(transport=transport, base_url="http://0.0.0.0/") as client:
         yield client
-    test_app.dependency_overrides.clear()

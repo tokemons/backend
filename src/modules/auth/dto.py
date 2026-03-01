@@ -17,6 +17,7 @@ class TonProofPayload(BaseDTO):
 class TonProofRequest(BaseDTO):
     address: str = Field(pattern=r"^-?\d+:[0-9a-fA-F]{64}$")
     proof: TonProofPayload
+    public_key: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{64}$")
 
 
 class TelegramAuthRequest(BaseDTO):

@@ -8,9 +8,9 @@ from src.core.exceptions import AuthenticationError, ForbiddenError
 from src.modules.auth.dependencies import (
     _check_and_clear_expired_ban,
     _extract_token,
-    get_current_user,
-    get_optional_user,
     require_permission,
+    resolve_current_user,
+    resolve_optional_user,
 )
 from src.modules.auth.models import Permission, Role, User
 from src.modules.auth.services.jwt_service import JWTService
@@ -56,7 +56,6 @@ def _make_request(
     *,
     cookie_token: str | None = None,
     header_token: str | None = None,
-    jwt_service: JWTService | None = None,
 ) -> MagicMock:
     request = MagicMock()
     cookies: dict[str, str] = {}
@@ -67,11 +66,6 @@ def _make_request(
     if header_token:
         headers["Authorization"] = f"Bearer {header_token}"
     request.headers = headers
-    # Mock dishka container for _get_jwt_service
-    mock_container = AsyncMock()
-    if jwt_service is not None:
-        mock_container.get.return_value = jwt_service
-    request.state.dishka_container = mock_container
     return request
 
 
@@ -161,7 +155,7 @@ class TestRequirePermission:
             require_permission(user, "users.ban")
 
 
-class TestGetCurrentUser:
+class TestResolveCurrentUser:
     async def test_from_cookie(
         self,
         jwt_service: JWTService,
@@ -170,10 +164,10 @@ class TestGetCurrentUser:
     ) -> None:
         user = _make_user()
         token = jwt_service.create_access_token(user.id, user.permission_slugs)
-        request = _make_request(cookie_token=token, jwt_service=jwt_service)
+        request = _make_request(cookie_token=token)
         mock_repo.get_by_id.return_value = user
 
-        result = await get_current_user(request, fake_session)
+        result = await resolve_current_user(request, fake_session, jwt_service)
         assert result.id == user.id
 
     async def test_from_header(
@@ -184,10 +178,10 @@ class TestGetCurrentUser:
     ) -> None:
         user = _make_user()
         token = jwt_service.create_access_token(user.id, user.permission_slugs)
-        request = _make_request(header_token=token, jwt_service=jwt_service)
+        request = _make_request(header_token=token)
         mock_repo.get_by_id.return_value = user
 
-        result = await get_current_user(request, fake_session)
+        result = await resolve_current_user(request, fake_session, jwt_service)
         assert result.id == user.id
 
     async def test_cookie_priority(
@@ -200,24 +194,24 @@ class TestGetCurrentUser:
         cookie_token = jwt_service.create_access_token(user.id, user.permission_slugs)
         other_user = _make_user()
         header_token = jwt_service.create_access_token(other_user.id, [])
-        request = _make_request(cookie_token=cookie_token, header_token=header_token, jwt_service=jwt_service)
+        request = _make_request(cookie_token=cookie_token, header_token=header_token)
         mock_repo.get_by_id.return_value = user
 
-        result = await get_current_user(request, fake_session)
+        result = await resolve_current_user(request, fake_session, jwt_service)
         assert result.id == user.id
         mock_repo.get_by_id.assert_awaited_once_with(user.id)
 
-    async def test_no_token(self) -> None:
+    async def test_no_token(self, jwt_service: JWTService) -> None:
         request = _make_request()
         session = AsyncMock()
         with pytest.raises(AuthenticationError, match="No authentication token"):
-            await get_current_user(request, session)
+            await resolve_current_user(request, session, jwt_service)
 
     async def test_invalid_token(self, jwt_service: JWTService) -> None:
-        request = _make_request(cookie_token="invalid-token", jwt_service=jwt_service)
+        request = _make_request(cookie_token="invalid-token")
         session = AsyncMock()
         with pytest.raises(AuthenticationError):
-            await get_current_user(request, session)
+            await resolve_current_user(request, session, jwt_service)
 
     async def test_banned_user(
         self,
@@ -227,11 +221,11 @@ class TestGetCurrentUser:
     ) -> None:
         user = _make_user(is_banned=True, ban_reason="cheating")
         token = jwt_service.create_access_token(user.id, [])
-        request = _make_request(cookie_token=token, jwt_service=jwt_service)
+        request = _make_request(cookie_token=token)
         mock_repo.get_by_id.return_value = user
 
         with pytest.raises(ForbiddenError, match="banned"):
-            await get_current_user(request, fake_session)
+            await resolve_current_user(request, fake_session, jwt_service)
 
     async def test_temp_ban_expired(
         self,
@@ -245,25 +239,25 @@ class TestGetCurrentUser:
             ban_reason="spam",
         )
         token = jwt_service.create_access_token(user.id, [])
-        request = _make_request(cookie_token=token, jwt_service=jwt_service)
+        request = _make_request(cookie_token=token)
         mock_repo.get_by_id.return_value = user
 
-        result = await get_current_user(request, fake_session)
+        result = await resolve_current_user(request, fake_session, jwt_service)
         assert result.id == user.id
         assert user.is_banned is False
 
 
-class TestGetOptionalUser:
-    async def test_no_token_returns_none(self) -> None:
+class TestResolveOptionalUser:
+    async def test_no_token_returns_none(self, jwt_service: JWTService) -> None:
         request = _make_request()
         session = AsyncMock()
-        result = await get_optional_user(request, session)
+        result = await resolve_optional_user(request, session, jwt_service)
         assert result is None
 
     async def test_invalid_token_returns_none(self, jwt_service: JWTService) -> None:
-        request = _make_request(cookie_token="invalid-token", jwt_service=jwt_service)
+        request = _make_request(cookie_token="invalid-token")
         session = AsyncMock()
-        result = await get_optional_user(request, session)
+        result = await resolve_optional_user(request, session, jwt_service)
         assert result is None
 
     async def test_valid_token_returns_user(
@@ -274,10 +268,10 @@ class TestGetOptionalUser:
     ) -> None:
         user = _make_user()
         token = jwt_service.create_access_token(user.id, user.permission_slugs)
-        request = _make_request(cookie_token=token, jwt_service=jwt_service)
+        request = _make_request(cookie_token=token)
         mock_repo.get_by_id.return_value = user
 
-        result = await get_optional_user(request, fake_session)
+        result = await resolve_optional_user(request, fake_session, jwt_service)
         assert result is not None
         assert result.id == user.id
 
@@ -289,8 +283,8 @@ class TestGetOptionalUser:
     ) -> None:
         user = _make_user(is_banned=True, ban_reason="cheating")
         token = jwt_service.create_access_token(user.id, [])
-        request = _make_request(cookie_token=token, jwt_service=jwt_service)
+        request = _make_request(cookie_token=token)
         mock_repo.get_by_id.return_value = user
 
-        result = await get_optional_user(request, fake_session)
+        result = await resolve_optional_user(request, fake_session, jwt_service)
         assert result is None
