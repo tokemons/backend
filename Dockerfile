@@ -1,4 +1,4 @@
-FROM python:3.13.5-slim-bullseye
+FROM python:3.14.3-slim-trixie
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
@@ -7,7 +7,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 
-COPY --from=ghcr.io/astral-sh/uv:0.9.2 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.10.7 /uv /uvx /bin/
 
 COPY . /app
 WORKDIR /app
