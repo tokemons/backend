@@ -1,8 +1,9 @@
-from dishka.integrations.fastapi import DishkaRoute, FromDishka
+from dishka.integrations.fastapi import FromDishka
 from fastapi import APIRouter, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import AuthenticationError
+from src.core.openapi import AuthAwareDishkaRoute
 from src.core.types.dto import DetailResponse
 from src.modules.auth.dto import (
     TelegramAuthRequest,
@@ -14,7 +15,7 @@ from src.modules.auth.models import User
 from src.modules.auth.services.auth_service import AuthService
 from src.modules.auth.services.jwt_service import JWTService
 
-auth_router = APIRouter(prefix="/auth", tags=["auth"], route_class=DishkaRoute)
+auth_router = APIRouter(prefix="/auth", tags=["auth"], route_class=AuthAwareDishkaRoute)
 
 
 @auth_router.post("/ton-proof")

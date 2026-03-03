@@ -1,10 +1,11 @@
 import uuid
 from typing import Annotated
 
-from dishka.integrations.fastapi import DishkaRoute, FromDishka
+from dishka.integrations.fastapi import FromDishka
 from fastapi import APIRouter, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.openapi import AuthAwareDishkaRoute
 from src.core.types.dto import PaginatedResponse
 from src.modules.auth.dependencies import require_permission
 from src.modules.auth.models import User
@@ -15,7 +16,7 @@ from src.modules.creature_species.dto import (
     CreatureSpeciesUpdateDTO,
 )
 
-router = APIRouter(prefix="/creatures/species", tags=["creature-species"], route_class=DishkaRoute)
+router = APIRouter(prefix="/creatures/species", tags=["creature-species"], route_class=AuthAwareDishkaRoute)
 
 
 @router.get("")

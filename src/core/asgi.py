@@ -1,3 +1,4 @@
+import functools
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -150,4 +151,10 @@ def get_app() -> FastAPI:
     app.add_middleware(RequestIDMiddleware)
 
     app.include_router(core_router)
+
+    # OpenAPI: inject BearerAuth security scheme
+    from src.core.openapi import custom_openapi
+
+    app.openapi = functools.partial(custom_openapi, app)  # type: ignore[method-assign]
+
     return app

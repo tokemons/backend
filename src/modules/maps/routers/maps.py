@@ -1,17 +1,18 @@
 import uuid
 from typing import Annotated
 
-from dishka.integrations.fastapi import DishkaRoute, FromDishka
+from dishka.integrations.fastapi import FromDishka
 from fastapi import APIRouter, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.openapi import AuthAwareDishkaRoute
 from src.core.types.dto import PaginatedResponse
 from src.modules.auth.dependencies import require_permission
 from src.modules.auth.models import User
 from src.modules.maps import services
 from src.modules.maps.dto import MapCreateDTO, MapReadDTO, MapUpdateDTO
 
-maps_router = APIRouter(prefix="/maps", tags=["maps"], route_class=DishkaRoute)
+maps_router = APIRouter(prefix="/maps", tags=["maps"], route_class=AuthAwareDishkaRoute)
 
 
 @maps_router.get("")

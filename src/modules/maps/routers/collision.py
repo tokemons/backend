@@ -1,15 +1,16 @@
 import uuid
 
-from dishka.integrations.fastapi import DishkaRoute, FromDishka
+from dishka.integrations.fastapi import FromDishka
 from fastapi import APIRouter, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.openapi import AuthAwareDishkaRoute
 from src.modules.auth.dependencies import require_permission
 from src.modules.auth.models import User
 from src.modules.maps import services
 from src.modules.maps.dto import CollisionRegionFillDTO, CollisionReplaceDTO, CollisionTileBatchDTO
 
-collision_router = APIRouter(prefix="/maps", tags=["maps / collision"], route_class=DishkaRoute)
+collision_router = APIRouter(prefix="/maps", tags=["maps / collision"], route_class=AuthAwareDishkaRoute)
 
 
 @collision_router.get("/{map_id}/collision")

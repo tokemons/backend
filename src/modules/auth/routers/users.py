@@ -1,11 +1,12 @@
 import uuid
 from typing import Annotated
 
-from dishka.integrations.fastapi import DishkaRoute, FromDishka
+from dishka.integrations.fastapi import FromDishka
 from fastapi import APIRouter, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import NotFoundError
+from src.core.openapi import AuthAwareDishkaRoute
 from src.core.types.dto import DetailResponse, PaginatedResponse
 from src.modules.auth.dependencies import require_permission
 from src.modules.auth.dto import (
@@ -17,7 +18,7 @@ from src.modules.auth.models import User
 from src.modules.auth.repositories import UserRepository
 from src.modules.auth.services import ban_service, rbac_service
 
-users_router = APIRouter(prefix="/users", tags=["users"], route_class=DishkaRoute)
+users_router = APIRouter(prefix="/users", tags=["users"], route_class=AuthAwareDishkaRoute)
 
 
 @users_router.get("")

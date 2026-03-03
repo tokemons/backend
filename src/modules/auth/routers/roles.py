@@ -1,13 +1,14 @@
-from dishka.integrations.fastapi import DishkaRoute, FromDishka
+from dishka.integrations.fastapi import FromDishka
 from fastapi import APIRouter
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.openapi import AuthAwareDishkaRoute
 from src.modules.auth.dependencies import require_permission
 from src.modules.auth.dto import RoleReadDTO
 from src.modules.auth.models import User
 from src.modules.auth.repositories import RoleRepository
 
-roles_router = APIRouter(prefix="/roles", tags=["roles"], route_class=DishkaRoute)
+roles_router = APIRouter(prefix="/roles", tags=["roles"], route_class=AuthAwareDishkaRoute)
 
 
 @roles_router.get("")

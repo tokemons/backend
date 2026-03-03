@@ -1,10 +1,11 @@
 from typing import Annotated
 
-from dishka.integrations.fastapi import DishkaRoute, FromDishka
+from dishka.integrations.fastapi import FromDishka
 from fastapi import APIRouter, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import ValidationError as AppValidationError
+from src.core.openapi import AuthAwareDishkaRoute
 from src.core.types.dto import PaginatedResponse
 from src.modules.auth.models import User
 from src.modules.characters import services as character_services
@@ -18,7 +19,7 @@ from src.modules.currency.dto import (
 
 __all__ = ("router",)
 
-router = APIRouter(prefix="/currency", tags=["currency"], route_class=DishkaRoute)
+router = APIRouter(prefix="/currency", tags=["currency"], route_class=AuthAwareDishkaRoute)
 
 
 async def _require_character(user: User, session: AsyncSession) -> PlayerCharacterReadDTO:
