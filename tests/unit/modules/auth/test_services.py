@@ -18,6 +18,7 @@ from src.modules.auth.services import ban_service, rbac_service
 from src.modules.auth.services.auth_service import AuthService
 from src.modules.auth.services.jwt_service import JWTService
 from src.modules.auth.services.telegram_auth_service import TelegramAuthService
+from src.modules.auth.services.telegram_oauth_service import TelegramOAuthProfile
 from src.modules.auth.services.ton_proof_service import TonProofService
 
 _JWT_DEFAULTS = {
@@ -650,6 +651,49 @@ class TestAuthService:
         assert result.access_token
         assert result.token_type == "bearer"
         mock_session.add.assert_called()
+
+    async def test_login_telegram_oauth_creates_user(self, mock_session: AsyncMock) -> None:
+
+        service = _make_auth_service(mock_session)
+
+        new_user = self._make_user()
+        new_user.telegram_id = 999888777
+
+        service._user_repo = AsyncMock()
+        service._user_repo.get_by_telegram_id.return_value = None
+        service._user_repo.get_by_id.return_value = new_user
+
+        response = MagicMock()
+        profile = TelegramOAuthProfile(telegram_id=999888777, username="testuser", display_name="Test User")
+
+        with patch(
+            "src.modules.auth.services.auth_service.rbac_service.assign_role", new_callable=AsyncMock
+        ) as mock_assign:
+            result = await service.login_telegram_oauth(profile, response)
+            mock_assign.assert_awaited_once()
+
+        assert result.access_token
+        assert result.token_type == "bearer"
+        mock_session.add.assert_called()
+
+    async def test_login_telegram_oauth_existing_user(self, mock_session: AsyncMock) -> None:
+
+        service = _make_auth_service(mock_session)
+
+        existing_user = self._make_user()
+        existing_user.telegram_id = 999888777
+
+        service._user_repo = AsyncMock()
+        service._user_repo.get_by_telegram_id.return_value = existing_user
+
+        response = MagicMock()
+        profile = TelegramOAuthProfile(telegram_id=999888777, username="newname", display_name="New Name")
+        result = await service.login_telegram_oauth(profile, response)
+
+        assert result.access_token
+        assert result.token_type == "bearer"
+        assert existing_user.username == "newname"
+        assert existing_user.display_name == "New Name"
 
     async def test_login_telegram_existing_user_updates_username(self, mock_session: AsyncMock) -> None:
         service = _make_auth_service(mock_session)

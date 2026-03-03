@@ -88,6 +88,8 @@ class User(SAModel):
         server_default="[]",
     )
     username: Mapped[str | None] = mapped_column(String(50))
+    display_name: Mapped[str | None] = mapped_column(String(200))
+    avatar_url: Mapped[str | None] = mapped_column(String(500))
     is_banned: Mapped[bool] = mapped_column(default=False, server_default="false")
     banned_until: Mapped[datetime | None]
     ban_reason: Mapped[str | None] = mapped_column(String(500))

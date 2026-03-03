@@ -69,6 +69,8 @@ class TonSettings(BaseModel):
 class TelegramSettings(BaseModel):
     bot_token: SecretStr = SecretStr("")
     auth_ttl_seconds: int = 300
+    oauth_client_secret: SecretStr = SecretStr("")
+    oauth_redirect_uri: str = ""
 
 
 class EconomyCostSettings(BaseModel):
@@ -161,6 +163,8 @@ class Config(BaseSettings):
 
     # Swagger TonConnect
     swagger_tonconnect_manifest_url: str = ""
+    # Swagger Telegram OAuth
+    swagger_telegram_oauth_enabled: bool = False
 
     model_config = SettingsConfigDict(
         env_file=f"{root_dir}/.env",

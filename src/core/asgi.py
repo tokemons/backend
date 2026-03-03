@@ -163,7 +163,7 @@ def get_app() -> FastAPI:
     # Custom Swagger UI with TonConnect wallet button
     openapi_url = app.openapi_url or "/openapi.json"
 
-    if settings.swagger_tonconnect_manifest_url:
+    if settings.swagger_tonconnect_manifest_url or settings.swagger_telegram_oauth_enabled:
         from src.core.swagger import get_custom_swagger_ui_html
 
         @app.get("/docs", include_in_schema=False)
@@ -172,6 +172,7 @@ def get_app() -> FastAPI:
                 openapi_url=openapi_url,
                 title=app.title + " - Swagger UI",
                 tonconnect_manifest_url=settings.swagger_tonconnect_manifest_url,
+                telegram_oauth_enabled=settings.swagger_telegram_oauth_enabled,
             )
     else:
         from fastapi.openapi.docs import get_swagger_ui_html as _default_swagger

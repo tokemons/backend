@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from src.modules.auth.repositories import UserRepository
     from src.modules.auth.services.jwt_service import JWTService
     from src.modules.auth.services.telegram_auth_service import TelegramAuthService
+    from src.modules.auth.services.telegram_oauth_service import TelegramOAuthProfile
     from src.modules.auth.services.ton_proof_service import TonProofService
 
 
@@ -62,6 +63,28 @@ class AuthService:
         # Update username if changed
         if auth_data.username and auth_data.username != user.username:
             user.username = auth_data.username
+            await self._session.flush()
+
+        await self._handle_ban_status(user)
+        return self._issue_tokens(user, response)
+
+    async def login_telegram_oauth(self, profile: TelegramOAuthProfile, response: Response) -> TokenResponse:
+        user = await self._user_repo.get_by_telegram_id(profile.telegram_id)
+        if user is None:
+            user = await self._create_user(telegram_id=profile.telegram_id)
+
+        # Update profile fields from OAuth claims
+        changed = False
+        if profile.username and profile.username != user.username:
+            user.username = profile.username
+            changed = True
+        if profile.display_name and profile.display_name != user.display_name:
+            user.display_name = profile.display_name
+            changed = True
+        if profile.avatar_url and profile.avatar_url != user.avatar_url:
+            user.avatar_url = profile.avatar_url
+            changed = True
+        if changed:
             await self._session.flush()
 
         await self._handle_ban_status(user)

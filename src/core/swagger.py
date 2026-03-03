@@ -13,6 +13,7 @@ def get_custom_swagger_ui_html(
     openapi_url: str,
     title: str,
     tonconnect_manifest_url: str,
+    telegram_oauth_enabled: bool = False,
 ) -> HTMLResponse:
     """Return custom Swagger UI HTML with embedded TonConnect wallet button."""
     html = f"""
@@ -100,6 +101,45 @@ def get_custom_swagger_ui_html(
             background: #e74c3c;
         }}
 
+        /* ── Telegram Login button ── */
+        #telegram-login-btn {{
+            background: #2AABEE;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            padding: 8px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            box-shadow: 0 0 12px rgba(42,171,238,0.3);
+            transition: all 0.2s;
+            margin-right: 8px;
+        }}
+        #telegram-login-btn:hover {{
+            transform: translateY(-1px);
+            box-shadow: 0 0 20px rgba(42,171,238,0.5);
+        }}
+        #telegram-login-btn::before {{
+            content: "";
+            display: inline-block;
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: #6b7280;
+            margin-right: 8px;
+            vertical-align: middle;
+        }}
+        #telegram-login-btn.connected::before {{
+            background: #2ecc71;
+            box-shadow: 0 0 6px rgba(46,204,113,0.6);
+        }}
+        #telegram-login-btn.connected {{
+            background: #2ecc71;
+        }}
+        #telegram-login-btn.connected:hover {{
+            background: #e74c3c;
+        }}
+
         /* ── HTTP method colors ── */
         .swagger-ui .opblock.opblock-get {{ background: rgba(0,152,234,0.05); border-color: #0098EA; }}
         .swagger-ui .opblock.opblock-get .opblock-summary-method {{ background: #0098EA; }}
@@ -120,9 +160,11 @@ def get_custom_swagger_ui_html(
     (function() {{
         const MANIFEST_URL = "{tonconnect_manifest_url}";
         const LOGO_URL = "{LOGO_URL}";
+        const TELEGRAM_OAUTH_ENABLED = {"true" if telegram_oauth_enabled else "false"};
         let tonConnectUI = null;
         let swaggerUI = null;
         let connectedAddress = null;
+        let telegramConnected = false;
 
         // --- Swagger UI ---
         swaggerUI = SwaggerUIBundle({{
@@ -137,6 +179,7 @@ def get_custom_swagger_ui_html(
             onComplete: function() {{
                 injectTonConnectButton();
                 initTonConnect();
+                if (TELEGRAM_OAUTH_ENABLED) {{ injectTelegramButton(); }}
             }},
         }});
 
@@ -315,6 +358,81 @@ def get_custom_swagger_ui_html(
                 await tonConnectUI.openModal();
             }}
         }}
+
+        // --- Telegram OAuth ---
+        function injectTelegramButton() {{
+            var topbarWrapper = document.querySelector(".topbar-wrapper");
+            if (!topbarWrapper) return;
+
+            var btn = document.createElement("button");
+            btn.id = "telegram-login-btn";
+            btn.textContent = "Sign in with Telegram";
+            btn.onclick = handleTelegramLogin;
+
+            // Insert before the TonConnect button
+            var tonBtn = document.getElementById("ton-connect-btn");
+            if (tonBtn) {{
+                topbarWrapper.insertBefore(btn, tonBtn);
+            }} else {{
+                topbarWrapper.appendChild(btn);
+            }}
+        }}
+
+        function handleTelegramLogin() {{
+            if (telegramConnected) {{
+                telegramConnected = false;
+                clearSwaggerAuth();
+                setTelegramDisconnected();
+                return;
+            }}
+            var w = 500, h = 600;
+            var left = (screen.width - w) / 2;
+            var top = (screen.height - h) / 2;
+            window.open(
+                "/v1/auth/telegram/login",
+                "telegram_oauth",
+                "width=" + w + ",height=" + h + ",left=" + left + ",top=" + top
+            );
+        }}
+
+        function setTelegramConnected(label) {{
+            var btn = document.getElementById("telegram-login-btn");
+            if (!btn) return;
+            btn.textContent = label || "Telegram Connected";
+            btn.classList.add("connected");
+            btn.dataset.label = btn.textContent;
+            btn.onmouseenter = function() {{
+                btn.textContent = "Disconnect Telegram";
+                btn.style.background = "#e74c3c";
+            }};
+            btn.onmouseleave = function() {{
+                btn.textContent = btn.dataset.label;
+                btn.style.background = "";
+            }};
+        }}
+
+        function setTelegramDisconnected() {{
+            var btn = document.getElementById("telegram-login-btn");
+            if (!btn) return;
+            btn.textContent = "Sign in with Telegram";
+            btn.classList.remove("connected");
+            btn.dataset.label = "";
+            btn.onmouseenter = null;
+            btn.onmouseleave = null;
+            btn.style.background = "";
+        }}
+
+        window.addEventListener("message", function(event) {{
+            if (event.origin !== window.location.origin) return;
+            if (event.data && event.data.type === "telegram_oauth_success") {{
+                telegramConnected = true;
+                setSwaggerAuth(event.data.access_token);
+                setTelegramConnected("Telegram Connected");
+            }}
+            if (event.data && event.data.type === "telegram_oauth_error") {{
+                alert("Telegram auth failed: " + event.data.error);
+            }}
+        }});
     }})();
     </script>
 </body>

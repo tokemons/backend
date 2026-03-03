@@ -8,6 +8,7 @@ from unittest.mock import patch
 import pytest
 from fastapi import status
 
+from src.config import settings
 from src.modules.auth.models import Permission, Role, RolePermission, User, UserRole
 from tests.integration.conftest import create_jwt_service
 
@@ -15,7 +16,7 @@ if TYPE_CHECKING:
     from httpx import AsyncClient
     from sqlalchemy.ext.asyncio import AsyncSession
 
-_BOT_TOKEN = ""  # empty default from settings
+_BOT_TOKEN = settings.telegram.bot_token.get_secret_value()
 
 
 def _make_telegram_auth_data(
@@ -272,6 +273,31 @@ async def test_list_users_no_permission(api_client: AsyncClient, session: AsyncS
 
     response = await api_client.get("/v1/users")
     assert response.status_code == status.HTTP_403_FORBIDDEN
+
+
+async def test_telegram_oauth_login_redirects(api_client: AsyncClient) -> None:
+    response = await api_client.get("/v1/auth/telegram/login", follow_redirects=False)
+    assert response.status_code == status.HTTP_302_FOUND
+    location = response.headers.get("location", "")
+    assert "oauth.telegram.org/auth" in location
+    assert "oauth_state" in response.cookies
+    assert "oauth_verifier" in response.cookies
+
+
+async def test_telegram_oauth_callback_missing_state(api_client: AsyncClient) -> None:
+    response = await api_client.get("/v1/auth/telegram/callback")
+    assert response.status_code == status.HTTP_200_OK
+    assert "Session expired" in response.text
+
+
+async def test_telegram_oauth_callback_state_mismatch(api_client: AsyncClient) -> None:
+    api_client.cookies = {"oauth_state": "saved-state", "oauth_verifier": "verifier"}
+    response = await api_client.get(
+        "/v1/auth/telegram/callback",
+        params={"state": "wrong-state", "code": "test-code"},
+    )
+    assert response.status_code == status.HTTP_200_OK
+    assert "CSRF" in response.text
 
 
 async def test_list_roles(api_client: AsyncClient, session: AsyncSession) -> None:

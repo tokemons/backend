@@ -53,6 +53,8 @@ class UserReadDTO(BaseDTO):
     telegram_id: int | None
     wallet_addresses: list[str]
     username: str | None
+    display_name: str | None
+    avatar_url: str | None
     is_banned: bool
     banned_until: datetime | None
     ban_reason: str | None
