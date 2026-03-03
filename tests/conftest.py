@@ -10,12 +10,12 @@ import pytest
 import pytest_asyncio
 from _pytest.monkeypatch import MonkeyPatch
 from dishka import Provider, Scope, make_async_container, provide
-from dishka.integrations.fastapi import FastapiProvider
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from pytest_httpx import HTTPXMock
 from sqlalchemy import Connection
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, create_async_engine
+from starlette_dishka import StarletteProvider
 
 from src.config import settings
 from src.core.asgi import get_app
@@ -157,7 +157,7 @@ def test_app(session: AsyncSession) -> FastAPI:
     test_container = make_async_container(
         AuthProvider(),
         RequestProvider(),
-        FastapiProvider(),
+        StarletteProvider(),
         _TestSessionProvider(session),
     )
     app.state.dishka_container = test_container

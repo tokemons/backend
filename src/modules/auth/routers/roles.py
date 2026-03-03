@@ -1,4 +1,4 @@
-from dishka.integrations.fastapi import FromDishka
+from dishka import FromDishka
 from fastapi import APIRouter
 from sqlalchemy.ext.asyncio import AsyncSession
 

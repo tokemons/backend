@@ -11,9 +11,10 @@ import types
 from typing import TYPE_CHECKING, Annotated, Any, Literal, get_args, get_origin, get_type_hints
 
 from dishka.entities.key import _FromComponent  # pyright: ignore[reportPrivateUsage]
-from dishka.integrations.fastapi import DishkaRoute, inject
 from fastapi.openapi.utils import get_openapi
 from loguru import logger
+
+from src.core.di import DishkaRoute, inject
 
 if TYPE_CHECKING:
     from collections.abc import Callable

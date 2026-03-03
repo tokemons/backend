@@ -1620,6 +1620,19 @@ wheels = [
 ]
 
 [[package]]
+name = "starlette-dishka"
+version = "1.0.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "dishka" },
+    { name = "starlette" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/0a/d4/0e6588e50c084458507ecf7973096f8f88e8b1c7770ad919aa40005c87f5/starlette_dishka-1.0.1.tar.gz", hash = "sha256:a079c119395f01bade38a04dc426ac2a07b7aa109bda5e033e5084db5ed756b7", size = 3001, upload-time = "2025-09-19T17:18:44.626Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f0/42/25d7a5d9225f4b6c50d537ca996135411436881479a89b4a6b46f756c8f8/starlette_dishka-1.0.1-py3-none-any.whl", hash = "sha256:cbbb69dd6b90a11ac9589120c58e0e48cf9721df43749de641b36a922d09a6bd", size = 4463, upload-time = "2025-09-19T17:18:43.37Z" },
+]
+
+[[package]]
 name = "tokemons-api"
 version = "0.1.0"
 source = { editable = "." }
@@ -1637,6 +1650,7 @@ dependencies = [
     { name = "pynacl" },
     { name = "sentry-sdk", extra = ["loguru"] },
     { name = "sqlalchemy" },
+    { name = "starlette-dishka" },
     { name = "uvicorn" },
 ]
 
@@ -1683,6 +1697,7 @@ requires-dist = [
     { name = "pynacl", specifier = ">=1.5.0,<2.0.0" },
     { name = "sentry-sdk", extras = ["loguru"], specifier = ">=2.22.0,<3.0.0" },
     { name = "sqlalchemy", specifier = ">=2.0.36,<2.1.0" },
+    { name = "starlette-dishka", specifier = ">=0.1.0" },
     { name = "uvicorn", specifier = ">=0.34.0,<0.35.0" },
 ]
 

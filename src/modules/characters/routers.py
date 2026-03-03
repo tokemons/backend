@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from dishka.integrations.fastapi import FromDishka
+from dishka import FromDishka
 from fastapi import APIRouter, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 

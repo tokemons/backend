@@ -4,7 +4,6 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from dishka import make_async_container
-from dishka.integrations.fastapi import FastapiProvider, setup_dishka
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -14,6 +13,7 @@ from sentry_sdk.integrations.asyncpg import AsyncPGIntegration
 from sentry_sdk.integrations.loguru import LoguruIntegration
 from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 from starlette.middleware.cors import CORSMiddleware
+from starlette_dishka import StarletteProvider, setup_dishka
 
 from src.config import settings
 from src.core.api import core_router
@@ -118,8 +118,8 @@ def get_app() -> FastAPI:
         docs_url=None,
     )
 
-    # Dishka: APP-scoped singletons + REQUEST-scoped services + FastAPI context
-    container = make_async_container(AuthProvider(), RequestProvider(), FastapiProvider())
+    # Dishka: APP-scoped singletons + REQUEST-scoped services + Starlette context
+    container = make_async_container(AuthProvider(), RequestProvider(), StarletteProvider())
     setup_dishka(container, app)
 
     # Register exception handlers

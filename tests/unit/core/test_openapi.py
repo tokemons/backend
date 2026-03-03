@@ -3,7 +3,7 @@
 from typing import Annotated
 
 import pytest
-from dishka.integrations.fastapi import FromDishka
+from dishka import FromDishka
 from fastapi import APIRouter
 from sqlalchemy.ext.asyncio import AsyncSession
 
