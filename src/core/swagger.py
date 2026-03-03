@@ -299,7 +299,7 @@ def get_custom_swagger_ui_html(
 
         function clearSwaggerAuth() {{
             if (swaggerUI) {{
-                swaggerUI.preauthorizeApiKey("BearerAuth", "");
+                swaggerUI.getSystem().authActions.logout(["BearerAuth"]);
             }}
         }}
 
