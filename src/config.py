@@ -159,6 +159,9 @@ class Config(BaseSettings):
     game: GameSettings = GameSettings()
     sprites: SpriteSettings = SpriteSettings()
 
+    # Swagger TonConnect
+    swagger_tonconnect_manifest_url: str = ""
+
     model_config = SettingsConfigDict(
         env_file=f"{root_dir}/.env",
         env_file_encoding="utf-8",

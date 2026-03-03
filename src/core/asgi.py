@@ -7,7 +7,7 @@ from dishka import make_async_container
 from dishka.integrations.fastapi import FastapiProvider, setup_dishka
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from sentry_sdk import init as sentry_init
 from sentry_sdk.integrations.asyncio import AsyncioIntegration
 from sentry_sdk.integrations.asyncpg import AsyncPGIntegration
@@ -115,6 +115,7 @@ def get_app() -> FastAPI:
         description=settings.project_description,
         version="2.0.0",
         lifespan=lifespan,
+        docs_url=None,
     )
 
     # Dishka: APP-scoped singletons + REQUEST-scoped services + FastAPI context
@@ -156,5 +157,28 @@ def get_app() -> FastAPI:
     from src.core.openapi import custom_openapi
 
     app.openapi = functools.partial(custom_openapi, app)  # type: ignore[method-assign]
+
+    # Custom Swagger UI with TonConnect wallet button
+    openapi_url = app.openapi_url or "/openapi.json"
+
+    if settings.swagger_tonconnect_manifest_url:
+        from src.core.swagger import get_custom_swagger_ui_html
+
+        @app.get("/docs", include_in_schema=False)
+        async def custom_swagger_ui() -> HTMLResponse:
+            return get_custom_swagger_ui_html(
+                openapi_url=openapi_url,
+                title=app.title + " - Swagger UI",
+                tonconnect_manifest_url=settings.swagger_tonconnect_manifest_url,
+            )
+    else:
+        from fastapi.openapi.docs import get_swagger_ui_html as _default_swagger
+
+        @app.get("/docs", include_in_schema=False)
+        async def standard_swagger_ui() -> HTMLResponse:
+            return _default_swagger(
+                openapi_url=openapi_url,
+                title=app.title + " - Swagger UI",
+            )
 
     return app

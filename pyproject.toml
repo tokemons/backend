@@ -119,6 +119,9 @@ external = [ "WPS" ]
   "S607", # partial executable paths
   "T201", # print statements for CLI output
 ]
+"src/core/swagger.py" = [
+  "E501", # inline HTML/CSS/JS template — line length not applicable
+]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = [

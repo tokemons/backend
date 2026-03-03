@@ -16,7 +16,7 @@ __all__ = ("router", "v1_router")
 v1_router = APIRouter(prefix="/v1", route_class=AuthAwareDishkaRoute)
 
 
-@v1_router.get("/health")
+@v1_router.get("/health", tags=["system"])
 async def health_route(session: FromDishka[AsyncSession]) -> dict[str, str]:
     """Check database connectivity."""
     await session.execute(text("SELECT 1"))
