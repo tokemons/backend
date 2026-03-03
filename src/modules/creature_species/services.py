@@ -1,7 +1,5 @@
-import uuid
 from math import floor
-
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import TYPE_CHECKING
 
 from src.core.exceptions import ConflictError, NotFoundError
 from src.core.types.repositories import PaginatedResult, apply_update
@@ -12,6 +10,11 @@ from src.modules.creature_species.dto import (
     CreatureSpeciesUpdateDTO,
 )
 from src.modules.creature_species.repositories import CreatureSpeciesRepository
+
+if TYPE_CHECKING:
+    import uuid
+
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class StatCalculator:

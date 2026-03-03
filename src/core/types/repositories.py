@@ -1,12 +1,15 @@
-from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, inspect, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.types.dto import BaseDTO
 from src.db.base import SAModel
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 
 def apply_update(instance: SAModel, data: BaseDTO) -> None:

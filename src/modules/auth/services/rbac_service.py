@@ -1,11 +1,15 @@
-import uuid
+from typing import TYPE_CHECKING
 
 from sqlalchemy import delete
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import NotFoundError
 from src.modules.auth.models import Role, UserRole
 from src.modules.auth.repositories import RoleRepository, UserRepository
+
+if TYPE_CHECKING:
+    import uuid
+
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 
 async def _get_role(session: AsyncSession, role_slug: str) -> Role:

@@ -1,7 +1,6 @@
 import functools
-from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from dishka import make_async_container
 from fastapi import FastAPI, Request
@@ -22,6 +21,9 @@ from src.core.events.registry import register_event_handlers
 from src.core.exceptions import AppError
 from src.core.middleware import InMemoryRateLimiter, RateLimitMiddleware, RequestIDMiddleware
 from src.modules.auth.providers import AuthProvider, RequestProvider
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
 
 
 def _get_request_id(request: Request) -> str | None:
@@ -55,7 +57,7 @@ async def app_exception_handler(request: Request, exc: AppError) -> JSONResponse
             error=exc.__class__.__name__,
             detail=exc.detail,
             request_id=_get_request_id(request),
-            extra=exc.extra if exc.extra else None,
+            extra=exc.extra or None,
         ),
     )
 

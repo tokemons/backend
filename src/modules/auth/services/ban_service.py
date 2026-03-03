@@ -1,10 +1,14 @@
-import uuid
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from src.modules.auth.models import User
 from src.modules.auth.repositories import UserRepository
+
+if TYPE_CHECKING:
+    import uuid
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from src.modules.auth.models import User
 
 
 async def ban_user(

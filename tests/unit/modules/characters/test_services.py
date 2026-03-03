@@ -1,7 +1,6 @@
-import uuid
+from typing import TYPE_CHECKING
 
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import ConflictError, NotFoundError, ValidationError
 from src.modules.auth.models import User
@@ -15,6 +14,11 @@ from src.modules.characters.dto import (
 )
 from src.modules.characters.models import PlayerCharacter
 from src.modules.maps.models import Map
+
+if TYPE_CHECKING:
+    import uuid
+
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 # ── Helpers ───────────────────────────────────────────────
 

@@ -1,11 +1,14 @@
-import uuid
-
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import TYPE_CHECKING
 
 from src.core.exceptions import ValidationError
 from src.modules.currency.dto import CurrencyBalanceDTO, CurrencyOperationDTO, CurrencyTransactionReadDTO
 from src.modules.currency.models import CurrencyTransaction
 from src.modules.currency.repositories import CurrencyAccountRepository, CurrencyTransactionRepository
+
+if TYPE_CHECKING:
+    import uuid
+
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 
 async def credit(session: AsyncSession, op: CurrencyOperationDTO) -> None:

@@ -1,4 +1,4 @@
-from typing import Generic, TypeVar
+from typing import TypeVar
 
 from pydantic import BaseModel, ConfigDict
 
@@ -18,7 +18,7 @@ class DetailResponse(BaseModel):
     detail: str
 
 
-class PaginatedResponse(BaseModel, Generic[T]):
+class PaginatedResponse[T: "BaseDTO"](BaseModel):
     """Generic paginated response wrapper."""
 
     items: list[T]

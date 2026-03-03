@@ -1,5 +1,9 @@
+from typing import TYPE_CHECKING
+
 from fastapi import status
-from httpx import AsyncClient
+
+if TYPE_CHECKING:
+    from httpx import AsyncClient
 
 
 async def test_health_endpoint(api_client: AsyncClient) -> None:

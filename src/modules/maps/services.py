@@ -1,6 +1,4 @@
-import uuid
-
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import TYPE_CHECKING
 
 from src.core.exceptions import ConflictError, NotFoundError, ValidationError
 from src.core.types.repositories import PaginatedResult, apply_update
@@ -16,6 +14,11 @@ from src.modules.maps.dto import (
 )
 from src.modules.maps.models import Map, MapPortal
 from src.modules.maps.repositories import MapPortalRepository, MapRepository
+
+if TYPE_CHECKING:
+    import uuid
+
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 # ── Shared Validators ────────────────────────────────────
 

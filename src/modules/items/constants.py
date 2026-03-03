@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class ItemType(str, Enum):
+class ItemType(StrEnum):
     CONSUMABLE = "consumable"
     EQUIPMENT = "equipment"
     KEY_ITEM = "key_item"
@@ -9,7 +9,7 @@ class ItemType(str, Enum):
     MISC = "misc"
 
 
-class EffectType(str, Enum):
+class EffectType(StrEnum):
     NONE = "none"
     HEAL_HP = "heal_hp"
     REVIVE = "revive"

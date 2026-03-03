@@ -11,6 +11,7 @@ from src.config import (
     SpriteSettings,
     TelegramSettings,
     TonSettings,
+    settings,
 )
 
 
@@ -122,7 +123,6 @@ class TestSpriteSettings:
 
 class TestConfigIntegration:
     def test_config_has_new_settings(self) -> None:
-        from src.config import settings
 
         assert isinstance(settings.jwt, JWTSettings)
         assert isinstance(settings.ton, TonSettings)

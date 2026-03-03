@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class CreatureType(str, Enum):
+class CreatureType(StrEnum):
     NORMAL = "normal"
     FIRE = "fire"
     WATER = "water"
@@ -22,7 +22,7 @@ class CreatureType(str, Enum):
     FAIRY = "fairy"
 
 
-class AbilityEffectType(str, Enum):
+class AbilityEffectType(StrEnum):
     LOW_HP_TYPE_BOOST = "low_hp_type_boost"
     TYPE_IMMUNITY = "type_immunity"
     ON_ENTRY_STAT_CHANGE = "on_entry_stat_change"

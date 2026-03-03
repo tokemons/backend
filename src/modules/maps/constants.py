@@ -1,9 +1,9 @@
-from enum import Enum
+from enum import StrEnum
 
 MAX_EDITOR_PORTALS = 1000
 
 
-class Weather(str, Enum):
+class Weather(StrEnum):
     CLEAR = "clear"
     SUN = "sun"
     RAIN = "rain"

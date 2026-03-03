@@ -1,12 +1,15 @@
 import uuid
-
-from fastapi import Request
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import TYPE_CHECKING
 
 from src.core.exceptions import AuthenticationError, ForbiddenError
-from src.modules.auth.models import User
 from src.modules.auth.repositories import UserRepository
-from src.modules.auth.services.jwt_service import JWTService
+
+if TYPE_CHECKING:
+    from fastapi import Request
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from src.modules.auth.models import User
+    from src.modules.auth.services.jwt_service import JWTService
 
 
 def _extract_token(request: Request) -> str | None:
@@ -67,7 +70,7 @@ async def resolve_optional_user(
 
     try:
         return await _resolve_user_from_token(token, session, jwt_service)
-    except (AuthenticationError, ForbiddenError):
+    except AuthenticationError, ForbiddenError:
         return None
 
 

@@ -1,11 +1,7 @@
-import uuid
-
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import TYPE_CHECKING
 
 from src.config import settings
 from src.core.exceptions import ConflictError, NotFoundError, ValidationError
-from src.core.types.repositories import PaginatedResult
-from src.modules.characters.constants import Direction
 from src.modules.characters.dto import (
     PlayerCharacterCreateDTO,
     PlayerCharacterPublicDTO,
@@ -15,6 +11,14 @@ from src.modules.characters.dto import (
 from src.modules.characters.models import PlayerCharacter
 from src.modules.characters.repositories import PlayerCharacterRepository
 from src.modules.maps.repositories import MapRepository
+
+if TYPE_CHECKING:
+    import uuid
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from src.core.types.repositories import PaginatedResult
+    from src.modules.characters.constants import Direction
 
 
 async def create_character(

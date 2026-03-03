@@ -1,10 +1,13 @@
-import uuid
+from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
 from src.core.types.repositories import BaseRepository, PaginatedResult
 from src.modules.maps.dto import MapCreateDTO, MapPortalCreateDTO, MapPortalReadDTO, MapReadDTO
 from src.modules.maps.models import Map, MapPortal
+
+if TYPE_CHECKING:
+    import uuid
 
 
 class MapRepository(

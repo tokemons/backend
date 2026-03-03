@@ -1,9 +1,12 @@
 import hashlib
 import hmac
 import time
+from typing import TYPE_CHECKING
 
 from src.core.exceptions import AuthenticationError
-from src.modules.auth.dto import TelegramAuthRequest
+
+if TYPE_CHECKING:
+    from src.modules.auth.dto import TelegramAuthRequest
 
 
 class TelegramAuthService:

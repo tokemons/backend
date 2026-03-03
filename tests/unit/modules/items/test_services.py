@@ -1,9 +1,12 @@
 import uuid
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from pydantic import ValidationError as PydanticValidationError
 
 from src.core.exceptions import ConflictError, NotFoundError, ValidationError
+from src.core.types.repositories import PaginatedResult
 from src.modules.items import services
 from src.modules.items.dto import ItemTemplateUpdateDTO
 from src.modules.items.models import ItemTemplate
@@ -37,7 +40,6 @@ class TestItemServices:
             await services.create_item(self.session, data)
 
     async def test_create_item_negative_price(self) -> None:
-        from pydantic import ValidationError as PydanticValidationError
 
         with pytest.raises(PydanticValidationError):
             build_item_create_dto(base_buy_price=-1)
@@ -48,7 +50,6 @@ class TestItemServices:
             await services.create_item(self.session, data)
 
     async def test_create_item_invalid_slug_pattern(self) -> None:
-        from pydantic import ValidationError as PydanticValidationError
 
         with pytest.raises(PydanticValidationError):
             build_item_create_dto(slug="Invalid_Slug!")
@@ -83,7 +84,6 @@ class TestItemServices:
             await services.get_item_by_id(self.session, uuid.uuid4())
 
     async def test_get_by_slug(self) -> None:
-        from datetime import UTC, datetime
 
         item = ItemTemplate(
             id=uuid.uuid4(),
@@ -113,7 +113,6 @@ class TestItemServices:
         self.item_repo.get_by_slug.assert_awaited_once_with("potion")
 
     async def test_get_paginated(self) -> None:
-        from src.core.types.repositories import PaginatedResult
 
         items = [build_item_read_dto(slug="potion"), build_item_read_dto(slug="antidote")]
         paginated = PaginatedResult(items=items, total=2)

@@ -1,13 +1,16 @@
 import uuid
+from typing import TYPE_CHECKING
 
 import pytest
 from fastapi import status
-from httpx import AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.modules.auth.models import Permission, Role, RolePermission, User, UserRole
 from src.modules.maps.models import Map
 from tests.integration.conftest import create_jwt_service
+
+if TYPE_CHECKING:
+    from httpx import AsyncClient
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 # ── Helpers ───────────────────────────────────────────────
 

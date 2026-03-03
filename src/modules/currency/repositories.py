@@ -1,9 +1,13 @@
-import uuid
+from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.modules.currency.models import CurrencyAccount, CurrencyTransaction
+
+if TYPE_CHECKING:
+    import uuid
+
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class CurrencyAccountRepository:

@@ -1,16 +1,19 @@
 import uuid
-
-from fastapi.responses import Response
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import TYPE_CHECKING
 
 from src.core.exceptions import AuthenticationError
 from src.modules.auth.dto import TelegramAuthRequest, TokenResponse, TonProofRequest, UserCreateDTO
 from src.modules.auth.models import User
-from src.modules.auth.repositories import UserRepository
 from src.modules.auth.services import rbac_service
-from src.modules.auth.services.jwt_service import JWTService
-from src.modules.auth.services.telegram_auth_service import TelegramAuthService
-from src.modules.auth.services.ton_proof_service import TonProofService
+
+if TYPE_CHECKING:
+    from fastapi.responses import Response
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from src.modules.auth.repositories import UserRepository
+    from src.modules.auth.services.jwt_service import JWTService
+    from src.modules.auth.services.telegram_auth_service import TelegramAuthService
+    from src.modules.auth.services.ton_proof_service import TonProofService
 
 
 class AuthService:

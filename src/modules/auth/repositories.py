@@ -1,13 +1,16 @@
-import uuid
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.core.types.repositories import BaseRepository
 from src.modules.auth.dto import UserCreateDTO, UserReadDTO
 from src.modules.auth.models import Permission, Role, User
+
+if TYPE_CHECKING:
+    import uuid
+
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 _user_eager_options: list[Any] = [
     selectinload(User.roles).selectinload(Role.permissions),

@@ -1,6 +1,4 @@
-import uuid
-
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import TYPE_CHECKING
 
 from src.core.exceptions import ConflictError, NotFoundError, ValidationError
 from src.core.types.repositories import PaginatedResult, apply_update
@@ -10,6 +8,11 @@ from src.modules.items.dto import (
     ItemTemplateUpdateDTO,
 )
 from src.modules.items.repositories import ItemTemplateRepository
+
+if TYPE_CHECKING:
+    import uuid
+
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 
 def _validate_max_stack(max_stack: int | None) -> None:

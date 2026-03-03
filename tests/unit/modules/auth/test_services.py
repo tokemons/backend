@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import hmac
 import struct
@@ -161,7 +162,6 @@ class TestTonProofService:
         self.public_key = self.signing_key.verify_key.encode()
 
     def _make_proof_request(self, *, expired: bool = False, bad_signature: bool = False) -> TonProofRequest:
-        import base64
 
         ts = int(time.time()) - (600 if expired else 0)
         domain = "example.com"
@@ -219,7 +219,7 @@ class TestTonProofService:
     def test_verify_invalid_signature(self) -> None:
         request = self._make_proof_request(bad_signature=True)
 
-        with pytest.raises(AuthenticationError, match="Invalid.*signature"):
+        with pytest.raises(AuthenticationError, match=r"Invalid.*signature"):
             self.service.verify(request, known_public_key=self.public_key.hex())
 
     def test_verify_invalid_address_format(self) -> None:
@@ -250,7 +250,6 @@ class TestTonProofService:
 
     def test_verify_without_known_key_raises_not_implemented(self) -> None:
         """Without known_public_key, verify() tries state_init parsing which is not implemented."""
-        import base64
 
         request = self._make_proof_request()
         # Add a state_init so _extract_public_key proceeds to BoC parsing
@@ -347,7 +346,7 @@ class TestRBACService:
 
         with (
             patch("src.modules.auth.services.rbac_service.RoleRepository", return_value=role_repo),
-            pytest.raises(NotFoundError, match="Role.*not found"),
+            pytest.raises(NotFoundError, match=r"Role.*not found"),
         ):
             await rbac_service.revoke_role(mock_session, uuid.uuid4(), "nonexistent")
 

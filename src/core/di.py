@@ -9,7 +9,6 @@ __all__ = [
     "inject",
 ]
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from inspect import (
@@ -18,12 +17,16 @@ from inspect import (
     iscoroutinefunction,
     signature,
 )
-from typing import Annotated, Any, ParamSpec, TypeVar, get_type_hints
+from typing import TYPE_CHECKING, Annotated, Any, ParamSpec, TypeVar, get_type_hints
 
-from dishka import AsyncContainer, Container, DependencyKey
 from dishka.integrations.base import default_parse_dependency, wrap_injection
 from fastapi import Depends, Request, WebSocket
 from fastapi.routing import APIRoute
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from dishka import AsyncContainer, Container, DependencyKey
 
 T = TypeVar("T")
 P = ParamSpec("P")
@@ -62,7 +65,7 @@ def _async_depends(dependency: DependencyKey) -> Any:
     return Annotated[dependency.type_hint, Depends(dishka_depends)]
 
 
-def _replace_depends(
+def _replace_depends[**P, T](
     func: Callable[P, T],
     depends_factory: Callable[[DependencyKey], Any],
 ) -> Callable[P, T]:
@@ -84,7 +87,7 @@ def _replace_depends(
     return func
 
 
-def _find_context_param(func: Callable[P, T]) -> str | None:
+def _find_context_param[**P, T](func: Callable[P, T]) -> str | None:
     hints = get_type_hints(func, include_extras=True)
     func_signature = signature(func)
 
@@ -141,7 +144,7 @@ def _get_additional_params(
     return [DISHKA_WEBSOCKET_PARAM]
 
 
-def _wrap_fastapi_injection(
+def _wrap_fastapi_injection[**P, T](
     *,
     func: Callable[P, T],
     is_async: bool,
@@ -175,7 +178,7 @@ def _wrap_fastapi_injection(
     )
 
 
-def inject(func: Callable[P, T]) -> Callable[P, T]:
+def inject[**P, T](func: Callable[P, T]) -> Callable[P, T]:
     """Wrap a FastAPI endpoint for Dishka dependency injection."""
     if not iscoroutinefunction(func) and not isasyncgenfunction(func):
         return _replace_depends(func, _async_depends)

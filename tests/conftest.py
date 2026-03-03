@@ -1,4 +1,3 @@
-import asyncio
 from collections.abc import AsyncGenerator, AsyncIterator, Generator
 from contextlib import suppress
 
@@ -27,16 +26,6 @@ def monkey_session() -> Generator[MonkeyPatch]:
     mp = MonkeyPatch()
     yield mp
     mp.undo()
-
-
-@pytest.fixture(scope="session")
-def event_loop() -> Generator[asyncio.AbstractEventLoop]:
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    try:
-        yield loop
-    finally:
-        loop.close()
 
 
 @pytest.fixture(scope="session")
@@ -82,21 +71,21 @@ async def _delete_test_db_if_exists(db_name: str) -> None:
     await sys_conn.close()
 
 
-@pytest.fixture(scope="session", autouse=True)
+@pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
 async def create_test_db_if_not_exists(postgres_test_db_name: str) -> AsyncGenerator[None]:
     await _create_test_db_if_not_exists(postgres_test_db_name)
     yield
     await _delete_test_db_if_exists(postgres_test_db_name)
 
 
-@pytest_asyncio.fixture(scope="session")
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
 async def connection(postgres_test_db_url: str) -> AsyncGenerator[AsyncConnection]:
     engine = create_async_engine(url=postgres_test_db_url, pool_pre_ping=True)
     async with engine.connect() as conn:
         yield conn
 
 
-@pytest_asyncio.fixture(scope="session")
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
 async def alembic_config(postgres_test_db_url: str) -> alembic.config.Config:
     config = alembic.config.Config(settings.root_dir / "alembic.ini")
     config.set_main_option("sqlalchemy.url", postgres_test_db_url)
@@ -108,16 +97,16 @@ def _upgrade_database(connection: Connection, alembic_config: alembic.config.Con
     alembic.command.upgrade(config=alembic_config, revision="head")
 
 
-@pytest_asyncio.fixture(scope="session", autouse=True)
+@pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
 async def migrate_database(connection: AsyncConnection, alembic_config: alembic.config.Config) -> None:
     await connection.run_sync(_upgrade_database, alembic_config)
+    await connection.commit()
 
 
 @pytest_asyncio.fixture(autouse=True)
 async def wrap_tests_with_transaction(migrate_database: None, connection: AsyncConnection) -> AsyncGenerator[None]:
     _ = migrate_database
-    transaction = connection
-    await transaction.begin()
+    transaction = await connection.begin()
 
     yield
 
@@ -126,7 +115,7 @@ async def wrap_tests_with_transaction(migrate_database: None, connection: AsyncC
 
 @pytest.fixture
 async def session(connection: AsyncConnection) -> AsyncGenerator[AsyncSession]:
-    async with AsyncSession(bind=connection) as session:
+    async with AsyncSession(bind=connection, join_transaction_mode="create_savepoint") as session:
         yield session
 
 

@@ -1,13 +1,16 @@
 import uuid
+from typing import TYPE_CHECKING
 
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import ValidationError
 from src.modules.auth.models import User
 from src.modules.characters.models import PlayerCharacter
 from src.modules.currency import services
 from src.modules.currency.dto import CurrencyOperationDTO
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 # ── Helpers ───────────────────────────────────────────────
 

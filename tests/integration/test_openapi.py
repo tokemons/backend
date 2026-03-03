@@ -1,6 +1,9 @@
 """Integration tests for OpenAPI schema security markers."""
 
-from httpx import AsyncClient
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from httpx import AsyncClient
 
 
 async def test_openapi_has_bearer_auth_scheme(api_client: AsyncClient) -> None:

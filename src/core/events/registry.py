@@ -1,4 +1,7 @@
-from src.core.events.bus import EventBus
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from src.core.events.bus import EventBus
 
 
 def register_event_handlers(event_bus: EventBus) -> None:

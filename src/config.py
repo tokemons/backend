@@ -180,11 +180,11 @@ logger.remove(0)
 
 def _format_log_record(record: "loguru.Record") -> str:
     """Format log record with optional request_id."""
-    base = "<green>{time:YYYY-MM-DD HH:mm:ss}</green> | " "<red>[{level}]</red> | "
+    base = "<green>{time:YYYY-MM-DD HH:mm:ss}</green> | <red>[{level}]</red> | "
     # Include request_id if present in extra context
     if record["extra"].get("request_id"):
         base += "<yellow>[{extra[request_id]}]</yellow> | "
-    base += "<cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan>: " "<green>{message}</green>\n"
+    base += "<cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan>: <green>{message}</green>\n"
     return base
 
 

@@ -1,10 +1,12 @@
-import enum
 import uuid
 from datetime import datetime
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from sqlalchemy import UUID, DateTime, MetaData
 from sqlalchemy.orm import DeclarativeBase
+
+if TYPE_CHECKING:
+    import enum
 
 
 def enum_values(e: type[enum.Enum]) -> list[str]:

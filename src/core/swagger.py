@@ -5,7 +5,7 @@ from fastapi.responses import HTMLResponse
 SWAGGER_UI_VERSION = "5.18.2"
 TONCONNECT_UI_VERSION = "2.4.2"
 
-LOGO_URL = "https://raw.githubusercontent.com" "/tokemons/assets/refs/heads/master" "/tokemons-logo-dark.svg"
+LOGO_URL = "https://raw.githubusercontent.com/tokemons/assets/refs/heads/master/tokemons-logo-dark.svg"
 
 
 def get_custom_swagger_ui_html(

@@ -1,11 +1,14 @@
-import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import jwt
-from fastapi.responses import Response
 
 from src.core.exceptions import AuthenticationError
+
+if TYPE_CHECKING:
+    import uuid
+
+    from fastapi.responses import Response
 
 SameSitePolicy = Literal["lax", "strict", "none"]
 

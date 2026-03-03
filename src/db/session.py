@@ -1,9 +1,12 @@
-from types import TracebackType
+from typing import TYPE_CHECKING
 
 from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from src.config import settings
+
+if TYPE_CHECKING:
+    from types import TracebackType
 
 
 class AsyncSessionMaker:

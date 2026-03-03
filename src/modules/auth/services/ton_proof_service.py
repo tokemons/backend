@@ -2,12 +2,15 @@ import base64
 import hashlib
 import struct
 import time
+from typing import TYPE_CHECKING
 
 from nacl.exceptions import BadSignatureError
 from nacl.signing import VerifyKey
 
 from src.core.exceptions import AuthenticationError
-from src.modules.auth.dto import TonProofRequest
+
+if TYPE_CHECKING:
+    from src.modules.auth.dto import TonProofRequest
 
 
 class TonProofService:
@@ -85,5 +88,5 @@ class TonProofService:
         # BoC parsing is not implemented. Integrate a proper BoC library
         # (pytoniq / tonsdk) to parse the public key from state_init.
         # The naive "last 32 bytes" approach is cryptographically unsound.
-        msg = "BoC parsing is not implemented. " "Integrate pytoniq or tonsdk for state_init public key extraction."
+        msg = "BoC parsing is not implemented. Integrate pytoniq or tonsdk for state_init public key extraction."
         raise NotImplementedError(msg)

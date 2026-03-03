@@ -1,9 +1,11 @@
 import uuid
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from src.core.exceptions import ConflictError, NotFoundError
+from src.core.types.repositories import PaginatedResult
 from src.modules.creature_species import services
 from src.modules.creature_species.dto import CreatureSpeciesUpdateDTO
 from src.modules.creature_species.models import CreatureSpecies
@@ -80,7 +82,6 @@ class TestCreatureSpeciesServices:
         self.species_repo.save.assert_awaited_once_with(data)
 
     async def test_get_by_id_success(self) -> None:
-        from datetime import UTC, datetime
 
         species_id = uuid.uuid4()
         species = CreatureSpecies(
@@ -140,7 +141,6 @@ class TestCreatureSpeciesServices:
             await services.get_species_by_slug(self.session, "nonexistent")
 
     async def test_get_paginated(self) -> None:
-        from src.core.types.repositories import PaginatedResult
 
         items = [build_species_read_dto(slug="bulbasaur"), build_species_read_dto(slug="charmander")]
         paginated = PaginatedResult(items=items, total=2)

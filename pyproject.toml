@@ -5,10 +5,10 @@ description = "Tokemons API"
 authors = [
     { name = "Ruslan Korneev", email = "shaggybackend@gmail.com" },
 ]
-requires-python = ">=3.13,<4.0"
+requires-python = ">=3.14,<4.0"
 readme = "README.md"
 dependencies = [
-    "fastapi[all] (>=0.115.6,<0.116.0)",
+    "fastapi[all] (>=0.135.0,<0.136.0)",
     "uvicorn (>=0.34.0,<0.35.0)",
     "sqlalchemy (>=2.0.36,<2.1.0)",
     "alembic (>=1.14.0,<1.15.0)",
@@ -17,7 +17,7 @@ dependencies = [
     "pydantic-settings (>=2.7.1,<3.0.0)",
     "loguru (>=0.7.3,<0.8.0)",
     "httpx (>=0.28.1,<0.29.0)",
-    "greenlet (>=3.1.1,<3.2.0)",
+    "greenlet (>=3.3.2,<4.0.0)",
     "sentry-sdk[loguru] (>=2.22.0,<3.0.0)",
     "PyJWT (>=2.9.0,<3.0.0)",
     "PyNaCl (>=1.5.0,<2.0.0)",
@@ -28,22 +28,22 @@ dependencies = [
 [dependency-groups]
 dev = [
     "ipython (>=8.31.0,<9.0.0)",
-    "ruff (>=0.8.5,<0.9.0)",
+    "ruff (>=0.14.0,<1.0.0)",
     "mypy (>=1.14.1,<2.0.0)",
-    "black (>=24.10.0,<25.0.0)",
+    "black (>=26.1.0,<27.0.0)",
     "pytest-cov (>=6.0.0,<7.0.0)",
     "pytest-xdist (>=3.6.1,<4.0.0)",
     "pytest-freezegun (>=0.4.2,<0.5.0)",
     "pytest-mock (>=3.14.0,<4.0.0)",
     "pytest-env (==1.1.3)",
-    "setuptools (>=75.6.0,<76.0.0)",
+    "setuptools (>=82.0.0,<83.0.0)",
     "asyncpg-stubs (>=0.30.0,<0.31.0)",
     "coverage-threshold (>=0.5.0,<1.0.0)",
     "coverage (>=7.6.10,<8.0.0)",
     "dotenv-linter (>=0.5.0,<1.0.0)",
-    "pytest (==8.3.4)",
-    "pytest-asyncio (>=0.25.2,<0.26.0)",
-    "pytest-httpx (>=0.35.0,<0.36.0)",
+    "pytest (>=9.0.0,<10.0.0)",
+    "pytest-asyncio (>=1.0.0,<2.0.0)",
+    "pytest-httpx (>=0.36.0,<1.0.0)",
     "wemake-python-styleguide (>=1.0.0,<2.0.0)",
     "pre-commit>=4.2.0",
 ]
@@ -84,7 +84,7 @@ line_length = 120
 [tool.ruff]
 fix = true
 line-length = 120
-target-version = "py313"
+target-version = "py314"
 extend-exclude = [".venv", "venv", "migrations", "private"]
 
 [tool.ruff.lint]
@@ -114,6 +114,7 @@ external = [ "WPS" ]
   "S607", # partial executable paths
   "PLR2004", # magic values in test assertions
   "SLF001", # private member access needed for mocking
+  "TC", # Python 3.14 PEP 649: deferred annotations break TYPE_CHECKING pattern
 ]
 "plugins/*.py" = [
   "S603", # subprocess calls for plugin CLI
@@ -122,6 +123,41 @@ external = [ "WPS" ]
 ]
 "src/core/swagger.py" = [
   "E501", # inline HTML/CSS/JS template — line length not applicable
+]
+"src/core/asgi.py" = [
+  "PLC0415", # conditional/lazy imports for swagger setup
+]
+"src/core/openapi.py" = [
+  "PLC0415", # lazy import to avoid circular dependency
+]
+"src/core/types/repositories.py" = [
+  "PLC0415", # lazy import to avoid circular dependency
+]
+"src/modules/characters/services.py" = [
+  "PLC0415", # lazy import to avoid circular dependency
+]
+"src/modules/maps/repositories.py" = [
+  "PLC0415", # lazy import of sqlalchemy utility
+]
+"src/**/routers/**/*.py" = [
+  "TC", # FastAPI resolves endpoint annotations at runtime
+]
+"src/**/routers.py" = [
+  "TC", # FastAPI resolves endpoint annotations at runtime
+]
+"src/core/api/routers.py" = [
+  "TC", # FastAPI resolves endpoint annotations at runtime
+]
+"src/**/providers.py" = [
+  "TC", # Dishka @provide resolves annotations at runtime
+]
+
+[tool.ruff.lint.flake8-type-checking]
+runtime-evaluated-base-classes = [
+    "sqlalchemy.orm.DeclarativeBase",
+    "src.db.base.SAModel",
+    "pydantic.BaseModel",
+    "src.core.types.dto.BaseDTO",
 ]
 
 [tool.ruff.lint.flake8-bugbear]
@@ -133,7 +169,7 @@ extend-immutable-calls = [
 ]
 
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.14"
 plugins = ["sqlalchemy.ext.mypy.plugin"]
 exclude = ["migrations", "private"]
 warn_unused_configs = true
@@ -155,7 +191,8 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 python_files = "tests_*.py test_*.py"
 asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "function"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
 addopts = "--cov-report json --cov-report xml --cov-report term-missing:skip-covered --cov-branch  --cov=src --no-cov-on-fail --ignore=private/"
 filterwarnings = [
     "ignore::DeprecationWarning:pytest_freezegun.*:",
