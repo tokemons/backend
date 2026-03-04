@@ -114,7 +114,6 @@ def get_custom_swagger_ui_html(
             white-space: nowrap;
             box-shadow: 0 0 12px rgba(42,171,238,0.3);
             transition: all 0.2s;
-            margin-right: 8px;
         }}
         #telegram-login-btn:hover {{
             transform: translateY(-1px);
@@ -138,6 +137,13 @@ def get_custom_swagger_ui_html(
         }}
         #telegram-login-btn.connected:hover {{
             background: #e74c3c;
+        }}
+
+        /* ── Topbar buttons container ── */
+        #topbar-buttons {{
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }}
 
         /* ── HTTP method colors ── */
@@ -207,11 +213,15 @@ def get_custom_swagger_ui_html(
             var topbarWrapper = topbar.querySelector(".topbar-wrapper");
             if (!topbarWrapper) topbarWrapper = topbar;
 
+            var buttonsContainer = document.createElement("div");
+            buttonsContainer.id = "topbar-buttons";
+            topbarWrapper.appendChild(buttonsContainer);
+
             var btn = document.createElement("button");
             btn.id = "ton-connect-btn";
             btn.textContent = "Connect Wallet";
             btn.onclick = handleButtonClick;
-            topbarWrapper.appendChild(btn);
+            buttonsContainer.appendChild(btn);
         }}
 
         // --- TonConnect ---
@@ -369,10 +379,15 @@ def get_custom_swagger_ui_html(
             btn.textContent = "Sign in with Telegram";
             btn.onclick = handleTelegramLogin;
 
-            // Insert before the TonConnect button
-            var tonBtn = document.getElementById("ton-connect-btn");
-            if (tonBtn) {{
-                topbarWrapper.insertBefore(btn, tonBtn);
+            // Insert into the buttons container, before the TonConnect button
+            var container = document.getElementById("topbar-buttons");
+            if (container) {{
+                var tonBtn = document.getElementById("ton-connect-btn");
+                if (tonBtn) {{
+                    container.insertBefore(btn, tonBtn);
+                }} else {{
+                    container.appendChild(btn);
+                }}
             }} else {{
                 topbarWrapper.appendChild(btn);
             }}
