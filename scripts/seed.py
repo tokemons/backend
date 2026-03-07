@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from src.db.session import AsyncSessionMaker
+from src.modules.characters.models import PlayerCharacter  # noqa: F401 — register mapper for FK resolution
 from src.modules.creature_species.constants import AbilityEffectType, CreatureType
 from src.modules.creature_species.models import Ability, CreatureSpecies
 from src.modules.items.models import ItemTemplate
