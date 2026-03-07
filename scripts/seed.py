@@ -590,5 +590,7 @@ if __name__ == "__main__":
         logger.info("Seed interrupted")
         sys.exit(1)
     except Exception:
-        logger.exception("Seed failed")
+        import traceback
+
+        traceback.print_exc()
         sys.exit(1)
