@@ -19,8 +19,13 @@ from loguru import logger
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+# Import all models so SQLAlchemy can resolve cross-module relationships
+import src.modules.auth.models as _auth_models  # noqa: F401
+import src.modules.characters.models as _char_models  # noqa: F401
+import src.modules.currency.models as _currency_models  # noqa: F401
+import src.modules.maps.models as _map_models  # noqa: F401
+import src.modules.npcs.models as _npc_models  # noqa: F401
 from src.db.session import AsyncSessionMaker
-from src.modules.characters.models import PlayerCharacter  # noqa: F401 — register mapper for FK resolution
 from src.modules.creature_species.constants import AbilityEffectType, CreatureType
 from src.modules.creature_species.models import Ability, CreatureSpecies
 from src.modules.items.models import ItemTemplate
