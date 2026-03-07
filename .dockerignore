@@ -9,6 +9,7 @@ docs
 k8s
 .github
 *.md
+!README.md
 .env
 .env.*
 !.env.example
