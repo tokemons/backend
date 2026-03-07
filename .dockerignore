@@ -1,0 +1,17 @@
+.git
+.venv
+.mypy_cache
+.ruff_cache
+.pytest_cache
+__pycache__
+tests
+docs
+k8s
+.github
+*.md
+.env
+.env.*
+!.env.example
+coverage.xml
+htmlcov
+.DS_Store
