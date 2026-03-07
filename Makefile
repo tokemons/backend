@@ -28,3 +28,11 @@ test:
 test-build:
 	docker build -t tmp .
 	docker rmi tmp:latest
+
+seed:
+	uv run python scripts/seed.py
+
+seed-k8s:
+	kubectl delete job tokemons-api-seed -n tokemons-api --ignore-not-found
+	kubectl apply -f k8s/seed-job.yaml -n tokemons-api
+	kubectl logs -n tokemons-api -l job-name=tokemons-api-seed -f

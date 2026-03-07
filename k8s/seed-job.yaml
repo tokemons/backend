@@ -1,0 +1,26 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: tokemons-api-seed
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 300
+  template:
+    spec:
+      imagePullSecrets:
+        - name: ghcr-secret
+      restartPolicy: Never
+      containers:
+        - name: seed
+          image: ghcr.io/ruslan-korneev/tokemons-api:latest
+          command: ["uv", "run", "python", "scripts/seed.py"]
+          envFrom:
+            - secretRef:
+                name: tokemons-api-secrets
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
