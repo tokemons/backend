@@ -1,5 +1,7 @@
 """Custom Swagger UI with TON Wallet Connect button for dev authentication."""
 
+import html
+
 from fastapi.responses import HTMLResponse
 
 SWAGGER_UI_VERSION = "5.18.2"
@@ -16,13 +18,17 @@ def get_custom_swagger_ui_html(
     telegram_oauth_enabled: bool = False,
 ) -> HTMLResponse:
     """Return custom Swagger UI HTML with embedded TonConnect wallet button."""
-    html = f"""
+    title = html.escape(title)
+    openapi_url = html.escape(openapi_url)
+    tonconnect_manifest_url = html.escape(tonconnect_manifest_url)
+
+    content = f"""
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#1B2A3D">
+    <meta name="theme-color" content="#141B24">
     <title>{title}</title>
     <link rel="icon" type="image/svg+xml" href="{LOGO_URL}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,7 +37,7 @@ def get_custom_swagger_ui_html(
     <style>
         html {{ box-sizing: border-box; overflow-y: scroll; }}
         *, *::before, *::after {{ box-sizing: inherit; }}
-        body {{ margin: 0; background: linear-gradient(180deg, #f0f2f7 0%, #fafafa 120px); background-attachment: fixed; }}
+        body {{ margin: 0; background: #141B24; color: #E1E4E8; }}
 
         .swagger-ui {{ font-family: "Inter", sans-serif; }}
 
@@ -134,12 +140,198 @@ def get_custom_swagger_ui_html(
         }}
 
         /* ── HTTP method colors ── */
-        .swagger-ui .opblock.opblock-get {{ background: rgba(0,152,234,0.05); border-color: #0098EA; }}
+        .swagger-ui .opblock.opblock-get {{ background: rgba(0,152,234,0.08); border-color: #0098EA; }}
         .swagger-ui .opblock.opblock-get .opblock-summary-method {{ background: #0098EA; }}
+        .swagger-ui .opblock.opblock-post {{ background: rgba(26,154,92,0.08); border-color: #1a9a5c; }}
         .swagger-ui .opblock.opblock-post .opblock-summary-method {{ background: #1a9a5c; }}
+        .swagger-ui .opblock.opblock-put {{ background: rgba(230,162,60,0.08); border-color: #e6a23c; }}
         .swagger-ui .opblock.opblock-put .opblock-summary-method {{ background: #e6a23c; }}
+        .swagger-ui .opblock.opblock-delete {{ background: rgba(192,57,43,0.08); border-color: #c0392b; }}
         .swagger-ui .opblock.opblock-delete .opblock-summary-method {{ background: #c0392b; }}
+        .swagger-ui .opblock.opblock-patch {{ background: rgba(142,68,173,0.08); border-color: #8e44ad; }}
         .swagger-ui .opblock.opblock-patch .opblock-summary-method {{ background: #8e44ad; }}
+
+        /* ── Dark Theme ── */
+
+        /* Global text */
+        .swagger-ui,
+        .swagger-ui .opblock-tag,
+        .swagger-ui .opblock-tag small,
+        .swagger-ui h1, .swagger-ui h2, .swagger-ui h3, .swagger-ui h4, .swagger-ui h5,
+        .swagger-ui p, .swagger-ui label, .swagger-ui span,
+        .swagger-ui .markdown p, .swagger-ui .markdown li,
+        .swagger-ui .renderedMarkdown p,
+        .swagger-ui table thead tr th,
+        .swagger-ui table thead tr td,
+        .swagger-ui .parameter__name,
+        .swagger-ui .parameter__type,
+        .swagger-ui .parameter__in,
+        .swagger-ui .response-col_status,
+        .swagger-ui .response-col_links,
+        .swagger-ui .tab li,
+        .swagger-ui .opblock .opblock-section-header h4,
+        .swagger-ui .opblock .opblock-section-header label,
+        .swagger-ui .model-title,
+        .swagger-ui .model {{ color: #E1E4E8; }}
+
+        .swagger-ui .opblock-description-wrapper p,
+        .swagger-ui .opblock-external-docs-wrapper p,
+        .swagger-ui .opblock-tag small,
+        .swagger-ui table thead tr th,
+        .swagger-ui .parameter__name.required span,
+        .swagger-ui .parameter__name.required::after {{ color: #8B95A5; }}
+
+        .swagger-ui a {{ color: #58A6FF; }}
+        .swagger-ui a:hover {{ color: #79B8FF; }}
+        .swagger-ui .opblock-tag:hover {{ background: #243044; }}
+
+        /* Opblocks */
+        .swagger-ui .opblock .opblock-summary {{ border-bottom: 1px solid #2D3B4E; }}
+        .swagger-ui .opblock .opblock-section-header {{
+            background: #1C2533;
+            border-bottom: 1px solid #2D3B4E;
+        }}
+        .swagger-ui .opblock-body {{ background: #1C2533; }}
+        .swagger-ui .opblock .opblock-summary-description {{ color: #8B95A5; }}
+        .swagger-ui .opblock .opblock-summary-path,
+        .swagger-ui .opblock .opblock-summary-path__deprecated {{ color: #E1E4E8; }}
+
+        /* Parameters table */
+        .swagger-ui table tbody tr td {{
+            border-bottom: 1px solid #2D3B4E;
+            color: #E1E4E8;
+        }}
+        .swagger-ui table tbody tr {{ background: transparent; }}
+        .swagger-ui .parameters-col_description input[type=text],
+        .swagger-ui .parameters-col_description textarea {{
+            background: #182230;
+            border: 1px solid #2D3B4E;
+            color: #E1E4E8;
+        }}
+        .swagger-ui .parameters-col_description input[type=text]::placeholder,
+        .swagger-ui .parameters-col_description textarea::placeholder {{ color: #5C6878; }}
+
+        /* Models section */
+        .swagger-ui section.models {{
+            border: 1px solid #2D3B4E;
+            background: #1C2533;
+        }}
+        .swagger-ui section.models .model-container {{
+            background: #1C2533;
+            border-bottom: 1px solid #2D3B4E;
+        }}
+        .swagger-ui section.models .model-container:hover {{ background: #243044; }}
+        .swagger-ui section.models h4 {{ color: #E1E4E8; }}
+        .swagger-ui .model-box {{ background: #1C2533; }}
+        .swagger-ui section.models.is-open h4 {{ border-bottom: 1px solid #2D3B4E; }}
+        .swagger-ui .prop-type {{ color: #58A6FF; }}
+        .swagger-ui .prop-format {{ color: #8B95A5; }}
+
+        /* Responses */
+        .swagger-ui .responses-inner {{ background: #1C2533; }}
+        .swagger-ui .responses-inner h4,
+        .swagger-ui .responses-inner h5 {{ color: #E1E4E8; }}
+        .swagger-ui .response-col_description__inner p {{ color: #8B95A5; }}
+        .swagger-ui table.responses-table tbody tr td {{ border-bottom: 1px solid #2D3B4E; }}
+        .swagger-ui .response-col_description .response-col_description__inner div.markdown p {{ color: #8B95A5; }}
+        .swagger-ui table.headers tbody tr td {{ border-bottom: 1px solid #2D3B4E; }}
+        .swagger-ui .responses-header td.col_header {{ color: #8B95A5; }}
+
+        /* Inputs & selects */
+        .swagger-ui select,
+        .swagger-ui input[type=text],
+        .swagger-ui input[type=password],
+        .swagger-ui input[type=search],
+        .swagger-ui input[type=email],
+        .swagger-ui input[type=file],
+        .swagger-ui textarea {{
+            background: #182230;
+            border: 1px solid #2D3B4E;
+            color: #E1E4E8;
+        }}
+        .swagger-ui select {{ color: #E1E4E8; }}
+        .swagger-ui select option {{ background: #1C2533; color: #E1E4E8; }}
+        .swagger-ui input::placeholder,
+        .swagger-ui textarea::placeholder {{ color: #5C6878; }}
+
+        /* Buttons */
+        .swagger-ui .btn {{
+            background: #243044;
+            color: #E1E4E8;
+            border-color: #2D3B4E;
+        }}
+        .swagger-ui .btn:hover {{ background: #2D3B4E; }}
+        .swagger-ui .btn.execute {{
+            background: #0098EA;
+            color: #fff;
+            border-color: #0098EA;
+        }}
+        .swagger-ui .btn.execute:hover {{ background: #007bbd; }}
+        .swagger-ui .btn.cancel {{
+            background: transparent;
+            color: #c0392b;
+            border-color: #c0392b;
+        }}
+        .swagger-ui .btn.cancel:hover {{ background: rgba(192,57,43,0.1); }}
+        .swagger-ui .copy-to-clipboard {{
+            background: #243044;
+            border: 1px solid #2D3B4E;
+        }}
+        .swagger-ui .copy-to-clipboard button {{ color: #8B95A5; }}
+
+        /* Auth modal */
+        .swagger-ui .dialog-ux .backdrop-ux {{ background: rgba(0,0,0,0.7); }}
+        .swagger-ui .dialog-ux .modal-ux {{
+            background: #1C2533;
+            border: 1px solid #2D3B4E;
+        }}
+        .swagger-ui .dialog-ux .modal-ux-header {{
+            border-bottom: 1px solid #2D3B4E;
+        }}
+        .swagger-ui .dialog-ux .modal-ux-header h3 {{ color: #E1E4E8; }}
+
+        /* Code blocks */
+        .swagger-ui .microlight {{ background: #1A2332 !important; color: #E1E4E8 !important; }}
+        .swagger-ui pre {{ background: #1A2332; color: #E1E4E8; }}
+        .swagger-ui code {{ background: #1A2332; color: #E1E4E8; }}
+        .swagger-ui .example pre {{ background: #1A2332; }}
+        .swagger-ui .highlight-code {{ background: #1A2332; }}
+        .swagger-ui .highlight-code .microlight {{ background: #1A2332 !important; }}
+
+        /* Errors */
+        .swagger-ui .errors-wrapper {{
+            background: #1C2533;
+            border: 1px solid #c0392b;
+        }}
+        .swagger-ui .errors-wrapper h4 {{ color: #c0392b; }}
+
+        /* Scrollbars */
+        .swagger-ui ::-webkit-scrollbar {{ width: 8px; height: 8px; }}
+        .swagger-ui ::-webkit-scrollbar-track {{ background: #141B24; }}
+        .swagger-ui ::-webkit-scrollbar-thumb {{ background: #2D3B4E; border-radius: 4px; }}
+        .swagger-ui ::-webkit-scrollbar-thumb:hover {{ background: #3D4F66; }}
+        .swagger-ui {{ scrollbar-color: #2D3B4E #141B24; }}
+
+        /* SVG icons */
+        .swagger-ui svg.arrow {{ fill: #8B95A5; }}
+        .swagger-ui button svg {{ fill: #8B95A5; }}
+        .swagger-ui .expand-operation svg {{ fill: #8B95A5; }}
+        .swagger-ui .model-toggle::after {{ background: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath fill='%238B95A5' d='M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z'/%3E%3C/svg%3E") center no-repeat; }}
+
+        /* Misc */
+        .swagger-ui .loading-container {{ background: #141B24; }}
+        .swagger-ui .loading-container .loading::after {{ color: #8B95A5; }}
+        .swagger-ui .tab li {{ color: #8B95A5; }}
+        .swagger-ui .tab li.active {{ color: #E1E4E8; }}
+        .swagger-ui .opblock-body .opblock-section .opblock-section-request-body {{ background: #1C2533; }}
+        .swagger-ui .try-out__btn {{ color: #E1E4E8; border-color: #2D3B4E; }}
+        .swagger-ui .try-out__btn:hover {{ background: #243044; }}
+        .swagger-ui .servers > label {{ color: #8B95A5; }}
+        .swagger-ui .servers > label select {{ background: #182230; border-color: #2D3B4E; color: #E1E4E8; }}
+        .swagger-ui input[type=checkbox] {{ accent-color: #0098EA; }}
+        .swagger-ui .wrapper {{ background: transparent; }}
+        .swagger-ui .opblock-tag {{ border-bottom: 1px solid #2D3B4E; }}
+        .swagger-ui section.models h4 span {{ color: #E1E4E8 !important; }}
     </style>
 </head>
 <body>
@@ -572,4 +764,4 @@ def get_custom_swagger_ui_html(
 </body>
 </html>
 """
-    return HTMLResponse(content=html, media_type="text/html")
+    return HTMLResponse(content=content, media_type="text/html")

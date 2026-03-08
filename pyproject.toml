@@ -124,6 +124,7 @@ external = [ "WPS" ]
 ]
 "src/core/swagger.py" = [
   "E501", # inline HTML/CSS/JS template — line length not applicable
+  "S608", # f-string is HTML template, not SQL
 ]
 "src/core/asgi.py" = [
   "PLC0415", # conditional/lazy imports for swagger setup
