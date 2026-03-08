@@ -71,7 +71,7 @@ async def telegram_oauth_login(
     request: Request,
     oauth_service: FromDishka[TelegramOAuthService],
 ) -> RedirectResponse:
-    host = request.headers.get("host", "")
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host", "")
     code_verifier, code_challenge = oauth_service.generate_pkce()
     state = oauth_service.generate_state()
     authorization_url = oauth_service.build_authorization_url(state, code_challenge, host)
