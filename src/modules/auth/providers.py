@@ -12,6 +12,7 @@ from src.modules.auth.repositories import UserRepository
 from src.modules.auth.services.auth_service import AuthService
 from src.modules.auth.services.jwt_service import JWTService
 from src.modules.auth.services.telegram_auth_service import TelegramAuthService
+from src.modules.auth.services.telegram_mini_app_service import TelegramMiniAppService
 from src.modules.auth.services.telegram_oauth_service import TelegramOAuthService
 from src.modules.auth.services.ton_proof_service import TonProofService
 
@@ -40,6 +41,13 @@ class AuthProvider(Provider):
     @provide(scope=Scope.APP)
     def telegram_auth_service(self) -> TelegramAuthService:
         return TelegramAuthService(
+            bot_token=settings.telegram.bot_token.get_secret_value(),
+            auth_ttl_seconds=settings.telegram.auth_ttl_seconds,
+        )
+
+    @provide(scope=Scope.APP)
+    def telegram_mini_app_service(self) -> TelegramMiniAppService:
+        return TelegramMiniAppService(
             bot_token=settings.telegram.bot_token.get_secret_value(),
             auth_ttl_seconds=settings.telegram.auth_ttl_seconds,
         )

@@ -30,6 +30,10 @@ class TelegramAuthRequest(BaseDTO):
     hash: str
 
 
+class TelegramMiniAppRequest(BaseDTO):
+    init_data: str
+
+
 class TokenResponse(BaseDTO):
     access_token: str
     token_type: str = "bearer"  # noqa: S105 — "bearer" is a token type, not a password

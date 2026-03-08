@@ -112,7 +112,7 @@ async def telegram_oauth_callback(
 
     # Issue app tokens
     auth_response = Response()
-    token_response = await auth_service.login_telegram_oauth(profile, auth_response, current_user=current_user)
+    token_response = await auth_service.login_telegram_profile(profile, auth_response, current_user=current_user)
     await session.commit()
 
     html_response = _success_html(token_response.access_token)

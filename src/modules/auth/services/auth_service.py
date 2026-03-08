@@ -113,7 +113,7 @@ class AuthService:
         await self._handle_ban_status(user)
         return self._issue_tokens(user, response)
 
-    async def login_telegram_oauth(
+    async def login_telegram_profile(
         self,
         profile: TelegramOAuthProfile,
         response: Response,

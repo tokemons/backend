@@ -1,11 +1,14 @@
 import base64
 import hashlib
 import hmac
+import json
+import re
 import struct
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
+from urllib.parse import urlencode
 
 import pytest
 from freezegun import freeze_time
@@ -18,6 +21,7 @@ from src.modules.auth.services import ban_service, rbac_service
 from src.modules.auth.services.auth_service import AuthService
 from src.modules.auth.services.jwt_service import JWTService
 from src.modules.auth.services.telegram_auth_service import TelegramAuthService
+from src.modules.auth.services.telegram_mini_app_service import TelegramMiniAppService
 from src.modules.auth.services.telegram_oauth_service import TelegramOAuthProfile
 from src.modules.auth.services.ton_proof_service import TonProofService
 
@@ -654,7 +658,7 @@ class TestAuthService:
         assert result.token_type == "bearer"
         mock_session.add.assert_called()
 
-    async def test_login_telegram_oauth_creates_user(self, mock_session: AsyncMock) -> None:
+    async def test_login_telegram_profile_creates_user(self, mock_session: AsyncMock) -> None:
 
         service = _make_auth_service(mock_session)
 
@@ -671,14 +675,14 @@ class TestAuthService:
         with patch(
             "src.modules.auth.services.auth_service.rbac_service.assign_role", new_callable=AsyncMock
         ) as mock_assign:
-            result = await service.login_telegram_oauth(profile, response)
+            result = await service.login_telegram_profile(profile, response)
             mock_assign.assert_awaited_once()
 
         assert result.access_token
         assert result.token_type == "bearer"
         mock_session.add.assert_called()
 
-    async def test_login_telegram_oauth_existing_user(self, mock_session: AsyncMock) -> None:
+    async def test_login_telegram_profile_existing_user(self, mock_session: AsyncMock) -> None:
 
         service = _make_auth_service(mock_session)
 
@@ -690,7 +694,7 @@ class TestAuthService:
 
         response = MagicMock()
         profile = TelegramOAuthProfile(telegram_id=999888777, username="newname", display_name="New Name")
-        result = await service.login_telegram_oauth(profile, response)
+        result = await service.login_telegram_profile(profile, response)
 
         assert result.access_token
         assert result.token_type == "bearer"
@@ -852,7 +856,7 @@ class TestAccountLinking:
         response = MagicMock()
         profile = TelegramOAuthProfile(telegram_id=444555666, username="oauthuser")
 
-        result = await service.login_telegram_oauth(profile, response, current_user=current_user)
+        result = await service.login_telegram_profile(profile, response, current_user=current_user)
 
         assert result.access_token
         assert current_user.telegram_id == 444555666
@@ -960,3 +964,102 @@ class TestAccountLinking:
 
         assert result.access_token
         mock_session.add.assert_called()
+
+
+class TestTelegramMiniAppService:
+    BOT_TOKEN = "123456:ABC-DEF"
+
+    def setup_method(self) -> None:
+
+        self.service = TelegramMiniAppService(bot_token=self.BOT_TOKEN, auth_ttl_seconds=300)
+
+    def _make_valid_init_data(self, **user_overrides: object) -> str:
+        user_data: dict[str, object] = {
+            "id": 123456789,
+            "first_name": "John",
+            "last_name": "Doe",
+            "username": "johndoe",
+            "photo_url": "https://t.me/i/userpic/photo.jpg",
+        }
+        user_data.update(user_overrides)
+
+        auth_date = str(int(time.time()))
+        params: dict[str, str] = {
+            "user": json.dumps(user_data, separators=(",", ":")),
+            "auth_date": auth_date,
+        }
+
+        # Build data_check_string: sorted key=value pairs joined by \n
+        check_items = sorted(f"{k}={v}" for k, v in params.items())
+        data_check_string = "\n".join(check_items)
+
+        secret_key = hmac.new(b"WebAppData", self.BOT_TOKEN.encode(), hashlib.sha256).digest()
+        computed_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
+
+        params["hash"] = computed_hash
+        return urlencode(params)
+
+    def test_verify_valid(self) -> None:
+        init_data = self._make_valid_init_data()
+        profile = self.service.verify(init_data)
+
+        assert profile.telegram_id == 123456789
+        assert profile.username == "johndoe"
+        assert profile.display_name == "John Doe"
+        assert profile.avatar_url == "https://t.me/i/userpic/photo.jpg"
+
+    def test_verify_expired(self) -> None:
+        init_data = self._make_valid_init_data()
+        # Replace auth_date with an expired one — need to rebuild
+        user_data = {"id": 123456789, "first_name": "John"}
+        auth_date = str(int(time.time()) - 600)
+        params: dict[str, str] = {
+            "user": json.dumps(user_data, separators=(",", ":")),
+            "auth_date": auth_date,
+        }
+        check_items = sorted(f"{k}={v}" for k, v in params.items())
+        data_check_string = "\n".join(check_items)
+        secret_key = hmac.new(b"WebAppData", self.BOT_TOKEN.encode(), hashlib.sha256).digest()
+        computed_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
+        params["hash"] = computed_hash
+        init_data = urlencode(params)
+
+        with pytest.raises(AuthenticationError, match="expired"):
+            self.service.verify(init_data)
+
+    def test_verify_invalid_hash(self) -> None:
+        init_data = self._make_valid_init_data()
+        # Replace hash with invalid one
+
+        init_data = re.sub(r"hash=[^&]+", "hash=" + "a" * 64, init_data)
+
+        with pytest.raises(AuthenticationError, match="Invalid"):
+            self.service.verify(init_data)
+
+    def test_verify_missing_user(self) -> None:
+
+        auth_date = str(int(time.time()))
+        params: dict[str, str] = {"auth_date": auth_date}
+        check_items = sorted(f"{k}={v}" for k, v in params.items())
+        data_check_string = "\n".join(check_items)
+        secret_key = hmac.new(b"WebAppData", self.BOT_TOKEN.encode(), hashlib.sha256).digest()
+        computed_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
+        params["hash"] = computed_hash
+        init_data = urlencode(params)
+
+        with pytest.raises(AuthenticationError, match="Missing user"):
+            self.service.verify(init_data)
+
+    def test_verify_missing_hash(self) -> None:
+
+        params = {"auth_date": str(int(time.time())), "user": '{"id":1,"first_name":"A"}'}
+        init_data = urlencode(params)
+
+        with pytest.raises(AuthenticationError, match="Missing hash"):
+            self.service.verify(init_data)
+
+    def test_verify_display_name_without_last_name(self) -> None:
+        init_data = self._make_valid_init_data(first_name="Alice", last_name=None)
+        profile = self.service.verify(init_data)
+
+        assert profile.display_name == "Alice"

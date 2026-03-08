@@ -1,9 +1,11 @@
 import hashlib
 import hmac
+import json
 import time
 import uuid
 from typing import TYPE_CHECKING
 from unittest.mock import patch
+from urllib.parse import urlencode
 
 import pytest
 from fastapi import status
@@ -428,3 +430,83 @@ async def test_link_conflict_different_user(api_client: AsyncClient) -> None:
     tg_data_conflict = _make_telegram_auth_data(telegram_id=500000003)
     conflict_resp = await api_client.post("/v1/auth/telegram", json=tg_data_conflict)
     assert conflict_resp.status_code == status.HTTP_409_CONFLICT
+
+
+def _make_mini_app_init_data(
+    *,
+    bot_token: str = _BOT_TOKEN,
+    telegram_id: int = 123456789,
+    first_name: str = "John",
+    last_name: str | None = None,
+    username: str | None = None,
+) -> str:
+
+    user_data: dict[str, object] = {"id": telegram_id, "first_name": first_name}
+    if last_name is not None:
+        user_data["last_name"] = last_name
+    if username is not None:
+        user_data["username"] = username
+
+    auth_date = str(int(time.time()))
+    params: dict[str, str] = {
+        "user": json.dumps(user_data, separators=(",", ":")),
+        "auth_date": auth_date,
+    }
+
+    check_items = sorted(f"{k}={v}" for k, v in params.items())
+    data_check_string = "\n".join(check_items)
+    secret_key = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
+    computed_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
+
+    params["hash"] = computed_hash
+    return urlencode(params)
+
+
+async def test_telegram_mini_app_login_flow(api_client: AsyncClient) -> None:
+    init_data = _make_mini_app_init_data(telegram_id=600000001, first_name="MiniApp", username="miniuser")
+    response = await api_client.post("/v1/auth/telegram-mini-app", json={"init_data": init_data})
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()
+    assert "access_token" in data
+    assert data["token_type"] == "bearer"
+    assert "access_token" in response.cookies
+    assert "refresh_token" in response.cookies
+
+
+async def test_link_mini_app_to_ton_account(api_client: AsyncClient) -> None:
+    """Login via TON, then link Mini App identity → /me returns both fields."""
+    fake_public_key = "a" * 64
+    proof_data = {
+        "address": "0:" + "3" * 64,
+        "proof": {
+            "domain": "example.com",
+            "timestamp": int(time.time()),
+            "payload": "test-payload",
+            "signature": "AAAA",
+            "state_init": "AAAA",
+        },
+    }
+    with patch(
+        "src.modules.auth.services.ton_proof_service.TonProofService.verify",
+        return_value=fake_public_key,
+    ):
+        ton_resp = await api_client.post("/v1/auth/ton-proof", json=proof_data)
+    assert ton_resp.status_code == status.HTTP_200_OK
+
+    access_tok = ton_resp.cookies.get("access_token")
+    assert access_tok
+
+    # Link Mini App
+    api_client.cookies = {"access_token": access_tok}
+    init_data = _make_mini_app_init_data(telegram_id=600000002, first_name="Mini")
+    mini_resp = await api_client.post("/v1/auth/telegram-mini-app", json={"init_data": init_data})
+    assert mini_resp.status_code == status.HTTP_200_OK
+
+    # Check /me returns both
+    new_access = mini_resp.cookies.get("access_token") or access_tok
+    api_client.cookies = {"access_token": new_access}
+    me_resp = await api_client.get("/v1/auth/me")
+    assert me_resp.status_code == status.HTTP_200_OK
+    me_data = me_resp.json()
+    assert me_data["public_key"] == fake_public_key
+    assert me_data["telegram_id"] == 600000002
