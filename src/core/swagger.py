@@ -119,6 +119,14 @@ def get_custom_swagger_ui_html(
             box-shadow: 0 0 20px rgba(42,171,238,0.5);
         }}
 
+        /* ── JWT button ── */
+        #jwt-btn {{
+            background: #6b7280;
+        }}
+        #jwt-btn:hover {{
+            background: #4b5563;
+        }}
+
         /* ── Logout button ── */
         #logout-btn {{
             background: #6b7280;
@@ -418,6 +426,7 @@ def get_custom_swagger_ui_html(
                 injectTonConnectButton();
                 initTonConnect();
                 if (TELEGRAM_OAUTH_ENABLED) {{ injectTelegramButton(); }}
+                injectJwtButton();
                 injectLogoutButton();
                 syncUserState();
             }},
@@ -441,6 +450,7 @@ def get_custom_swagger_ui_html(
             }}
             renderTonButton();
             renderTelegramButton();
+            renderJwtButton();
             renderLogoutButton();
         }}
 
@@ -589,6 +599,38 @@ def get_custom_swagger_ui_html(
             btn.style.display = "none";
             btn.onclick = handleLogout;
             container.appendChild(btn);
+        }}
+
+        // --- JWT manual entry ---
+        function injectJwtButton() {{
+            var container = document.getElementById("topbar-buttons");
+            if (!container) return;
+            var btn = document.createElement("button");
+            btn.id = "jwt-btn";
+            btn.className = "topbar-btn";
+            btn.textContent = "JWT";
+            btn.onclick = handleJwtButtonClick;
+            container.insertBefore(btn, container.firstChild);
+        }}
+
+        function handleJwtButtonClick() {{
+            var token = prompt("Enter JWT token:");
+            if (token && token.trim()) {{
+                setSwaggerAuth(token.trim());
+                syncUserState();
+            }}
+        }}
+
+        function renderJwtButton() {{
+            var btn = document.getElementById("jwt-btn");
+            if (!btn) return;
+            if (state.user) {{
+                btn.classList.add("connected");
+                btn.textContent = "JWT \u2713";
+            }} else {{
+                btn.classList.remove("connected");
+                btn.textContent = "JWT";
+            }}
         }}
 
         // --- TonConnect ---
@@ -757,6 +799,7 @@ def get_custom_swagger_ui_html(
             state.tonSdkRawAddress = null;
             renderTonButton();
             renderTelegramButton();
+            renderJwtButton();
             renderLogoutButton();
         }}
     }})();
