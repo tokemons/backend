@@ -23,7 +23,7 @@ class TestJWTSettings:
         assert s.access_token_ttl_minutes == 30
         assert s.refresh_token_ttl_days == 7
         assert s.cookie_secure is True
-        assert s.cookie_samesite == "lax"
+        assert s.cookie_samesite == "none"
 
 
 class TestTonSettings:

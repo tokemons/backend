@@ -36,7 +36,7 @@ class SentrySettings(BaseModel):
 
 class CORSSettings(BaseModel):
     allow_origins: list[str] = ["*"]
-    allow_origin_regex: str | None = r"^https?://.*$"
+    allow_origin_regex: str | None = None
     allow_credentials: bool = True
     allow_methods: list[str] = ["*"]
     allow_headers: list[str] = ["*"]
@@ -56,7 +56,7 @@ class JWTSettings(BaseModel):
     access_token_ttl_minutes: int = 30
     refresh_token_ttl_days: int = 7
     cookie_secure: bool = True
-    cookie_samesite: Literal["strict", "lax", "none"] = "lax"
+    cookie_samesite: Literal["strict", "lax", "none"] = "none"
 
 
 class TonSettings(BaseModel):
@@ -160,6 +160,8 @@ class Config(BaseSettings):
     economy: EconomySettings = EconomySettings()
     game: GameSettings = GameSettings()
     sprites: SpriteSettings = SpriteSettings()
+
+    allowed_frontend_origins: list[str] = []
 
     # Swagger TonConnect
     swagger_tonconnect_manifest_url: str = ""
