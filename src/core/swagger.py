@@ -126,6 +126,12 @@ def get_custom_swagger_ui_html(
         #jwt-btn:hover {{
             background: #4b5563;
         }}
+        #jwt-btn.connected {{
+            background: #2ecc71;
+        }}
+        #jwt-btn.connected:hover {{
+            background: #27ae60;
+        }}
 
         /* ── Logout button ── */
         #logout-btn {{
@@ -298,6 +304,122 @@ def get_custom_swagger_ui_html(
         }}
         .swagger-ui .dialog-ux .modal-ux-header h3 {{ color: #E1E4E8; }}
 
+        /* ── JWT Modal ── */
+        #jwt-modal-backdrop {{
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            background: rgba(0,0,0,0.6);
+            align-items: center;
+            justify-content: center;
+        }}
+        #jwt-modal-backdrop.open {{
+            display: flex;
+        }}
+        #jwt-modal {{
+            width: 520px;
+            max-width: 90vw;
+            background: #1C2533;
+            border: 1px solid #2D3B4E;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+            overflow: hidden;
+        }}
+        #jwt-modal-header {{
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px;
+            border-bottom: 1px solid #2D3B4E;
+        }}
+        #jwt-modal-header h3 {{
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+            color: #E1E4E8;
+        }}
+        #jwt-modal-header .jwt-modal-close {{
+            background: none;
+            border: none;
+            color: #8B95A5;
+            font-size: 22px;
+            cursor: pointer;
+            padding: 0 4px;
+            line-height: 1;
+        }}
+        #jwt-modal-header .jwt-modal-close:hover {{
+            color: #E1E4E8;
+        }}
+        #jwt-modal-body {{
+            padding: 20px;
+        }}
+        #jwt-modal-body label {{
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: #8B95A5;
+            margin-bottom: 8px;
+        }}
+        #jwt-token-input {{
+            width: 100%;
+            min-height: 80px;
+            padding: 10px 12px;
+            background: #182230;
+            border: 1px solid #2D3B4E;
+            border-radius: 8px;
+            color: #E1E4E8;
+            font-family: "SF Mono", "Fira Code", "Fira Mono", monospace;
+            font-size: 13px;
+            resize: vertical;
+            outline: none;
+        }}
+        #jwt-token-input:focus {{
+            border-color: #0098EA;
+        }}
+        #jwt-token-input::placeholder {{
+            color: #5C6878;
+        }}
+        #jwt-modal-footer {{
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            padding: 16px 20px;
+            border-top: 1px solid #2D3B4E;
+        }}
+        #jwt-modal-footer button {{
+            padding: 8px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: background 0.15s;
+        }}
+        #jwt-modal-clear {{
+            background: transparent;
+            color: #c0392b;
+            border: 1px solid #c0392b;
+            margin-right: auto;
+        }}
+        #jwt-modal-clear:hover {{
+            background: rgba(192,57,43,0.1);
+        }}
+        #jwt-modal-cancel {{
+            background: #2D3B4E;
+            color: #E1E4E8;
+        }}
+        #jwt-modal-cancel:hover {{
+            background: #3D4F66;
+        }}
+        #jwt-modal-apply {{
+            background: #0098EA;
+            color: #fff;
+        }}
+        #jwt-modal-apply:hover {{
+            background: #007bbd;
+        }}
+
         /* Code blocks */
         .swagger-ui .microlight {{ background: #1A2332 !important; color: #E1E4E8 !important; }}
         .swagger-ui pre {{ background: #1A2332; color: #E1E4E8; }}
@@ -427,6 +549,7 @@ def get_custom_swagger_ui_html(
                 initTonConnect();
                 if (TELEGRAM_OAUTH_ENABLED) {{ injectTelegramButton(); }}
                 injectJwtButton();
+                injectJwtModal();
                 injectLogoutButton();
                 syncUserState();
             }},
@@ -614,17 +737,85 @@ def get_custom_swagger_ui_html(
         }}
 
         function handleJwtButtonClick() {{
-            var token = prompt("Enter JWT token:");
-            if (token && token.trim()) {{
-                setSwaggerAuth(token.trim());
+            openJwtModal();
+        }}
+
+        function injectJwtModal() {{
+            if (document.getElementById("jwt-modal-backdrop")) return;
+            var backdrop = document.createElement("div");
+            backdrop.id = "jwt-modal-backdrop";
+            backdrop.innerHTML =
+                '<div id="jwt-modal">' +
+                    '<div id="jwt-modal-header">' +
+                        '<h3>Enter JWT Token</h3>' +
+                        '<button class="jwt-modal-close" type="button">&times;</button>' +
+                    '</div>' +
+                    '<div id="jwt-modal-body">' +
+                        '<label for="jwt-token-input">Paste your JWT access token below</label>' +
+                        '<textarea id="jwt-token-input" placeholder="eyJhbGciOiJIUzI1NiIs..."></textarea>' +
+                    '</div>' +
+                    '<div id="jwt-modal-footer">' +
+                        '<button id="jwt-modal-clear" type="button">Clear</button>' +
+                        '<button id="jwt-modal-cancel" type="button">Cancel</button>' +
+                        '<button id="jwt-modal-apply" type="button">Apply</button>' +
+                    '</div>' +
+                '</div>';
+            document.body.appendChild(backdrop);
+
+            backdrop.addEventListener("click", function(e) {{
+                if (e.target === backdrop) closeJwtModal();
+            }});
+            backdrop.querySelector(".jwt-modal-close").addEventListener("click", closeJwtModal);
+            document.getElementById("jwt-modal-clear").addEventListener("click", clearJwtToken);
+            document.getElementById("jwt-modal-cancel").addEventListener("click", closeJwtModal);
+            document.getElementById("jwt-modal-apply").addEventListener("click", submitJwtToken);
+            document.addEventListener("keydown", function(e) {{
+                if (e.key === "Escape" && backdrop.classList.contains("open")) {{
+                    closeJwtModal();
+                }}
+            }});
+        }}
+
+        function openJwtModal() {{
+            var backdrop = document.getElementById("jwt-modal-backdrop");
+            if (!backdrop) return;
+            var input = document.getElementById("jwt-token-input");
+            if (input) input.value = localStorage.getItem("swagger_jwt") || "";
+            backdrop.classList.add("open");
+            if (input) input.focus();
+        }}
+
+        function closeJwtModal() {{
+            var backdrop = document.getElementById("jwt-modal-backdrop");
+            if (backdrop) backdrop.classList.remove("open");
+        }}
+
+        function clearJwtToken() {{
+            localStorage.removeItem("swagger_jwt");
+            clearSwaggerAuth();
+            var input = document.getElementById("jwt-token-input");
+            if (input) input.value = "";
+            renderJwtButton();
+            closeJwtModal();
+            syncUserState();
+        }}
+
+        function submitJwtToken() {{
+            var input = document.getElementById("jwt-token-input");
+            var token = input ? input.value.trim() : "";
+            if (token) {{
+                localStorage.setItem("swagger_jwt", token);
+                setSwaggerAuth(token);
                 syncUserState();
             }}
+            closeJwtModal();
         }}
 
         function renderJwtButton() {{
             var btn = document.getElementById("jwt-btn");
             if (!btn) return;
-            if (state.user) {{
+            var hasToken = !!localStorage.getItem("swagger_jwt");
+            if (hasToken) {{
                 btn.classList.add("connected");
                 btn.textContent = "JWT \u2713";
             }} else {{
@@ -794,6 +985,7 @@ def get_custom_swagger_ui_html(
                 }}
             }}
             clearSwaggerAuth();
+            localStorage.removeItem("swagger_jwt");
             state.user = null;
             state.tonSdkConnected = false;
             state.tonSdkRawAddress = null;
