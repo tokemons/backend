@@ -70,7 +70,7 @@ class TelegramSettings(BaseModel):
     bot_token: SecretStr = SecretStr("")
     auth_ttl_seconds: int = 300
     oauth_client_secret: SecretStr = SecretStr("")
-    oauth_redirect_uri: str = ""
+    oauth_allowed_hosts: list[str] = []
 
 
 class EconomyCostSettings(BaseModel):

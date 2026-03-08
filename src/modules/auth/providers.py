@@ -59,7 +59,7 @@ class AuthProvider(Provider):
         return TelegramOAuthService(
             bot_id=bot_id,
             client_secret=settings.telegram.oauth_client_secret.get_secret_value(),
-            redirect_uri=settings.telegram.oauth_redirect_uri,
+            allowed_hosts=settings.telegram.oauth_allowed_hosts,
             scopes="openid",
         )
 

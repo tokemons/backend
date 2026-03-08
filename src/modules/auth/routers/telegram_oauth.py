@@ -1,3 +1,6 @@
+import html as html_mod
+import json
+
 from dishka import FromDishka
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -16,22 +19,26 @@ _COOKIE_MAX_AGE = 600
 
 
 def _error_html(title: str, message: str) -> HTMLResponse:
+    safe_message = html_mod.escape(message)
+    js_safe_message = json.dumps(message)
+    msg = f'{{type:"telegram_oauth_error",error:{js_safe_message}}}'
     html = f"""<!DOCTYPE html>
-<html><head><title>{title}</title></head>
+<html><head><title>{html_mod.escape(title)}</title></head>
 <body><script>
-window.opener && window.opener.postMessage({{type:"telegram_oauth_error",error:"{message}"}}, window.location.origin);
+window.opener && window.opener.postMessage({msg}, window.location.origin);
 window.close();
-</script><p>{message}</p></body></html>"""
+</script><p>{safe_message}</p></body></html>"""
     return HTMLResponse(content=html)
 
 
 def _success_html(access_token: str) -> HTMLResponse:
+    js_safe_token = json.dumps(access_token)
     return HTMLResponse(
         content=f"""<!DOCTYPE html>
 <html><head><title>Telegram Auth Success</title></head>
 <body><script>
 window.opener && window.opener.postMessage(
-    {{type:"telegram_oauth_success",access_token:"{access_token}"}},
+    {{type:"telegram_oauth_success",access_token:{js_safe_token}}},
     window.location.origin
 );
 window.close();
@@ -61,11 +68,13 @@ def _validate_callback_request(request: Request) -> tuple[str, str, str] | HTMLR
 
 @telegram_oauth_router.get("/login", include_in_schema=False)
 async def telegram_oauth_login(
+    request: Request,
     oauth_service: FromDishka[TelegramOAuthService],
 ) -> RedirectResponse:
+    host = request.headers.get("host", "")
     code_verifier, code_challenge = oauth_service.generate_pkce()
     state = oauth_service.generate_state()
-    authorization_url = oauth_service.build_authorization_url(state, code_challenge)
+    authorization_url = oauth_service.build_authorization_url(state, code_challenge, host)
 
     response = RedirectResponse(url=authorization_url, status_code=302)
     response.set_cookie(
@@ -101,8 +110,9 @@ async def telegram_oauth_callback(
     code, _state, code_verifier = validated
 
     # Exchange code and validate id_token
+    host = request.headers.get("host", "")
     try:
-        token_data = await oauth_service.exchange_code(code, code_verifier)
+        token_data = await oauth_service.exchange_code(code, code_verifier, host)
         id_token = token_data.get("id_token")
         if not isinstance(id_token, str):
             return _error_html("Invalid Response", "No id_token in response")

@@ -25,17 +25,20 @@ class TelegramOAuthProfile:
     avatar_url: str | None = None
 
 
+_CALLBACK_PATH = "/v1/auth/telegram/callback"
+
+
 class TelegramOAuthService:
     def __init__(
         self,
         bot_id: str,
         client_secret: str,
-        redirect_uri: str,
+        allowed_hosts: list[str],
         scopes: str = "openid",
     ) -> None:
         self._bot_id = bot_id
         self._client_secret = client_secret
-        self._redirect_uri = redirect_uri
+        self._allowed_hosts = allowed_hosts
         self._scopes = scopes
         self._jwks_client = PyJWKClient(_JWKS_URL, cache_keys=True)
 
@@ -52,11 +55,19 @@ class TelegramOAuthService:
         """Generate random state string for CSRF protection."""
         return secrets.token_urlsafe(32)
 
-    def build_authorization_url(self, state: str, code_challenge: str) -> str:
+    def _resolve_redirect_uri(self, host: str) -> str:
+        hostname = host.split(":", maxsplit=1)[0]
+        if self._allowed_hosts and hostname not in self._allowed_hosts:
+            msg = f"Host '{hostname}' is not in the allowed hosts list"
+            raise AuthenticationError(msg)
+        scheme = "http" if hostname in ("localhost", "127.0.0.1") else "https"
+        return f"{scheme}://{host}{_CALLBACK_PATH}"
+
+    def build_authorization_url(self, state: str, code_challenge: str, host: str) -> str:
         """Build the full OAuth authorization redirect URL."""
         params = {
             "client_id": self._bot_id,
-            "redirect_uri": self._redirect_uri,
+            "redirect_uri": self._resolve_redirect_uri(host),
             "scope": self._scopes,
             "response_type": "code",
             "state": state,
@@ -70,12 +81,12 @@ class TelegramOAuthService:
         encoded = base64.b64encode(credentials.encode()).decode()
         return f"Basic {encoded}"
 
-    async def exchange_code(self, code: str, code_verifier: str) -> dict[str, object]:
+    async def exchange_code(self, code: str, code_verifier: str, host: str) -> dict[str, object]:
         """Exchange authorization code for tokens via Telegram token endpoint."""
         payload = {
             "grant_type": "authorization_code",
             "code": code,
-            "redirect_uri": self._redirect_uri,
+            "redirect_uri": self._resolve_redirect_uri(host),
             "client_id": self._bot_id,
             "code_verifier": code_verifier,
         }

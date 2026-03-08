@@ -12,7 +12,7 @@ def _make_service(**overrides: object) -> TelegramOAuthService:
     defaults = {
         "bot_id": "123456",
         "client_secret": "test-secret",
-        "redirect_uri": "http://localhost:8000/v1/auth/telegram/callback",
+        "allowed_hosts": ["localhost"],
         "scopes": "openid",
     }
     return TelegramOAuthService(**{**defaults, **overrides})  # type: ignore[arg-type]
@@ -54,7 +54,9 @@ class TestGenerateState:
 class TestBuildAuthorizationURL:
     def test_contains_all_params(self) -> None:
         service = _make_service()
-        url = service.build_authorization_url(state="test-state", code_challenge="test-challenge")
+        url = service.build_authorization_url(
+            state="test-state", code_challenge="test-challenge", host="localhost:8000"
+        )
 
         assert "https://oauth.telegram.org/auth?" in url
         assert "client_id=123456" in url
@@ -79,7 +81,7 @@ class TestExchangeCode:
             mock_client_cls.return_value.__aenter__ = AsyncMock(return_value=mock_client)
             mock_client_cls.return_value.__aexit__ = AsyncMock(return_value=False)
 
-            result = await service.exchange_code("test-code", "test-verifier")
+            result = await service.exchange_code("test-code", "test-verifier", "localhost:8000")
 
         assert result["id_token"] == "test-jwt"
         call_kwargs = mock_client.post.call_args
@@ -100,7 +102,7 @@ class TestExchangeCode:
             mock_client_cls.return_value.__aexit__ = AsyncMock(return_value=False)
 
             with pytest.raises(AuthenticationError, match="Code expired"):
-                await service.exchange_code("bad-code", "test-verifier")
+                await service.exchange_code("bad-code", "test-verifier", "localhost:8000")
 
 
 class TestValidateIdToken:
@@ -136,3 +138,35 @@ class TestValidateIdToken:
         assert result.username == "ruslan"
         assert result.display_name == "Ruslan Korneev"
         assert result.avatar_url == "https://example.com/photo.jpg"
+
+
+class TestResolveRedirectUri:
+    def test_allowed_host_builds_https_uri(self) -> None:
+        service = _make_service(allowed_hosts=["api.tokemons.fi"])
+        uri = service._resolve_redirect_uri("api.tokemons.fi")
+        assert uri == "https://api.tokemons.fi/v1/auth/telegram/callback"
+
+    def test_localhost_builds_http_uri(self) -> None:
+        service = _make_service(allowed_hosts=["localhost"])
+        uri = service._resolve_redirect_uri("localhost:8000")
+        assert uri == "http://localhost:8000/v1/auth/telegram/callback"
+
+    def test_127_0_0_1_builds_http_uri(self) -> None:
+        service = _make_service(allowed_hosts=["127.0.0.1"])
+        uri = service._resolve_redirect_uri("127.0.0.1:8000")
+        assert uri == "http://127.0.0.1:8000/v1/auth/telegram/callback"
+
+    def test_disallowed_host_raises(self) -> None:
+        service = _make_service(allowed_hosts=["api.tokemons.fi"])
+        with pytest.raises(AuthenticationError, match="not in the allowed hosts list"):
+            service._resolve_redirect_uri("evil.example.com")
+
+    def test_empty_allowlist_permits_any_host(self) -> None:
+        service = _make_service(allowed_hosts=[])
+        uri = service._resolve_redirect_uri("any.example.com")
+        assert uri == "https://any.example.com/v1/auth/telegram/callback"
+
+    def test_host_with_port_strips_for_validation(self) -> None:
+        service = _make_service(allowed_hosts=["api.tokemons.fi"])
+        uri = service._resolve_redirect_uri("api.tokemons.fi:443")
+        assert uri == "https://api.tokemons.fi:443/v1/auth/telegram/callback"
