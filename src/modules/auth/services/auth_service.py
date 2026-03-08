@@ -1,7 +1,7 @@
 import uuid
 from typing import TYPE_CHECKING
 
-from src.core.exceptions import AuthenticationError
+from src.core.exceptions import AuthenticationError, ConflictError
 from src.modules.auth.dto import TelegramAuthRequest, TokenResponse, TonProofRequest, UserCreateDTO
 from src.modules.auth.models import User
 from src.modules.auth.services import rbac_service
@@ -32,7 +32,33 @@ class AuthService:
         self._ton_proof = ton_proof_service
         self._telegram_auth = telegram_auth_service
 
-    async def login_ton(self, request: TonProofRequest, response: Response) -> TokenResponse:
+    async def _resolve_user_for_linking(
+        self,
+        current_user: User | None,
+        existing_user: User | None,
+    ) -> User | None:
+        """Determine which user record to use.
+
+        Returns user to use, or None if a new user should be created.
+        """
+        if current_user is None:
+            return existing_user  # None → caller creates new
+
+        if existing_user is None:
+            return current_user  # link to current
+
+        if existing_user.id == current_user.id:
+            return existing_user  # same user, normal login
+
+        msg = "This identity is already linked to another account"
+        raise ConflictError(msg)
+
+    async def login_ton(
+        self,
+        request: TonProofRequest,
+        response: Response,
+        current_user: User | None = None,
+    ) -> TokenResponse:
         # For returning users, use known public_key to skip state_init (BR-AUTH-002)
         existing_user = await self._user_repo.get_by_wallet_address(request.address)
         known_public_key = existing_user.public_key if existing_user else None
@@ -42,8 +68,15 @@ class AuthService:
         public_key = self._ton_proof.verify(request, known_public_key=verification_key)
 
         user = existing_user or await self._user_repo.get_by_public_key(public_key)
+        user = await self._resolve_user_for_linking(current_user, user)
         if user is None:
             user = await self._create_user(public_key=public_key)
+        elif user.public_key is None:
+            user.public_key = public_key
+            await self._session.flush()
+        elif user.public_key != public_key:
+            msg = "Account already has a different public_key linked"
+            raise ConflictError(msg)
 
         # Update wallet_addresses if new address
         if request.address not in user.wallet_addresses:
@@ -53,12 +86,24 @@ class AuthService:
         await self._handle_ban_status(user)
         return self._issue_tokens(user, response)
 
-    async def login_telegram(self, auth_data: TelegramAuthRequest, response: Response) -> TokenResponse:
+    async def login_telegram(
+        self,
+        auth_data: TelegramAuthRequest,
+        response: Response,
+        current_user: User | None = None,
+    ) -> TokenResponse:
         telegram_id = self._telegram_auth.verify(auth_data)
 
-        user = await self._user_repo.get_by_telegram_id(telegram_id)
+        existing_user = await self._user_repo.get_by_telegram_id(telegram_id)
+        user = await self._resolve_user_for_linking(current_user, existing_user)
         if user is None:
             user = await self._create_user(telegram_id=telegram_id)
+        elif user.telegram_id is None:
+            user.telegram_id = telegram_id
+            await self._session.flush()
+        elif user.telegram_id != telegram_id:
+            msg = "Account already has a different telegram_id linked"
+            raise ConflictError(msg)
 
         # Update username if changed
         if auth_data.username and auth_data.username != user.username:
@@ -68,10 +113,22 @@ class AuthService:
         await self._handle_ban_status(user)
         return self._issue_tokens(user, response)
 
-    async def login_telegram_oauth(self, profile: TelegramOAuthProfile, response: Response) -> TokenResponse:
-        user = await self._user_repo.get_by_telegram_id(profile.telegram_id)
+    async def login_telegram_oauth(
+        self,
+        profile: TelegramOAuthProfile,
+        response: Response,
+        current_user: User | None = None,
+    ) -> TokenResponse:
+        existing_user = await self._user_repo.get_by_telegram_id(profile.telegram_id)
+        user = await self._resolve_user_for_linking(current_user, existing_user)
         if user is None:
             user = await self._create_user(telegram_id=profile.telegram_id)
+        elif user.telegram_id is None:
+            user.telegram_id = profile.telegram_id
+            await self._session.flush()
+        elif user.telegram_id != profile.telegram_id:
+            msg = "Account already has a different telegram_id linked"
+            raise ConflictError(msg)
 
         # Update profile fields from OAuth claims
         changed = False

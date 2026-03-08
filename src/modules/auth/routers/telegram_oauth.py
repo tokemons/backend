@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.di import DishkaRoute
 from src.core.exceptions import AuthenticationError
+from src.modules.auth.models import User
 from src.modules.auth.services.auth_service import AuthService
 from src.modules.auth.services.telegram_oauth_service import TelegramOAuthService
 
@@ -92,6 +93,7 @@ async def telegram_oauth_callback(
     oauth_service: FromDishka[TelegramOAuthService],
     auth_service: FromDishka[AuthService],
     session: FromDishka[AsyncSession],
+    current_user: FromDishka[User | None],
 ) -> HTMLResponse:
     validated = _validate_callback_request(request)
     if isinstance(validated, HTMLResponse):
@@ -110,7 +112,7 @@ async def telegram_oauth_callback(
 
     # Issue app tokens
     auth_response = Response()
-    token_response = await auth_service.login_telegram_oauth(profile, auth_response)
+    token_response = await auth_service.login_telegram_oauth(profile, auth_response, current_user=current_user)
     await session.commit()
 
     html_response = _success_html(token_response.access_token)

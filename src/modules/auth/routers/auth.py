@@ -24,8 +24,9 @@ async def login_ton(
     response: Response,
     service: FromDishka[AuthService],
     session: FromDishka[AsyncSession],
+    current_user: FromDishka[User | None],
 ) -> TokenResponse:
-    result = await service.login_ton(data, response)
+    result = await service.login_ton(data, response, current_user=current_user)
     await session.commit()
     return result
 
@@ -36,8 +37,9 @@ async def login_telegram(
     response: Response,
     service: FromDishka[AuthService],
     session: FromDishka[AsyncSession],
+    current_user: FromDishka[User | None],
 ) -> TokenResponse:
-    result = await service.login_telegram(data, response)
+    result = await service.login_telegram(data, response, current_user=current_user)
     await session.commit()
     return result
 

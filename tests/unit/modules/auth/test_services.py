@@ -11,7 +11,7 @@ import pytest
 from freezegun import freeze_time
 from nacl.signing import SigningKey
 
-from src.core.exceptions import AuthenticationError, ForbiddenError, NotFoundError
+from src.core.exceptions import AuthenticationError, ConflictError, ForbiddenError, NotFoundError
 from src.modules.auth.dto import TelegramAuthRequest, TonProofPayload, TonProofRequest
 from src.modules.auth.models import Permission, Role, User, UserRole
 from src.modules.auth.services import ban_service, rbac_service
@@ -571,6 +571,7 @@ class TestAuthService:
         service = _make_auth_service(mock_session)
 
         banned_user = self._make_user(is_banned=True, ban_reason="cheating")
+        banned_user.public_key = "ab" * 32
 
         service._ton_proof = MagicMock()
         service._ton_proof.verify.return_value = "ab" * 32
@@ -592,6 +593,7 @@ class TestAuthService:
             banned_until=datetime.now(tz=UTC) - timedelta(hours=1),
             ban_reason="spam",
         )
+        expired_ban_user.public_key = "ab" * 32
 
         service._ton_proof = MagicMock()
         service._ton_proof.verify.return_value = "ab" * 32
@@ -758,3 +760,203 @@ class TestAuthService:
         response = MagicMock()
         with pytest.raises(AuthenticationError, match="User not found"):
             await service.refresh(refresh_token, response)
+
+
+class TestAccountLinking:
+    @pytest.fixture
+    def mock_session(self) -> AsyncMock:
+        session = AsyncMock()
+        session.refresh = AsyncMock()
+        return session
+
+    @pytest.fixture
+    def ton_proof_request(self) -> TonProofRequest:
+        return TonProofRequest(
+            address="0:" + "ab" * 32,
+            proof=TonProofPayload(
+                domain="example.com",
+                timestamp=int(time.time()),
+                payload="test",
+                signature="dGVzdA==",
+            ),
+        )
+
+    def _make_user(
+        self,
+        *,
+        public_key: str | None = "a" * 64,
+        telegram_id: int | None = None,
+        wallet_addresses: list[str] | None = None,
+    ) -> User:
+        perm = Permission(slug="play.game", name="Play Game")
+        role = Role(slug="player", name="Player")
+        role.permissions = [perm]
+        user = User(
+            id=uuid.uuid4(),
+            public_key=public_key,
+            telegram_id=telegram_id,
+            wallet_addresses=wallet_addresses or [],
+        )
+        user.roles = [role]
+        return user
+
+    async def test_link_telegram_to_ton_user(self, mock_session: AsyncMock) -> None:
+        """User logged in via TON, now links Telegram identity."""
+        service = _make_auth_service(mock_session)
+
+        current_user = self._make_user(public_key="a" * 64, telegram_id=None)
+
+        service._telegram_auth = MagicMock()
+        service._telegram_auth.verify.return_value = 111222333
+
+        service._user_repo = AsyncMock()
+        service._user_repo.get_by_telegram_id.return_value = None
+
+        response = MagicMock()
+        auth_data = TelegramAuthRequest(id=111222333, first_name="John", auth_date=int(time.time()), hash="dummy")
+
+        result = await service.login_telegram(auth_data, response, current_user=current_user)
+
+        assert result.access_token
+        assert current_user.telegram_id == 111222333
+
+    async def test_link_ton_to_telegram_user(self, mock_session: AsyncMock, ton_proof_request: TonProofRequest) -> None:
+        """User logged in via Telegram, now links TON identity."""
+        service = _make_auth_service(mock_session)
+        public_key_hex = "ab" * 32
+
+        current_user = self._make_user(public_key=None, telegram_id=999888)
+
+        service._ton_proof = MagicMock()
+        service._ton_proof.verify.return_value = public_key_hex
+
+        service._user_repo = AsyncMock()
+        service._user_repo.get_by_wallet_address.return_value = None
+        service._user_repo.get_by_public_key.return_value = None
+
+        response = MagicMock()
+        result = await service.login_ton(ton_proof_request, response, current_user=current_user)
+
+        assert result.access_token
+        assert current_user.public_key == public_key_hex
+
+    async def test_link_telegram_oauth_to_ton_user(self, mock_session: AsyncMock) -> None:
+        """User logged in via TON, now links Telegram via OAuth."""
+        service = _make_auth_service(mock_session)
+
+        current_user = self._make_user(public_key="a" * 64, telegram_id=None)
+
+        service._user_repo = AsyncMock()
+        service._user_repo.get_by_telegram_id.return_value = None
+
+        response = MagicMock()
+        profile = TelegramOAuthProfile(telegram_id=444555666, username="oauthuser")
+
+        result = await service.login_telegram_oauth(profile, response, current_user=current_user)
+
+        assert result.access_token
+        assert current_user.telegram_id == 444555666
+
+    async def test_link_conflict_identity_belongs_to_other(self, mock_session: AsyncMock) -> None:
+        """Telegram identity belongs to a different user → ConflictError."""
+        service = _make_auth_service(mock_session)
+
+        current_user = self._make_user(public_key="a" * 64, telegram_id=None)
+        other_user = self._make_user(public_key=None, telegram_id=111222333)
+
+        service._telegram_auth = MagicMock()
+        service._telegram_auth.verify.return_value = 111222333
+
+        service._user_repo = AsyncMock()
+        service._user_repo.get_by_telegram_id.return_value = other_user
+
+        response = MagicMock()
+        auth_data = TelegramAuthRequest(id=111222333, first_name="John", auth_date=int(time.time()), hash="dummy")
+
+        with pytest.raises(ConflictError, match="already linked to another account"):
+            await service.login_telegram(auth_data, response, current_user=current_user)
+
+    async def test_link_conflict_already_has_different_field(
+        self, mock_session: AsyncMock, ton_proof_request: TonProofRequest
+    ) -> None:
+        """User already has a different public_key → ConflictError."""
+        service = _make_auth_service(mock_session)
+
+        current_user = self._make_user(public_key="b" * 64, telegram_id=999888)
+
+        service._ton_proof = MagicMock()
+        service._ton_proof.verify.return_value = "ab" * 32  # different from "b" * 64
+
+        service._user_repo = AsyncMock()
+        service._user_repo.get_by_wallet_address.return_value = None
+        service._user_repo.get_by_public_key.return_value = None
+
+        response = MagicMock()
+
+        with pytest.raises(ConflictError, match="different public_key"):
+            await service.login_ton(ton_proof_request, response, current_user=current_user)
+
+    async def test_link_same_identity_is_noop(self, mock_session: AsyncMock) -> None:
+        """Re-linking the same telegram_id to the same user is a no-op."""
+        service = _make_auth_service(mock_session)
+
+        user = self._make_user(public_key="a" * 64, telegram_id=111222333)
+
+        service._telegram_auth = MagicMock()
+        service._telegram_auth.verify.return_value = 111222333
+
+        service._user_repo = AsyncMock()
+        service._user_repo.get_by_telegram_id.return_value = user
+
+        response = MagicMock()
+        auth_data = TelegramAuthRequest(id=111222333, first_name="John", auth_date=int(time.time()), hash="dummy")
+
+        result = await service.login_telegram(auth_data, response, current_user=user)
+
+        assert result.access_token
+        assert user.telegram_id == 111222333
+
+    async def test_link_ton_adds_wallet_address(
+        self, mock_session: AsyncMock, ton_proof_request: TonProofRequest
+    ) -> None:
+        """When linking TON, wallet_address is also added."""
+        service = _make_auth_service(mock_session)
+        public_key_hex = "ab" * 32
+
+        current_user = self._make_user(public_key=None, telegram_id=999888)
+
+        service._ton_proof = MagicMock()
+        service._ton_proof.verify.return_value = public_key_hex
+
+        service._user_repo = AsyncMock()
+        service._user_repo.get_by_wallet_address.return_value = None
+        service._user_repo.get_by_public_key.return_value = None
+
+        response = MagicMock()
+        result = await service.login_ton(ton_proof_request, response, current_user=current_user)
+
+        assert result.access_token
+        assert current_user.public_key == public_key_hex
+        assert ton_proof_request.address in current_user.wallet_addresses
+
+    async def test_login_without_jwt_unchanged(self, mock_session: AsyncMock) -> None:
+        """Without JWT (current_user=None), behavior is unchanged — creates new user."""
+        service = _make_auth_service(mock_session)
+
+        new_user = self._make_user(telegram_id=111222333)
+
+        service._telegram_auth = MagicMock()
+        service._telegram_auth.verify.return_value = 111222333
+
+        service._user_repo = AsyncMock()
+        service._user_repo.get_by_telegram_id.return_value = None
+        service._user_repo.get_by_id.return_value = new_user
+
+        response = MagicMock()
+        auth_data = TelegramAuthRequest(id=111222333, first_name="John", auth_date=int(time.time()), hash="dummy")
+
+        with patch("src.modules.auth.services.auth_service.rbac_service.assign_role", new_callable=AsyncMock):
+            result = await service.login_telegram(auth_data, response, current_user=None)
+
+        assert result.access_token
+        mock_session.add.assert_called()

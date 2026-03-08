@@ -25,12 +25,12 @@ async def test_auth_me_has_required_security(api_client: AsyncClient) -> None:
     assert me_op["security"] == [{"BearerAuth": []}]
 
 
-async def test_auth_ton_proof_is_public(api_client: AsyncClient) -> None:
-    """/v1/auth/ton-proof has no security markers."""
+async def test_auth_ton_proof_has_optional_security(api_client: AsyncClient) -> None:
+    """/v1/auth/ton-proof has optional security (login or link wallet)."""
     response = await api_client.get("/openapi.json")
     schema = response.json()
     ton_op = schema["paths"]["/v1/auth/ton-proof"]["post"]
-    assert "security" not in ton_op
+    assert ton_op["security"] == [{}, {"BearerAuth": []}]
 
 
 async def test_optional_auth_has_empty_and_bearer(api_client: AsyncClient) -> None:

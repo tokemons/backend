@@ -60,9 +60,8 @@ def get_custom_swagger_ui_html(
         /* ── Hide entire info section (title is in topbar) ── */
         .swagger-ui .info {{ display: none !important; }}
 
-        /* ── Connect Wallet button ── */
-        #ton-connect-btn {{
-            background: #0098EA;
+        /* ── Shared topbar button base ── */
+        .topbar-btn {{
             color: #fff;
             border: none;
             border-radius: 10px;
@@ -71,16 +70,12 @@ def get_custom_swagger_ui_html(
             font-weight: 600;
             cursor: pointer;
             white-space: nowrap;
-            box-shadow: 0 0 12px rgba(0,152,234,0.3);
             transition: all 0.2s;
         }}
-        #ton-connect-btn:hover {{
+        .topbar-btn:hover {{
             transform: translateY(-1px);
-            box-shadow: 0 0 20px rgba(0,152,234,0.5);
         }}
-
-        /* Status dot indicator */
-        #ton-connect-btn::before {{
+        .topbar-btn::before {{
             content: "";
             display: inline-block;
             width: 8px; height: 8px;
@@ -89,13 +84,21 @@ def get_custom_swagger_ui_html(
             margin-right: 8px;
             vertical-align: middle;
         }}
-        #ton-connect-btn.connected::before {{
+        .topbar-btn.connected::before {{
             background: #2ecc71;
             box-shadow: 0 0 6px rgba(46,204,113,0.6);
         }}
-
-        #ton-connect-btn.connected {{
+        .topbar-btn.connected {{
             background: #2ecc71;
+        }}
+
+        /* ── TON Connect button ── */
+        #ton-connect-btn {{
+            background: #0098EA;
+            box-shadow: 0 0 12px rgba(0,152,234,0.3);
+        }}
+        #ton-connect-btn:hover {{
+            box-shadow: 0 0 20px rgba(0,152,234,0.5);
         }}
         #ton-connect-btn.connected:hover {{
             background: #e74c3c;
@@ -104,39 +107,23 @@ def get_custom_swagger_ui_html(
         /* ── Telegram Login button ── */
         #telegram-login-btn {{
             background: #2AABEE;
-            color: #fff;
-            border: none;
-            border-radius: 10px;
-            padding: 8px 20px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            white-space: nowrap;
             box-shadow: 0 0 12px rgba(42,171,238,0.3);
-            transition: all 0.2s;
         }}
         #telegram-login-btn:hover {{
-            transform: translateY(-1px);
             box-shadow: 0 0 20px rgba(42,171,238,0.5);
         }}
-        #telegram-login-btn::before {{
-            content: "";
-            display: inline-block;
-            width: 8px; height: 8px;
-            border-radius: 50%;
+
+        /* ── Logout button ── */
+        #logout-btn {{
             background: #6b7280;
-            margin-right: 8px;
-            vertical-align: middle;
+            padding: 6px 14px;
+            font-size: 13px;
         }}
-        #telegram-login-btn.connected::before {{
-            background: #2ecc71;
-            box-shadow: 0 0 6px rgba(46,204,113,0.6);
-        }}
-        #telegram-login-btn.connected {{
-            background: #2ecc71;
-        }}
-        #telegram-login-btn.connected:hover {{
+        #logout-btn:hover {{
             background: #e74c3c;
+        }}
+        #logout-btn::before {{
+            display: none;
         }}
 
         /* ── Topbar buttons container ── */
@@ -162,6 +149,53 @@ def get_custom_swagger_ui_html(
     <script src="https://unpkg.com/swagger-ui-dist@{SWAGGER_UI_VERSION}/swagger-ui-standalone-preset.js"></script>
     <script src="https://unpkg.com/@tonconnect/ui@{TONCONNECT_UI_VERSION}/dist/tonconnect-ui.min.js"></script>
 
+    <!-- Pure utility functions for TON address conversion -->
+    <script>
+    function crc16(data) {{
+        var poly = 0x1021, crc = 0;
+        for (var i = 0; i < data.length; i++) {{
+            crc ^= data[i] << 8;
+            for (var j = 0; j < 8; j++) {{
+                if (crc & 0x8000) {{
+                    crc = (crc << 1) ^ poly;
+                }} else {{
+                    crc = crc << 1;
+                }}
+                crc &= 0xFFFF;
+            }}
+        }}
+        return crc;
+    }}
+
+    function rawToFriendly(rawAddress) {{
+        if (!rawAddress) return null;
+        var parts = rawAddress.split(":");
+        if (parts.length !== 2) return rawAddress;
+        var workchain = parseInt(parts[0], 10);
+        var hexHash = parts[1];
+        if (hexHash.length !== 64) return rawAddress;
+
+        var tag = new Uint8Array(34);
+        tag[0] = 0x11;  // non-bounceable tag
+        tag[1] = workchain & 0xFF;
+        for (var i = 0; i < 32; i++) {{
+            tag[2 + i] = parseInt(hexHash.substr(i * 2, 2), 16);
+        }}
+
+        var crc = crc16(tag);
+        var full = new Uint8Array(36);
+        full.set(tag);
+        full[34] = (crc >> 8) & 0xFF;
+        full[35] = crc & 0xFF;
+
+        var binary = "";
+        for (var i = 0; i < full.length; i++) {{
+            binary += String.fromCharCode(full[i]);
+        }}
+        return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_");
+    }}
+    </script>
+
     <script>
     (function() {{
         const MANIFEST_URL = "{tonconnect_manifest_url}";
@@ -169,8 +203,14 @@ def get_custom_swagger_ui_html(
         const TELEGRAM_OAUTH_ENABLED = {"true" if telegram_oauth_enabled else "false"};
         let tonConnectUI = null;
         let swaggerUI = null;
-        let connectedAddress = null;
-        let telegramConnected = false;
+
+        // --- State ---
+        let state = {{
+            user: null,              // UserReadDTO from GET /me (or null)
+            tonSdkConnected: false,  // TonConnect SDK session active
+            tonSdkRawAddress: null,  // raw address from TonConnect SDK (0:hex format)
+        }};
+        let syncGeneration = 0;
 
         // --- Swagger UI ---
         swaggerUI = SwaggerUIBundle({{
@@ -186,8 +226,110 @@ def get_custom_swagger_ui_html(
                 injectTonConnectButton();
                 initTonConnect();
                 if (TELEGRAM_OAUTH_ENABLED) {{ injectTelegramButton(); }}
+                injectLogoutButton();
+                syncUserState();
             }},
         }});
+
+        // --- State sync ---
+        async function syncUserState() {{
+            var gen = ++syncGeneration;
+            try {{
+                var resp = await fetch("/v1/auth/me");
+                if (gen !== syncGeneration) return;  // stale
+                if (resp.ok) {{
+                    state.user = await resp.json();
+                }} else if (resp.status === 401) {{
+                    state.user = null;
+                }}
+                // 5xx / network error: keep state.user unchanged
+            }} catch (e) {{
+                if (gen !== syncGeneration) return;
+                // network error: keep state.user unchanged
+            }}
+            renderTonButton();
+            renderTelegramButton();
+            renderLogoutButton();
+        }}
+
+        // --- Render helpers ---
+        function applyButtonState(btnId, config) {{
+            var btn = document.getElementById(btnId);
+            if (!btn) return;
+            btn.textContent = config.label;
+            if (config.connected) {{
+                btn.classList.add("connected");
+            }} else {{
+                btn.classList.remove("connected");
+            }}
+            if (config.hoverLabel) {{
+                btn.onmouseenter = function() {{
+                    btn.textContent = config.hoverLabel;
+                    btn.style.background = "#e74c3c";
+                }};
+                btn.onmouseleave = function() {{
+                    btn.textContent = config.label;
+                    btn.style.background = "";
+                }};
+            }} else {{
+                btn.onmouseenter = null;
+                btn.onmouseleave = null;
+                btn.style.background = "";
+            }}
+        }}
+
+        function renderTonButton() {{
+            var rawAddr = (state.user && state.user.wallet_addresses && state.user.wallet_addresses.length > 0)
+                ? state.user.wallet_addresses[0]
+                : state.tonSdkRawAddress;
+            var friendly = rawToFriendly(rawAddr);
+            var shortAddr = friendly ? "Wallet: " + friendly.slice(0, 6) + "\u2026" + friendly.slice(-4) : null;
+
+            if (!state.user) {{
+                // Not authenticated
+                if (!state.tonSdkConnected) {{
+                    applyButtonState("ton-connect-btn", {{ label: "Connect Wallet", connected: false }});
+                }} else {{
+                    applyButtonState("ton-connect-btn", {{ label: shortAddr || "Wallet Connected", connected: true, hoverLabel: "Disconnect Wallet" }});
+                }}
+            }} else if (state.user.public_key) {{
+                // Authenticated with wallet linked
+                applyButtonState("ton-connect-btn", {{
+                    label: shortAddr || "Wallet Linked",
+                    connected: true,
+                    hoverLabel: state.tonSdkConnected ? "Disconnect Wallet" : null,
+                }});
+            }} else {{
+                // Authenticated but no wallet linked
+                if (!state.tonSdkConnected) {{
+                    applyButtonState("ton-connect-btn", {{ label: "Link Wallet", connected: false }});
+                }} else {{
+                    applyButtonState("ton-connect-btn", {{ label: shortAddr || "Wallet Connected", connected: true, hoverLabel: "Disconnect Wallet" }});
+                }}
+            }}
+        }}
+
+        function renderTelegramButton() {{
+            if (!TELEGRAM_OAUTH_ENABLED) return;
+            if (!state.user) {{
+                applyButtonState("telegram-login-btn", {{ label: "Sign in with Telegram", connected: false }});
+            }} else if (state.user.telegram_id) {{
+                var label = state.user.username
+                    ? "TG: @" + state.user.username
+                    : state.user.display_name
+                        ? "TG: " + state.user.display_name
+                        : "Telegram Connected";
+                applyButtonState("telegram-login-btn", {{ label: label, connected: true }});
+            }} else {{
+                applyButtonState("telegram-login-btn", {{ label: "Link Telegram", connected: false }});
+            }}
+        }}
+
+        function renderLogoutButton() {{
+            var btn = document.getElementById("logout-btn");
+            if (!btn) return;
+            btn.style.display = state.user ? "" : "none";
+        }}
 
         // --- Button injection ---
         function injectTonConnectButton() {{
@@ -219,9 +361,42 @@ def get_custom_swagger_ui_html(
 
             var btn = document.createElement("button");
             btn.id = "ton-connect-btn";
+            btn.className = "topbar-btn";
             btn.textContent = "Connect Wallet";
-            btn.onclick = handleButtonClick;
+            btn.onclick = handleTonButtonClick;
             buttonsContainer.appendChild(btn);
+        }}
+
+        function injectTelegramButton() {{
+            var container = document.getElementById("topbar-buttons");
+            if (!container) return;
+
+            var btn = document.createElement("button");
+            btn.id = "telegram-login-btn";
+            btn.className = "topbar-btn";
+            btn.textContent = "Sign in with Telegram";
+            btn.onclick = handleTelegramButtonClick;
+
+            // Insert before the TonConnect button
+            var tonBtn = document.getElementById("ton-connect-btn");
+            if (tonBtn) {{
+                container.insertBefore(btn, tonBtn);
+            }} else {{
+                container.appendChild(btn);
+            }}
+        }}
+
+        function injectLogoutButton() {{
+            var container = document.getElementById("topbar-buttons");
+            if (!container) return;
+
+            var btn = document.createElement("button");
+            btn.id = "logout-btn";
+            btn.className = "topbar-btn";
+            btn.textContent = "Logout";
+            btn.style.display = "none";
+            btn.onclick = handleLogout;
+            container.appendChild(btn);
         }}
 
         // --- TonConnect ---
@@ -257,58 +432,33 @@ def get_custom_swagger_ui_html(
             tonConnectUI.onStatusChange(handleWalletStatusChange);
         }}
 
-        function handleWalletStatusChange(wallet) {{
-            var btn = document.getElementById("ton-connect-btn");
-            if (!btn) return;
-
-            if (wallet && wallet.connectItems && wallet.connectItems.tonProof) {{
-                var proof = wallet.connectItems.tonProof.proof;
-                connectedAddress = formatAddress(wallet);
-                setConnectedState(btn, connectedAddress);
-                authenticateWithProof(wallet, proof);
-            }} else if (wallet) {{
-                connectedAddress = formatAddress(wallet);
-                setConnectedState(btn, connectedAddress + " (no proof)");
-            }} else {{
-                connectedAddress = null;
-                setDisconnectedState(btn);
-                clearSwaggerAuth();
-            }}
-        }}
-
-        function setConnectedState(btn, address) {{
-            var shortAddr = "Wallet: " + address.slice(0, 8) + "...";
-            btn.textContent = shortAddr;
-            btn.classList.add("connected");
-            btn.dataset.shortAddr = shortAddr;
-
-            // Disconnect hover behavior
-            btn.onmouseenter = function() {{
-                btn.textContent = "Disconnect Wallet";
-                btn.style.background = "#e74c3c";
-            }};
-            btn.onmouseleave = function() {{
-                btn.textContent = btn.dataset.shortAddr;
-                btn.style.background = "";
-            }};
-        }}
-
-        function setDisconnectedState(btn) {{
-            btn.textContent = "Connect Wallet";
-            btn.classList.remove("connected");
-            btn.dataset.shortAddr = "";
-            btn.onmouseenter = null;
-            btn.onmouseleave = null;
-            btn.style.background = "";
-        }}
-
-        function formatAddress(wallet) {{
+        function extractRawAddress(wallet) {{
             var workchain = wallet.account.chain === "-239" ? "0" : "-1";
             return workchain + ":" + wallet.account.address.slice(-64);
         }}
 
+        function handleWalletStatusChange(wallet) {{
+            if (wallet && wallet.connectItems && wallet.connectItems.tonProof) {{
+                var proof = wallet.connectItems.tonProof.proof;
+                state.tonSdkConnected = true;
+                state.tonSdkRawAddress = extractRawAddress(wallet);
+                renderTonButton();
+                authenticateWithProof(wallet, proof);
+            }} else if (wallet) {{
+                // Auto-reconnect (no proof)
+                state.tonSdkConnected = true;
+                state.tonSdkRawAddress = extractRawAddress(wallet);
+                renderTonButton();
+            }} else {{
+                // Disconnected
+                state.tonSdkConnected = false;
+                state.tonSdkRawAddress = null;
+                renderTonButton();
+            }}
+        }}
+
         async function authenticateWithProof(wallet, proof) {{
-            var address = formatAddress(wallet);
+            var address = extractRawAddress(wallet);
             var body = {{
                 address: address,
                 proof: {{
@@ -337,7 +487,7 @@ def get_custom_swagger_ui_html(
 
                 var data = await resp.json();
                 setSwaggerAuth(data.access_token);
-                console.log("[TonConnect] Authenticated successfully");
+                await syncUserState();
             }} catch (e) {{
                 console.error("[TonConnect] Auth error:", e);
                 alert("Auth error: " + e.message);
@@ -356,13 +506,13 @@ def get_custom_swagger_ui_html(
             }}
         }}
 
-        async function handleButtonClick() {{
+        async function handleTonButtonClick() {{
             if (!tonConnectUI) {{
                 alert("TonConnect SDK not initialized");
                 return;
             }}
 
-            if (connectedAddress) {{
+            if (state.tonSdkConnected) {{
                 await tonConnectUI.disconnect();
             }} else {{
                 await tonConnectUI.openModal();
@@ -370,36 +520,10 @@ def get_custom_swagger_ui_html(
         }}
 
         // --- Telegram OAuth ---
-        function injectTelegramButton() {{
-            var topbarWrapper = document.querySelector(".topbar-wrapper");
-            if (!topbarWrapper) return;
+        function handleTelegramButtonClick() {{
+            // Display-only when connected — use Logout to sign out
+            if (state.user && state.user.telegram_id) return;
 
-            var btn = document.createElement("button");
-            btn.id = "telegram-login-btn";
-            btn.textContent = "Sign in with Telegram";
-            btn.onclick = handleTelegramLogin;
-
-            // Insert into the buttons container, before the TonConnect button
-            var container = document.getElementById("topbar-buttons");
-            if (container) {{
-                var tonBtn = document.getElementById("ton-connect-btn");
-                if (tonBtn) {{
-                    container.insertBefore(btn, tonBtn);
-                }} else {{
-                    container.appendChild(btn);
-                }}
-            }} else {{
-                topbarWrapper.appendChild(btn);
-            }}
-        }}
-
-        function handleTelegramLogin() {{
-            if (telegramConnected) {{
-                telegramConnected = false;
-                clearSwaggerAuth();
-                setTelegramDisconnected();
-                return;
-            }}
             var w = 500, h = 600;
             var left = (screen.width - w) / 2;
             var top = (screen.height - h) / 2;
@@ -410,44 +534,39 @@ def get_custom_swagger_ui_html(
             );
         }}
 
-        function setTelegramConnected(label) {{
-            var btn = document.getElementById("telegram-login-btn");
-            if (!btn) return;
-            btn.textContent = label || "Telegram Connected";
-            btn.classList.add("connected");
-            btn.dataset.label = btn.textContent;
-            btn.onmouseenter = function() {{
-                btn.textContent = "Disconnect Telegram";
-                btn.style.background = "#e74c3c";
-            }};
-            btn.onmouseleave = function() {{
-                btn.textContent = btn.dataset.label;
-                btn.style.background = "";
-            }};
-        }}
-
-        function setTelegramDisconnected() {{
-            var btn = document.getElementById("telegram-login-btn");
-            if (!btn) return;
-            btn.textContent = "Sign in with Telegram";
-            btn.classList.remove("connected");
-            btn.dataset.label = "";
-            btn.onmouseenter = null;
-            btn.onmouseleave = null;
-            btn.style.background = "";
-        }}
-
         window.addEventListener("message", function(event) {{
             if (event.origin !== window.location.origin) return;
             if (event.data && event.data.type === "telegram_oauth_success") {{
-                telegramConnected = true;
                 setSwaggerAuth(event.data.access_token);
-                setTelegramConnected("Telegram Connected");
+                syncUserState();
             }}
             if (event.data && event.data.type === "telegram_oauth_error") {{
                 alert("Telegram auth failed: " + event.data.error);
             }}
         }});
+
+        // --- Logout ---
+        async function handleLogout() {{
+            try {{
+                await fetch("/v1/auth/logout", {{ method: "POST" }});
+            }} catch (e) {{
+                // session may already be expired
+            }}
+            if (state.tonSdkConnected && tonConnectUI) {{
+                try {{
+                    await tonConnectUI.disconnect();
+                }} catch (e) {{
+                    // ignore SDK errors
+                }}
+            }}
+            clearSwaggerAuth();
+            state.user = null;
+            state.tonSdkConnected = false;
+            state.tonSdkRawAddress = null;
+            renderTonButton();
+            renderTelegramButton();
+            renderLogoutButton();
+        }}
     }})();
     </script>
 </body>

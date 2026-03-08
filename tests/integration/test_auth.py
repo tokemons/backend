@@ -314,3 +314,117 @@ async def test_list_roles(api_client: AsyncClient, session: AsyncSession) -> Non
     data = response.json()
     assert isinstance(data, list)
     assert len(data) >= 1  # at least the player role
+
+
+async def test_link_telegram_to_ton_account(api_client: AsyncClient) -> None:
+    """Login via TON, then link Telegram with JWT → /me returns both fields."""
+    fake_public_key = "a" * 64
+    proof_data = {
+        "address": "0:" + "0" * 64,
+        "proof": {
+            "domain": "example.com",
+            "timestamp": int(time.time()),
+            "payload": "test-payload",
+            "signature": "AAAA",
+            "state_init": "AAAA",
+        },
+    }
+    with patch(
+        "src.modules.auth.services.ton_proof_service.TonProofService.verify",
+        return_value=fake_public_key,
+    ):
+        ton_resp = await api_client.post("/v1/auth/ton-proof", json=proof_data)
+    assert ton_resp.status_code == status.HTTP_200_OK
+
+    access_tok = ton_resp.cookies.get("access_token")
+    assert access_tok
+
+    # Now link Telegram with the existing JWT
+    api_client.cookies = {"access_token": access_tok}
+    tg_data = _make_telegram_auth_data(telegram_id=500000001)
+    tg_resp = await api_client.post("/v1/auth/telegram", json=tg_data)
+    assert tg_resp.status_code == status.HTTP_200_OK
+
+    # Check /me returns both
+    new_access = tg_resp.cookies.get("access_token") or access_tok
+    api_client.cookies = {"access_token": new_access}
+    me_resp = await api_client.get("/v1/auth/me")
+    assert me_resp.status_code == status.HTTP_200_OK
+    me_data = me_resp.json()
+    assert me_data["public_key"] == fake_public_key
+    assert me_data["telegram_id"] == 500000001
+
+
+async def test_link_ton_to_telegram_account(api_client: AsyncClient) -> None:
+    """Login via Telegram, then link TON with JWT → both fields present."""
+    tg_data = _make_telegram_auth_data(telegram_id=500000002)
+    tg_resp = await api_client.post("/v1/auth/telegram", json=tg_data)
+    assert tg_resp.status_code == status.HTTP_200_OK
+
+    access_tok = tg_resp.cookies.get("access_token")
+    assert access_tok
+
+    # Now link TON with the existing JWT
+    fake_public_key = "f" * 64
+    proof_data = {
+        "address": "0:" + "1" * 64,
+        "proof": {
+            "domain": "example.com",
+            "timestamp": int(time.time()),
+            "payload": "test-payload",
+            "signature": "AAAA",
+            "state_init": "AAAA",
+        },
+    }
+    api_client.cookies = {"access_token": access_tok}
+    with patch(
+        "src.modules.auth.services.ton_proof_service.TonProofService.verify",
+        return_value=fake_public_key,
+    ):
+        ton_resp = await api_client.post("/v1/auth/ton-proof", json=proof_data)
+    assert ton_resp.status_code == status.HTTP_200_OK
+
+    # Check /me returns both
+    new_access = ton_resp.cookies.get("access_token") or access_tok
+    api_client.cookies = {"access_token": new_access}
+    me_resp = await api_client.get("/v1/auth/me")
+    assert me_resp.status_code == status.HTTP_200_OK
+    me_data = me_resp.json()
+    assert me_data["public_key"] == fake_public_key
+    assert me_data["telegram_id"] == 500000002
+
+
+async def test_link_conflict_different_user(api_client: AsyncClient) -> None:
+    """Two users; trying to link the other's telegram_id → 409."""
+    # Create user A via Telegram
+    tg_data_a = _make_telegram_auth_data(telegram_id=500000003)
+    resp_a = await api_client.post("/v1/auth/telegram", json=tg_data_a)
+    assert resp_a.status_code == status.HTTP_200_OK
+
+    # Create user B via TON
+    fake_pk = "d" * 64
+    proof_data = {
+        "address": "0:" + "2" * 64,
+        "proof": {
+            "domain": "example.com",
+            "timestamp": int(time.time()),
+            "payload": "test-payload",
+            "signature": "AAAA",
+            "state_init": "AAAA",
+        },
+    }
+    with patch(
+        "src.modules.auth.services.ton_proof_service.TonProofService.verify",
+        return_value=fake_pk,
+    ):
+        resp_b = await api_client.post("/v1/auth/ton-proof", json=proof_data)
+    assert resp_b.status_code == status.HTTP_200_OK
+
+    access_tok_b = resp_b.cookies.get("access_token")
+    assert access_tok_b
+
+    # User B tries to link user A's telegram_id → 409
+    api_client.cookies = {"access_token": access_tok_b}
+    tg_data_conflict = _make_telegram_auth_data(telegram_id=500000003)
+    conflict_resp = await api_client.post("/v1/auth/telegram", json=tg_data_conflict)
+    assert conflict_resp.status_code == status.HTTP_409_CONFLICT
