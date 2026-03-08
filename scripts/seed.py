@@ -26,6 +26,7 @@ import src.modules.currency.models as _currency_models  # noqa: F401
 import src.modules.maps.models as _map_models  # noqa: F401
 import src.modules.npcs.models as _npc_models  # noqa: F401
 from src.db.session import AsyncSessionMaker
+from src.modules.auth.models import Role
 from src.modules.creature_species.constants import AbilityEffectType, CreatureType
 from src.modules.creature_species.models import Ability, CreatureSpecies
 from src.modules.items.models import ItemTemplate
@@ -391,8 +392,36 @@ async def upsert(session: AsyncSession, model: type[Any], data: dict[str, Any], 
 
 
 # ---------------------------------------------------------------------------
+# Default roles
+# ---------------------------------------------------------------------------
+
+DEFAULT_ROLES: list[dict[str, str]] = [
+    {"slug": "player", "name": "Player", "description": "Default role for all players"},
+    {"slug": "admin", "name": "Admin", "description": "Administrator with full access"},
+]
+
+
+# ---------------------------------------------------------------------------
 # Seeders
 # ---------------------------------------------------------------------------
+
+
+async def seed_roles(session: AsyncSession) -> int:
+    logger.info("[0/4] Seeding default roles...")
+
+    count = 0
+    for role_data in DEFAULT_ROLES:
+        stmt = pg_insert(Role).values(**role_data)
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["slug"],
+            set_={k: v for k, v in role_data.items() if k != "slug"},
+        )
+        await session.execute(stmt)
+        count += 1
+
+    await session.commit()
+    logger.info("[0/4] Seeding roles... {}/{} done", count, len(DEFAULT_ROLES))
+    return count
 
 
 async def seed_abilities(client: PokeAPIClient, session: AsyncSession, start: int, end: int) -> int:
@@ -570,6 +599,8 @@ async def main() -> None:
     client = PokeAPIClient()
     try:
         async with AsyncSessionMaker() as session:
+            await seed_roles(session)
+
             if not args.skip_abilities:
                 await seed_abilities(client, session, start, end)
 
