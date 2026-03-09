@@ -1,5 +1,6 @@
 import html as html_mod
 import json
+import uuid
 
 from dishka import FromDishka
 from fastapi import APIRouter, Request, Response
@@ -10,7 +11,9 @@ from src.config import settings
 from src.core.di import DishkaRoute
 from src.core.exceptions import AuthenticationError, ValidationError
 from src.modules.auth.models import User
+from src.modules.auth.repositories import UserRepository
 from src.modules.auth.services.auth_service import AuthService
+from src.modules.auth.services.jwt_service import JWTService
 from src.modules.auth.services.telegram_oauth_service import TelegramOAuthService
 
 telegram_oauth_router = APIRouter(prefix="/auth/telegram", route_class=DishkaRoute)
@@ -18,6 +21,7 @@ telegram_oauth_router = APIRouter(prefix="/auth/telegram", route_class=DishkaRou
 _COOKIE_PATH = "/v1/auth/telegram/callback"
 _COOKIE_MAX_AGE = 600
 _COOKIE_ORIGIN_KEY = "oauth_origin"
+_COOKIE_LINK_KEY = "oauth_link_token"
 
 
 def _error_html(title: str, message: str, target_origin: str | None = None) -> HTMLResponse:
@@ -77,11 +81,41 @@ def _validate_callback_request(
     return code, saved_state, code_verifier
 
 
+async def _resolve_link_user(
+    request: Request,
+    jwt_service: JWTService,
+    session: AsyncSession,
+) -> User | None:
+    """Resolve user from oauth_link_token cookie. Returns None on any failure (silent fallback)."""
+    token = request.cookies.get(_COOKIE_LINK_KEY)
+    if not token:
+        return None
+
+    try:
+        payload = jwt_service.validate_token(token, expected_type="access")
+    except AuthenticationError:
+        return None
+
+    sub = payload.get("sub")
+    if not isinstance(sub, str):
+        return None
+
+    try:
+        user_id = uuid.UUID(sub)
+    except ValueError:
+        return None
+
+    user_repo = UserRepository(session)
+    return await user_repo.get_by_id(user_id)
+
+
 @telegram_oauth_router.get("/login", include_in_schema=False)
 async def telegram_oauth_login(
     request: Request,
     oauth_service: FromDishka[TelegramOAuthService],
+    jwt_service: FromDishka[JWTService],
     origin: str | None = None,
+    token: str | None = None,
 ) -> RedirectResponse:
     host = request.headers.get("host", "")
 
@@ -124,6 +158,22 @@ async def telegram_oauth_login(
             samesite="lax",
             path=_COOKIE_PATH,
         )
+
+    # Store JWT for account linking (validate before storing)
+    if token:
+        try:
+            jwt_service.validate_token(token, expected_type="access")
+            response.set_cookie(
+                key=_COOKIE_LINK_KEY,
+                value=token,
+                max_age=_COOKIE_MAX_AGE,
+                httponly=True,
+                samesite="lax",
+                path=_COOKIE_PATH,
+            )
+        except AuthenticationError:
+            pass  # Invalid token — proceed as normal login
+
     return response
 
 
@@ -132,6 +182,7 @@ async def telegram_oauth_callback(
     request: Request,
     oauth_service: FromDishka[TelegramOAuthService],
     auth_service: FromDishka[AuthService],
+    jwt_service: FromDishka[JWTService],
     session: FromDishka[AsyncSession],
     current_user: FromDishka[User | None],
 ) -> HTMLResponse:
@@ -153,6 +204,10 @@ async def telegram_oauth_callback(
     except AuthenticationError as exc:
         return _error_html("OAuth Error", exc.detail, target_origin)
 
+    # Resolve link user from cookie if current_user not available via DI
+    if current_user is None:
+        current_user = await _resolve_link_user(request, jwt_service, session)
+
     # Issue app tokens
     auth_response = Response()
     token_response = await auth_service.login_telegram_profile(profile, auth_response, current_user=current_user)
@@ -168,5 +223,6 @@ async def telegram_oauth_callback(
     html_response.delete_cookie("oauth_state", path=_COOKIE_PATH)
     html_response.delete_cookie("oauth_verifier", path=_COOKIE_PATH)
     html_response.delete_cookie(_COOKIE_ORIGIN_KEY, path=_COOKIE_PATH)
+    html_response.delete_cookie(_COOKIE_LINK_KEY, path=_COOKIE_PATH)
 
     return html_response

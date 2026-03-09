@@ -286,6 +286,39 @@ async def test_telegram_oauth_login_redirects(api_client: AsyncClient) -> None:
     assert "oauth_verifier" in response.cookies
 
 
+async def test_telegram_oauth_login_with_token_sets_link_cookie(api_client: AsyncClient) -> None:
+    """GET /login?token=JWT sets oauth_link_token cookie."""
+    jwt_service = create_jwt_service()
+    user_id = uuid.uuid4()
+    token = jwt_service.create_access_token(user_id, [])
+
+    response = await api_client.get(
+        "/v1/auth/telegram/login",
+        params={"token": token},
+        follow_redirects=False,
+    )
+    assert response.status_code == status.HTTP_302_FOUND
+    assert "oauth_link_token" in response.cookies
+
+
+async def test_telegram_oauth_login_without_token_no_link_cookie(api_client: AsyncClient) -> None:
+    """GET /login without token does NOT set oauth_link_token cookie."""
+    response = await api_client.get("/v1/auth/telegram/login", follow_redirects=False)
+    assert response.status_code == status.HTTP_302_FOUND
+    assert "oauth_link_token" not in response.cookies
+
+
+async def test_telegram_oauth_login_invalid_token_no_link_cookie(api_client: AsyncClient) -> None:
+    """GET /login?token=invalid does NOT set oauth_link_token but still redirects."""
+    response = await api_client.get(
+        "/v1/auth/telegram/login",
+        params={"token": "invalid-jwt-token"},
+        follow_redirects=False,
+    )
+    assert response.status_code == status.HTTP_302_FOUND
+    assert "oauth_link_token" not in response.cookies
+
+
 async def test_telegram_oauth_callback_missing_state(api_client: AsyncClient) -> None:
     response = await api_client.get("/v1/auth/telegram/callback")
     assert response.status_code == status.HTTP_200_OK
