@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import sys
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import httpx
@@ -248,6 +250,24 @@ STAT_NAME_MAP: dict[str, str] = {
     "speed": "speed",
 }
 
+TOKEMON_DATA_PATH = Path(__file__).parent / "data" / "tokemons.json"
+
+
+def load_tokemon_names() -> dict[int, dict[str, str]]:
+    """Load crypto-themed name overrides keyed by pokedex_number."""
+    if not TOKEMON_DATA_PATH.exists():
+        return {}
+    with TOKEMON_DATA_PATH.open() as f:
+        entries: list[dict[str, Any]] = json.load(f)
+    return {
+        entry["pokedex_number"]: {
+            "name": entry["name"],
+            "slug": entry["name"].lower().replace(" ", "-"),
+            "description": entry["description"],
+        }
+        for entry in entries
+    }
+
 
 # ---------------------------------------------------------------------------
 # Transformers
@@ -269,7 +289,11 @@ def _first_english_effect(entries: list[dict[str, Any]]) -> str:
     return ""
 
 
-def transform_species(pokemon: dict[str, Any], species: dict[str, Any]) -> dict[str, Any]:
+def transform_species(
+    pokemon: dict[str, Any],
+    species: dict[str, Any],
+    name_override: dict[str, str] | None = None,
+) -> dict[str, Any]:
     stats: dict[str, int] = {}
     evs: dict[str, int] = {}
     for s in pokemon["stats"]:
@@ -288,7 +312,7 @@ def transform_species(pokemon: dict[str, Any], species: dict[str, Any]) -> dict[
     hatch_counter = species.get("hatch_counter") or 20
     sprites = pokemon.get("sprites", {})
 
-    return {
+    data: dict[str, Any] = {
         "slug": pokemon["name"],
         "name": pokemon["name"].replace("-", " ").title(),
         "pokedex_number": pokemon["id"],
@@ -317,6 +341,13 @@ def transform_species(pokemon: dict[str, Any], species: dict[str, Any]) -> dict[
         "sprite_front_shiny": sprites.get("front_shiny"),
         "sprite_back_shiny": sprites.get("back_shiny"),
     }
+
+    if name_override:
+        data["name"] = name_override["name"]
+        data["slug"] = name_override["slug"]
+        data["description"] = name_override["description"]
+
+    return data
 
 
 def transform_ability(data: dict[str, Any], *, is_hidden: bool) -> dict[str, Any]:
@@ -467,6 +498,10 @@ async def seed_abilities(client: PokeAPIClient, session: AsyncSession, start: in
 async def seed_creature_species(client: PokeAPIClient, session: AsyncSession, start: int, end: int) -> int:
     logger.info("[2/4] Fetching pokemon and species data for {}-{}...", start, end)
 
+    overrides = load_tokemon_names()
+    if overrides:
+        logger.info("[2/4] Loaded {} name overrides from tokemon data", len(overrides))
+
     ids = list(range(start, end + 1))
     pokemon_results, species_results = await asyncio.gather(
         asyncio.gather(*(client.fetch_pokemon(i) for i in ids), return_exceptions=True),
@@ -481,8 +516,8 @@ async def seed_creature_species(client: PokeAPIClient, session: AsyncSession, st
             logger.warning("Failed to fetch data for pokemon #{}: pkmn={}, spec={}", pid, pkmn, spec)
             continue
         try:
-            data = transform_species(pkmn, spec)
-            await upsert(session, CreatureSpecies, data)
+            data = transform_species(pkmn, spec, name_override=overrides.get(pid))
+            await upsert(session, CreatureSpecies, data, conflict_column="pokedex_number")
             count += 1
         except Exception:
             logger.exception("Failed to transform species #{}", pid)
