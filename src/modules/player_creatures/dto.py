@@ -116,6 +116,12 @@ class PartyAddDTO(BaseDTO):
     slot: int = Field(ge=0, le=5)
 
 
+class PartySlotCreateDTO(BaseDTO):
+    character_id: uuid.UUID
+    creature_id: uuid.UUID
+    slot: int = Field(ge=0, le=5)
+
+
 class StarterInfoDTO(BaseDTO):
     species_id: uuid.UUID
     display_order: int

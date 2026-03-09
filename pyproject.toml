@@ -138,6 +138,9 @@ external = [ "WPS" ]
 "src/modules/characters/services.py" = [
   "PLC0415", # lazy import to avoid circular dependency
 ]
+"src/modules/player_creatures/services.py" = [
+  "S311", # game randomness does not need cryptographic PRNG
+]
 "scripts/*.py" = [
   "INP001", # standalone scripts, not a package
   "PLR2004", # magic values in seed data
