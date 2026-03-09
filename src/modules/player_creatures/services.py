@@ -33,9 +33,8 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from src.modules.auth.models import User
-    from src.modules.characters.models import PlayerCharacter
     from src.modules.creature_species.models import CreatureSpecies
+    from src.modules.player_creatures.models import PlayerCreature
 
 
 # ── Helpers ──────────────────────────────────────────────
@@ -86,18 +85,6 @@ def _calculate_all_stats(
         stats[stat_name] = calc.calculate_stat(base, iv, ev, level, modifier)
 
     return stats
-
-
-async def get_character_for_user(session: "AsyncSession", user: "User") -> "PlayerCharacter":
-    if user.public_key is None:
-        msg = "Wallet authentication required"
-        raise AppValidationError(msg)
-    repo = PlayerCharacterRepository(session)
-    character = await repo.get_by_user_id(user.public_key)
-    if character is None:
-        msg = "Character not found"
-        raise NotFoundError(msg)
-    return character
 
 
 # ── CRUD ─────────────────────────────────────────────────
@@ -391,3 +378,55 @@ async def remove_from_party(
         msg = "Party slot not found"
         raise NotFoundError(msg)
     await repo.delete(instance)
+
+
+# ── Item Effects ────────────────────────────────────────
+
+
+async def _apply_heal_hp(creature: "PlayerCreature", value: int) -> str:
+    if creature.current_hp >= creature.max_hp:
+        msg = "Creature already at full HP"
+        raise AppValidationError(msg)
+    old_hp = creature.current_hp
+    creature.current_hp = min(creature.current_hp + value, creature.max_hp)
+    return f"Healed {creature.current_hp - old_hp} HP (now {creature.current_hp}/{creature.max_hp})"
+
+
+async def _apply_revive(creature: "PlayerCreature", value: int) -> str:
+    if creature.current_hp > 0:
+        msg = "Creature is not fainted"
+        raise AppValidationError(msg)
+    creature.current_hp = min(value, creature.max_hp)
+    return f"Revived with {creature.current_hp} HP"
+
+
+async def _apply_boost_exp(creature: "PlayerCreature", value: int) -> str:
+    creature.experience += value
+    return f"Gained {value} experience (now {creature.experience})"
+
+
+_EFFECT_HANDLERS: dict[str, object] = {
+    "heal_hp": _apply_heal_hp,
+    "revive": _apply_revive,
+    "boost_exp": _apply_boost_exp,
+}
+
+
+async def apply_item_effect(
+    session: "AsyncSession",
+    creature_id: "uuid.UUID",
+    character_id: "uuid.UUID",
+    effect_type: str,
+    effect_value: int,
+) -> str:
+    """Apply item effect to creature. Returns human-readable message."""
+    handler = _EFFECT_HANDLERS.get(effect_type)
+    if handler is None:
+        msg = f"Effect '{effect_type}' is not yet supported"
+        raise AppValidationError(msg)
+    repo = PlayerCreatureRepository(session)
+    creature = await repo.get_by_id_and_owner(creature_id, character_id)
+    if creature is None:
+        msg = "Creature not found"
+        raise NotFoundError(msg)
+    return await handler(creature, effect_value)  # type: ignore[operator, no-any-return]

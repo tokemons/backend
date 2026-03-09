@@ -9,6 +9,7 @@ from src.core.openapi import AuthAwareDishkaRoute
 from src.core.types.dto import PaginatedResponse
 from src.modules.auth.dependencies import require_permission
 from src.modules.auth.models import User
+from src.modules.characters.services import get_character_for_user
 from src.modules.player_creatures import services
 from src.modules.player_creatures.dto import (
     PlayerCreatureGrantDTO,
@@ -26,7 +27,7 @@ async def get_my_creatures(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PaginatedResponse[PlayerCreatureReadDTO]:
-    character = await services.get_character_for_user(session, user)
+    character = await get_character_for_user(session, user)
     result = await services.get_my_creatures(session, character.id, limit=limit, offset=offset)
     return PaginatedResponse.create(
         items=list(result.items),
@@ -42,7 +43,7 @@ async def get_creature(
     user: FromDishka[User],
     session: FromDishka[AsyncSession],
 ) -> PlayerCreatureReadDTO:
-    character = await services.get_character_for_user(session, user)
+    character = await get_character_for_user(session, user)
     return await services.get_creature_by_id(session, creature_id, character.id)
 
 
@@ -53,7 +54,7 @@ async def update_creature(
     user: FromDishka[User],
     session: FromDishka[AsyncSession],
 ) -> PlayerCreatureReadDTO:
-    character = await services.get_character_for_user(session, user)
+    character = await get_character_for_user(session, user)
     result = await services.update_creature(session, creature_id, character.id, data)
     await session.commit()
     return result

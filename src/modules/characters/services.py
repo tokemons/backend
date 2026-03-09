@@ -18,7 +18,21 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from src.core.types.repositories import PaginatedResult
+    from src.modules.auth.models import User
     from src.modules.characters.constants import Direction
+
+
+async def get_character_for_user(session: "AsyncSession", user: "User") -> PlayerCharacter:
+    """Resolve User → PlayerCharacter via wallet public_key."""
+    if user.public_key is None:
+        msg = "Wallet authentication required"
+        raise ValidationError(msg)
+    repo = PlayerCharacterRepository(session)
+    character = await repo.get_by_user_id(user.public_key)
+    if character is None:
+        msg = "Character not found"
+        raise NotFoundError(msg)
+    return character
 
 
 async def create_character(

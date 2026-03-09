@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.openapi import AuthAwareDishkaRoute
 from src.modules.auth.models import User
+from src.modules.characters.services import get_character_for_user
 from src.modules.player_creatures import services
 from src.modules.player_creatures.dto import (
     PartyAddDTO,
@@ -19,7 +20,7 @@ async def get_party(
     user: FromDishka[User],
     session: FromDishka[AsyncSession],
 ) -> list[PartySlotReadDTO]:
-    character = await services.get_character_for_user(session, user)
+    character = await get_character_for_user(session, user)
     return await services.get_party(session, character.id)
 
 
@@ -29,7 +30,7 @@ async def reorder_party(
     user: FromDishka[User],
     session: FromDishka[AsyncSession],
 ) -> list[PartySlotReadDTO]:
-    character = await services.get_character_for_user(session, user)
+    character = await get_character_for_user(session, user)
     result = await services.reorder_party(session, character.id, slots)
     await session.commit()
     return result
@@ -41,7 +42,7 @@ async def add_to_party(
     user: FromDishka[User],
     session: FromDishka[AsyncSession],
 ) -> PartySlotReadDTO:
-    character = await services.get_character_for_user(session, user)
+    character = await get_character_for_user(session, user)
     result = await services.add_to_party(session, character.id, data)
     await session.commit()
     return result
@@ -53,6 +54,6 @@ async def remove_from_party(
     user: FromDishka[User],
     session: FromDishka[AsyncSession],
 ) -> None:
-    character = await services.get_character_for_user(session, user)
+    character = await get_character_for_user(session, user)
     await services.remove_from_party(session, character.id, slot)
     await session.commit()
