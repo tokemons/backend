@@ -170,15 +170,6 @@ class TestCalculateDamage:
             base_stats={"attack": 80, "defense": 100, "special_attack": 90, "special_defense": 85, "speed": 95},
             types=["normal"],
         )
-        damage_burned, _ = calculate_damage(
-            attacker,
-            defender,
-            move_power=80,
-            move_type="normal",
-            move_category="physical",
-            weather=Weather.CLEAR,
-            random_factor=1.0,
-        )
 
         attacker_healthy = build_creature_battle_state(
             creature_id=attacker.creature_id,
@@ -187,15 +178,26 @@ class TestCalculateDamage:
             base_stats={"attack": 100, "defense": 80, "special_attack": 90, "special_defense": 85, "speed": 95},
             types=["fire"],
         )
-        damage_healthy, _ = calculate_damage(
-            attacker_healthy,
-            defender,
-            move_power=80,
-            move_type="normal",
-            move_category="physical",
-            weather=Weather.CLEAR,
-            random_factor=1.0,
-        )
+
+        with patch("src.modules.battles.engine.damage.random.random", return_value=1.0):
+            damage_burned, _ = calculate_damage(
+                attacker,
+                defender,
+                move_power=80,
+                move_type="normal",
+                move_category="physical",
+                weather=Weather.CLEAR,
+                random_factor=1.0,
+            )
+            damage_healthy, _ = calculate_damage(
+                attacker_healthy,
+                defender,
+                move_power=80,
+                move_type="normal",
+                move_category="physical",
+                weather=Weather.CLEAR,
+                random_factor=1.0,
+            )
 
         assert damage_burned < damage_healthy
 
