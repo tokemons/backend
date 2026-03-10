@@ -16,7 +16,7 @@ spec:
         - name: ghcr-secret
       containers:
         - name: app
-          image: ghcr.io/ruslan-korneev/tokemons-api:20260310125148-ef3a813 # {"$imagepolicy": "flux-system:tokemons-api"}
+          image: ghcr.io/ruslan-korneev/tokemons-api:20260310154637-e498c4f # {"$imagepolicy": "flux-system:tokemons-api"}
           args: ["uv", "run", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
           ports:
             - containerPort: 8000
