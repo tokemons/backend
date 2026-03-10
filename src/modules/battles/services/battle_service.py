@@ -15,8 +15,8 @@ from src.modules.battles.dto import (
     SubmitActionDTO,
 )
 from src.modules.battles.engine.abilities import apply_on_entry_ability
-from src.modules.battles.engine.state import BattleSession, TurnAction
-from src.modules.battles.engine.turn_resolver import resolve_turn
+from src.modules.battles.engine.state import BattleSession, BattleStartResult, TurnAction
+from src.modules.battles.engine.turn_resolver import calculate_escape_chance, resolve_turn
 from src.modules.battles.repositories import BattleRepository, BattleTurnRepository
 from src.modules.battles.services.creature_loader import load_player_creature_state, load_wild_creature_state
 
@@ -43,7 +43,7 @@ async def start_battle(
     battle_type: BattleType,
     opponent_character_id: uuid.UUID | None = None,
     map_id: uuid.UUID | None = None,
-) -> BattleReadDTO:
+) -> BattleStartResult:
     """Start a new battle. Creates DB record and in-memory session."""
     # BR-BTL-001: No active battles
     if session_manager.is_in_battle(initiator_character_id):
@@ -97,11 +97,10 @@ async def start_battle(
     session_manager.create_session(battle_session)
 
     # Apply on-entry abilities (side effects modify creature states)
-    # TODO(ws): entry_events needed for WebSocket battle.start notification (Phase 6)  # noqa: TD003, FIX002
     entry_events = apply_on_entry_ability(initiator_state, opponent_state)
     entry_events.extend(apply_on_entry_ability(opponent_state, initiator_state))
 
-    return battle_read
+    return BattleStartResult(battle=battle_read, entry_events=entry_events)
 
 
 # ── Submit Action ──
@@ -241,6 +240,47 @@ async def forfeit_battle(
         )
 
     return await get_battle_details(session, battle_session.battle_id, character_id)
+
+
+# ── Run (Escape) ──
+
+
+async def attempt_run(
+    session: AsyncSession,
+    session_manager: BattleSessionManager,
+    character_id: uuid.UUID,
+) -> tuple[bool, float]:
+    """Attempt to run from a wild battle. Returns (success, escape_chance)."""
+    battle_session = session_manager.get_session_for_character(character_id)
+    if battle_session is None:
+        msg = "No active battle found"
+        raise NotFoundError(msg)
+
+    if battle_session.battle_type != BattleType.WILD:
+        msg = "Can only run from wild battles"
+        raise ValidationError(msg)
+
+    if battle_session.initiator_state is None or battle_session.opponent_state is None:
+        msg = "Invalid battle state"
+        raise ValidationError(msg)
+
+    battle_session.escape_attempts += 1
+    player_speed = battle_session.initiator_state.base_stats.get("speed", 0)
+    opponent_speed = battle_session.opponent_state.base_stats.get("speed", 0)
+
+    escape_chance = calculate_escape_chance(player_speed, opponent_speed, battle_session.escape_attempts)
+    success = random.random() < escape_chance
+
+    if success:
+        await _end_battle(
+            session,
+            session_manager,
+            battle_session,
+            winner_character_id=None,
+            status=BattleStatus.CANCELLED,
+        )
+
+    return success, escape_chance
 
 
 # ── End Battle (internal) ──

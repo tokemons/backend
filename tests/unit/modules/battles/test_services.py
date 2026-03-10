@@ -95,7 +95,8 @@ class TestStartBattle:
                 battle_type=BattleType.WILD,
             )
 
-        assert result == expected
+        assert result.battle == expected
+        assert result.entry_events == []
         assert manager.is_in_battle(initiator_id)
 
     async def test_happy_path_pvp(self) -> None:
@@ -126,7 +127,8 @@ class TestStartBattle:
                 opponent_character_id=opponent_id,
             )
 
-        assert result == expected
+        assert result.battle == expected
+        assert result.entry_events == []
         assert manager.is_in_battle(initiator_id)
         assert manager.is_in_battle(opponent_id)
 
@@ -518,3 +520,78 @@ class TestGetBattleTurns:
             pytest.raises(NotFoundError, match="Battle not found"),
         ):
             await battle_service.get_battle_turns(session, uuid.uuid4(), uuid.uuid4())
+
+
+# ── Attempt Run ──
+
+
+_PATCH_CALC_ESCAPE = "src.modules.battles.services.battle_service.calculate_escape_chance"
+
+
+class TestAttemptRun:
+    async def test_no_active_battle(self) -> None:
+        session = AsyncMock()
+        manager = BattleSessionManager()
+
+        with pytest.raises(NotFoundError, match="No active battle found"):
+            await battle_service.attempt_run(session, manager, uuid.uuid4())
+
+    async def test_cannot_run_from_pvp(self) -> None:
+        session = AsyncMock()
+        manager = BattleSessionManager()
+
+        initiator_id = uuid.uuid4()
+        bs = build_battle_session(
+            initiator_id=initiator_id,
+            battle_type=BattleType.PVP,
+        )
+        manager.create_session(bs)
+
+        with pytest.raises(ValidationError, match="Can only run from wild battles"):
+            await battle_service.attempt_run(session, manager, initiator_id)
+
+    async def test_successful_escape(self) -> None:
+        session = AsyncMock()
+        manager = BattleSessionManager()
+
+        initiator_id = uuid.uuid4()
+        battle_id = uuid.uuid4()
+        bs = build_battle_session(
+            battle_id=battle_id,
+            initiator_id=initiator_id,
+            battle_type=BattleType.WILD,
+        )
+        manager.create_session(bs)
+
+        with (
+            patch(_PATCH_END_BATTLE) as mock_end,
+            patch("src.modules.battles.services.battle_service.random") as mock_random,
+        ):
+            mock_random.random.return_value = 0.0  # always below escape chance
+            success, chance = await battle_service.attempt_run(session, manager, initiator_id)
+
+        assert success is True
+        assert chance > 0
+        mock_end.assert_awaited_once()
+
+    async def test_failed_escape(self) -> None:
+        session = AsyncMock()
+        manager = BattleSessionManager()
+
+        initiator_id = uuid.uuid4()
+        bs = build_battle_session(
+            initiator_id=initiator_id,
+            battle_type=BattleType.WILD,
+        )
+        manager.create_session(bs)
+
+        with (
+            patch(_PATCH_END_BATTLE) as mock_end,
+            patch("src.modules.battles.services.battle_service.random") as mock_random,
+        ):
+            mock_random.random.return_value = 0.99  # above escape chance
+            success, chance = await battle_service.attempt_run(session, manager, initiator_id)
+
+        assert success is False
+        assert chance > 0
+        mock_end.assert_not_awaited()

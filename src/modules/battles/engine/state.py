@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from src.modules.battles.constants import BattleAction, BattleType, StatusEffect
+    from src.modules.battles.dto import BattleReadDTO
     from src.modules.creature_species.constants import AbilityEffectType
 
 
@@ -87,3 +88,9 @@ class TurnResult:
     events: list[TurnEvent] = field(default_factory=list)
     battle_ended: bool = False
     winner_character_id: UUID | None = None
+
+
+@dataclass
+class BattleStartResult:
+    battle: BattleReadDTO
+    entry_events: list[TurnEvent]

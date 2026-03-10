@@ -177,7 +177,14 @@ def get_app() -> FastAPI:
     # 3. Request ID (outermost - runs first, generates/tracks request IDs)
     app.add_middleware(RequestIDMiddleware)
 
+    app.state.event_bus = event_bus
+
     app.include_router(core_router)
+
+    # WebSocket endpoint (outside HTTP middleware stack)
+    from src.core.ws.handler import websocket_handler
+
+    app.add_api_websocket_route("/v1/ws/game", websocket_handler)
 
     # OpenAPI: inject BearerAuth security scheme
     from src.core.openapi import custom_openapi

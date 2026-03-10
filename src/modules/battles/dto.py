@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from enum import StrEnum
 
 from src.core.types.dto import BaseDTO
 from src.modules.battles.constants import BattleStatus, BattleType
@@ -70,3 +71,33 @@ class SubmitActionDTO(BaseDTO):
     move_power: int | None = None
     move_type: str | None = None
     move_category: str | None = None
+
+
+class BattleStartRequestDTO(BaseDTO):
+    initiator_creature_id: uuid.UUID
+    opponent_creature_id: uuid.UUID
+    battle_type: BattleType
+    opponent_character_id: uuid.UUID | None = None
+    map_id: uuid.UUID | None = None
+
+
+class ActionStatus(StrEnum):
+    WAITING = "waiting"
+    RESOLVED = "resolved"
+
+
+class TurnResultDTO(BaseDTO):
+    turn_number: int
+    events: list[dict[str, object]]
+    battle_ended: bool
+    winner_character_id: uuid.UUID | None = None
+
+
+class BattleActionResponseDTO(BaseDTO):
+    status: ActionStatus
+    turn_result: TurnResultDTO | None = None
+
+
+class EscapeResultDTO(BaseDTO):
+    success: bool
+    escape_chance: float

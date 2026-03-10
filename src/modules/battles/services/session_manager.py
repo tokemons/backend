@@ -41,3 +41,6 @@ class BattleSessionManager:
     def is_in_battle(self, character_id: UUID) -> bool:
         """BR-BTL-001: Check if character is already in a battle."""
         return character_id in self._character_battles
+
+
+battle_session_manager = BattleSessionManager()
