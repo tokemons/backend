@@ -5,10 +5,10 @@ from dishka import FromDishka
 from fastapi import APIRouter, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.constants import TimePeriod
 from src.core.openapi import AuthAwareDishkaRoute
 from src.modules.auth.models import User
 from src.modules.npcs import services
-from src.modules.npcs.constants import TimePeriod
 from src.modules.npcs.dto import DialogueNodeResponseDTO
 
 dialogue_router = APIRouter(prefix="/npcs", tags=["npcs / dialogue"], route_class=AuthAwareDishkaRoute)

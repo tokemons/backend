@@ -21,8 +21,8 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from src.core.constants import TimePeriod
     from src.core.types.repositories import PaginatedResult
-    from src.modules.npcs.constants import TimePeriod
     from src.modules.npcs.models import DialogueNode
 
 

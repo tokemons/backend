@@ -1,5 +1,9 @@
 from enum import StrEnum
 
+from src.core.constants import TimePeriod
+
+__all__ = ("NPCType", "TimePeriod")
+
 
 class NPCType(StrEnum):
     GENERIC = "generic"
@@ -7,10 +11,3 @@ class NPCType(StrEnum):
     SHOPKEEPER = "shopkeeper"
     HEALER = "healer"
     OFFICER = "officer"
-
-
-class TimePeriod(StrEnum):
-    DAWN = "dawn"
-    DAY = "day"
-    DUSK = "dusk"
-    NIGHT = "night"

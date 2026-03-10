@@ -528,7 +528,7 @@ class TestPlayerCreatureServices:
             "ev_special_defense": 0,
             "ev_speed": 0,
         }
-        stats = services._calculate_all_stats(species, level=5, nature="hardy", ivs=ivs, evs=evs)
+        stats = services.calculate_all_stats(species, level=5, nature="hardy", ivs=ivs, evs=evs)
 
         expected_hp = StatCalculator.calculate_max_hp(45, 0, 0, 5)
         expected_attack = StatCalculator.calculate_stat(49, 0, 0, 5, 1.0)

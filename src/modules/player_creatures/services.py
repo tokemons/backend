@@ -59,7 +59,7 @@ def _pick_random_nature() -> str:
     return random.choice(list(NATURE_MODIFIERS.keys()))
 
 
-def _calculate_all_stats(
+def calculate_all_stats(
     species: "CreatureSpecies",
     level: int,
     nature: str,
@@ -167,7 +167,7 @@ async def grant_creature(
         "ev_speed": 0,
     }
 
-    stats = _calculate_all_stats(species, data.level, data.nature, ivs, evs)
+    stats = calculate_all_stats(species, data.level, data.nature, ivs, evs)
 
     create_dto = PlayerCreatureCreateDTO(
         owner_character_id=data.owner_character_id,
@@ -247,7 +247,7 @@ async def choose_starter(
         "ev_speed": 0,
     }
 
-    stats = _calculate_all_stats(species, level, nature, ivs, evs)
+    stats = calculate_all_stats(species, level, nature, ivs, evs)
 
     create_dto = PlayerCreatureCreateDTO(
         owner_character_id=character_id,

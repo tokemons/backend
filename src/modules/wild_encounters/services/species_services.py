@@ -1,9 +1,9 @@
 from typing import TYPE_CHECKING
 
+from src.core.constants import TimePeriod
 from src.core.exceptions import ConflictError, NotFoundError
 from src.core.exceptions import ValidationError as AppValidationError
 from src.modules.creature_species.repositories import CreatureSpeciesRepository
-from src.modules.wild_encounters.constants import TimePeriod
 from src.modules.wild_encounters.models import WildSpawnSpecies
 from src.modules.wild_encounters.repositories import WildSpawnSpeciesRepository, WildSpawnZoneRepository
 

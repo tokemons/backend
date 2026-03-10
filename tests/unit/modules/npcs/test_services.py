@@ -4,10 +4,10 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from src.core.constants import TimePeriod
 from src.core.exceptions import ConflictError, NotFoundError, ValidationError
 from src.core.types.repositories import PaginatedResult
 from src.modules.npcs import services
-from src.modules.npcs.constants import TimePeriod
 from src.modules.npcs.dto import (
     DialogueChoiceInputDTO,
     DialogueNodeInputDTO,

@@ -3,10 +3,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from src.core.constants import TimePeriod
 from src.core.exceptions import ConflictError, NotFoundError
 from src.core.exceptions import ValidationError as AppValidationError
 from src.core.types.repositories import PaginatedResult
-from src.modules.wild_encounters.constants import TimePeriod
 from src.modules.wild_encounters.dto import WildSpawnZoneCreateDTO, WildSpawnZoneUpdateDTO
 from src.modules.wild_encounters.services import encounter_services, species_services, zone_services
 from tests.factories.wild_encounters import (

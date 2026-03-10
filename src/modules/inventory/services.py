@@ -78,6 +78,28 @@ async def consume_item(
     )
 
 
+async def remove_from_inventory(
+    session: "AsyncSession",
+    character_id: "uuid.UUID",
+    item_template_id: "uuid.UUID",
+    quantity: int = 1,
+) -> None:
+    repo = PlayerInventoryRepository(session)
+    instance = await repo.get_by_character_and_item(character_id, item_template_id)
+    if instance is None:
+        msg = "Item not found in inventory"
+        raise NotFoundError(msg)
+
+    if quantity > instance.quantity:
+        msg = "Insufficient quantity"
+        raise AppValidationError(msg)
+
+    if quantity == instance.quantity:
+        await repo.delete(instance)
+    else:
+        instance.quantity -= quantity
+
+
 # ── Internal (shops, quests) ─────────────────────────────
 
 
@@ -116,25 +138,3 @@ async def add_to_inventory(
         quantity=quantity,
     )
     return await repo.save(create_dto)
-
-
-async def remove_from_inventory(
-    session: "AsyncSession",
-    character_id: "uuid.UUID",
-    item_template_id: "uuid.UUID",
-    quantity: int = 1,
-) -> None:
-    repo = PlayerInventoryRepository(session)
-    instance = await repo.get_by_character_and_item(character_id, item_template_id)
-    if instance is None:
-        msg = "Item not found in inventory"
-        raise NotFoundError(msg)
-
-    if quantity > instance.quantity:
-        msg = "Insufficient quantity"
-        raise AppValidationError(msg)
-
-    if quantity == instance.quantity:
-        await repo.delete(instance)
-    else:
-        instance.quantity -= quantity

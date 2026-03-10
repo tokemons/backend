@@ -3,11 +3,10 @@ from unittest.mock import patch
 
 import pytest
 
+from src.core.constants import TimePeriod, get_current_time_period
 from src.modules.wild_encounters.constants import (
-    TimePeriod,
     calculate_wild_max_hp,
     calculate_wild_stat,
-    get_current_time_period,
 )
 
 
@@ -29,7 +28,7 @@ class TestGetCurrentTimePeriod:
     )
     def test_time_period_boundaries(self, hour: int, expected: TimePeriod) -> None:
         mock_dt = datetime(2026, 1, 1, hour, 0, 0, tzinfo=UTC)
-        with patch("src.modules.wild_encounters.constants.datetime") as mock_datetime:
+        with patch("src.core.constants.datetime") as mock_datetime:
             mock_datetime.now.return_value = mock_dt
             mock_datetime.side_effect = datetime
             result = get_current_time_period()
