@@ -459,6 +459,320 @@ def get_custom_swagger_ui_html(
         .swagger-ui .servers > label {{ color: #8B95A5; }}
         .swagger-ui .servers > label select {{ background: #182230; border-color: #2D3B4E; color: #E1E4E8; }}
         .swagger-ui input[type=checkbox] {{ accent-color: #0098EA; }}
+
+        /* ── WebSocket Panel ── */
+        #ws-panel {{
+            max-width: 1460px;
+            margin: 20px auto 0;
+            padding: 0 20px;
+            font-family: "Inter", sans-serif;
+        }}
+        #ws-panel-header {{
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 20px;
+            background: #1C2533;
+            border: 1px solid #2D3B4E;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }}
+        #ws-panel-header:hover {{ background: #243044; }}
+        #ws-panel-header h3 {{
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+            color: #E1E4E8;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }}
+        .ws-badge {{
+            background: #0098EA;
+            color: #fff;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 500;
+        }}
+        .ws-chevron {{
+            transition: transform 0.2s;
+            fill: #8B95A5;
+        }}
+        #ws-panel.ws-panel-open .ws-chevron {{
+            transform: rotate(90deg);
+        }}
+        #ws-panel-body {{
+            display: none;
+            background: #1C2533;
+            border: 1px solid #2D3B4E;
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            overflow: hidden;
+        }}
+        #ws-panel.ws-panel-open #ws-panel-header {{
+            border-radius: 8px 8px 0 0;
+        }}
+        #ws-panel.ws-panel-open #ws-panel-body {{
+            display: block;
+        }}
+        .ws-section {{
+            padding: 16px 20px;
+            border-bottom: 1px solid #2D3B4E;
+        }}
+        .ws-section:last-child {{ border-bottom: none; }}
+        .ws-section h4 {{
+            margin: 0 0 12px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #E1E4E8;
+        }}
+        .ws-section p {{
+            margin: 4px 0;
+            font-size: 13px;
+            color: #8B95A5;
+        }}
+        .ws-section code {{
+            background: #182230;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #58A6FF;
+            font-family: "SF Mono", "Fira Code", monospace;
+        }}
+        .ws-table {{
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }}
+        .ws-table th {{
+            text-align: left;
+            padding: 8px 12px;
+            color: #8B95A5;
+            border-bottom: 1px solid #2D3B4E;
+            font-weight: 500;
+        }}
+        .ws-table td {{
+            padding: 8px 12px;
+            color: #E1E4E8;
+            border-bottom: 1px solid #2D3B4E;
+        }}
+        .ws-table td code {{
+            background: #182230;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #58A6FF;
+            font-family: "SF Mono", "Fira Code", monospace;
+        }}
+        .ws-msg-group-header {{
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 0;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            color: #8B95A5;
+        }}
+        .ws-msg-group-header:hover {{ color: #E1E4E8; }}
+        .ws-msg-group-body {{ display: none; }}
+        .ws-msg-group.open .ws-msg-group-body {{ display: block; }}
+        .ws-msg-group .ws-chevron-sm {{
+            transition: transform 0.2s;
+            fill: #8B95A5;
+        }}
+        .ws-msg-group.open .ws-chevron-sm {{ transform: rotate(90deg); }}
+        .ws-msg-type {{
+            margin: 4px 0;
+            border: 1px solid #2D3B4E;
+            border-radius: 6px;
+            overflow: hidden;
+        }}
+        .ws-msg-type-header {{
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px;
+            cursor: pointer;
+            background: #182230;
+            transition: background 0.15s;
+        }}
+        .ws-msg-type-header:hover {{ background: #1a2a3d; }}
+        .ws-msg-type-badge {{
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #fff;
+            flex-shrink: 0;
+        }}
+        .ws-msg-type-badge.send {{ background: #0098EA; }}
+        .ws-msg-type-badge.recv {{ background: #1a9a5c; }}
+        .ws-msg-type-name {{
+            font-size: 13px;
+            font-weight: 500;
+            color: #E1E4E8;
+            font-family: "SF Mono", "Fira Code", monospace;
+        }}
+        .ws-msg-type-desc {{
+            font-size: 12px;
+            color: #8B95A5;
+            margin-left: auto;
+        }}
+        .ws-msg-type-body {{
+            display: none;
+            padding: 12px;
+            background: #141B24;
+            border-top: 1px solid #2D3B4E;
+        }}
+        .ws-msg-type.open .ws-msg-type-body {{ display: block; }}
+        .ws-msg-type-body pre {{
+            margin: 0;
+            font-size: 12px;
+            color: #E1E4E8;
+            font-family: "SF Mono", "Fira Code", monospace;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }}
+        .ws-client-header {{
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }}
+        .ws-status-dot {{
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #6b7280;
+            flex-shrink: 0;
+        }}
+        .ws-status-dot.connecting {{ background: #e6a23c; }}
+        .ws-status-dot.open {{ background: #2ecc71; box-shadow: 0 0 6px rgba(46,204,113,0.6); }}
+        .ws-status-text {{
+            font-size: 13px;
+            color: #8B95A5;
+        }}
+        .ws-connect-btn {{
+            margin-left: auto;
+            padding: 6px 16px;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #fff;
+            background: #0098EA;
+            cursor: pointer;
+            transition: background 0.15s;
+        }}
+        .ws-connect-btn:hover {{ background: #007bbd; }}
+        .ws-connect-btn.connected {{ background: #c0392b; }}
+        .ws-connect-btn.connected:hover {{ background: #a93226; }}
+        .ws-input-area {{
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 12px;
+        }}
+        .ws-input-row {{
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }}
+        .ws-input-row select {{
+            flex: 1;
+            padding: 6px 10px;
+            background: #182230;
+            border: 1px solid #2D3B4E;
+            border-radius: 6px;
+            color: #E1E4E8;
+            font-size: 13px;
+        }}
+        .ws-input-row select option {{ background: #1C2533; }}
+        #ws-message-input {{
+            width: 100%;
+            min-height: 100px;
+            padding: 10px 12px;
+            background: #182230;
+            border: 1px solid #2D3B4E;
+            border-radius: 6px;
+            color: #E1E4E8;
+            font-family: "SF Mono", "Fira Code", monospace;
+            font-size: 12px;
+            resize: vertical;
+            outline: none;
+        }}
+        #ws-message-input:focus {{ border-color: #0098EA; }}
+        .ws-input-actions {{
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }}
+        .ws-input-actions label {{
+            font-size: 12px;
+            color: #8B95A5;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+        }}
+        .ws-send-btn {{
+            margin-left: auto;
+            padding: 6px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #fff;
+            background: #0098EA;
+            cursor: pointer;
+            transition: background 0.15s;
+        }}
+        .ws-send-btn:hover {{ background: #007bbd; }}
+        .ws-send-btn:disabled {{ background: #2D3B4E; cursor: not-allowed; }}
+        .ws-log {{
+            max-height: 400px;
+            overflow-y: auto;
+            background: #141B24;
+            border: 1px solid #2D3B4E;
+            border-radius: 6px;
+            padding: 8px;
+            margin-bottom: 8px;
+        }}
+        .ws-log-entry {{
+            padding: 6px 10px;
+            margin: 2px 0;
+            border-left: 3px solid #2D3B4E;
+            font-size: 12px;
+            font-family: "SF Mono", "Fira Code", monospace;
+            word-break: break-all;
+        }}
+        .ws-log-entry .ws-log-time {{ color: #5C6878; margin-right: 6px; }}
+        .ws-log-entry .ws-log-arrow {{ margin-right: 6px; font-weight: 700; }}
+        .ws-log-entry.sent {{ border-left-color: #0098EA; }}
+        .ws-log-entry.sent .ws-log-arrow {{ color: #0098EA; }}
+        .ws-log-entry.received {{ border-left-color: #1a9a5c; }}
+        .ws-log-entry.received .ws-log-arrow {{ color: #1a9a5c; }}
+        .ws-log-entry.error {{ border-left-color: #c0392b; color: #e74c3c; }}
+        .ws-log-entry.error .ws-log-arrow {{ color: #c0392b; }}
+        .ws-log-entry.system {{ border-left-color: #6b7280; color: #8B95A5; }}
+        .ws-log-entry .ws-log-text {{ color: #E1E4E8; }}
+        .ws-log-entry.error .ws-log-text {{ color: #e74c3c; }}
+        .ws-log-entry.system .ws-log-text {{ color: #8B95A5; }}
+        .ws-clear-btn {{
+            padding: 4px 12px;
+            border: 1px solid #2D3B4E;
+            border-radius: 4px;
+            background: transparent;
+            color: #8B95A5;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }}
+        .ws-clear-btn:hover {{ background: #2D3B4E; color: #E1E4E8; }}
+
         .swagger-ui .wrapper {{ background: transparent; }}
         .swagger-ui .opblock-tag {{ border-bottom: 1px solid #2D3B4E; }}
         .swagger-ui section.models h4 span {{ color: #E1E4E8 !important; }}
@@ -531,8 +845,52 @@ def get_custom_swagger_ui_html(
             user: null,              // UserReadDTO from GET /me (or null)
             tonSdkConnected: false,  // TonConnect SDK session active
             tonSdkRawAddress: null,  // raw address from TonConnect SDK (0:hex format)
+            ws: null,                // WebSocket instance
+            wsStatus: "closed",      // "closed" | "connecting" | "open"
         }};
         let syncGeneration = 0;
+
+        // --- WS Message Type Catalog ---
+        var WS_MESSAGE_TYPES = {{
+            clientToServer: [
+                {{
+                    type: "battle.action",
+                    description: "Submit a battle action (attack, switch, use item)",
+                    payloadSchema: "action: string (required)\\nmove_id: UUID (optional)\\nmove_power: int (optional)\\nmove_type: string (optional)\\nmove_category: string (optional)",
+                    example: {{ type: "battle.action", payload: {{ action: "attack", move_id: "00000000-0000-0000-0000-000000000001" }}, request_id: "optional-uuid" }}
+                }},
+                {{
+                    type: "battle.forfeit",
+                    description: "Forfeit the current battle",
+                    payloadSchema: "(empty)",
+                    example: {{ type: "battle.forfeit", payload: {{}}, request_id: "optional-uuid" }}
+                }},
+                {{
+                    type: "battle.run",
+                    description: "Attempt to run from a wild battle",
+                    payloadSchema: "(empty)",
+                    example: {{ type: "battle.run", payload: {{}}, request_id: "optional-uuid" }}
+                }}
+            ],
+            serverToClient: [
+                {{ type: "battle.waiting", description: "Waiting for opponent action", payloadSchema: "message: string" }},
+                {{ type: "battle.turn_result", description: "Turn resolved with events", payloadSchema: "turn_number: int\\nevents: Event[]\\nbattle_ended: bool\\nwinner_character_id: UUID | null" }},
+                {{ type: "battle.end", description: "Battle finished", payloadSchema: "winner_character_id: UUID | null" }},
+                {{ type: "battle.opponent_ready", description: "Opponent submitted their action", payloadSchema: "(empty)" }},
+                {{ type: "battle.opponent_forfeit", description: "Opponent forfeited the battle", payloadSchema: "battle_id: UUID\\nstatus: string\\nwinner_character_id: UUID | null" }},
+                {{ type: "battle.escape_result", description: "Run attempt result", payloadSchema: "success: bool\\nescape_chance: float" }},
+                {{ type: "battle.forfeit_result", description: "Your forfeit result", payloadSchema: "battle_id: UUID\\nstatus: string\\nwinner_character_id: UUID | null" }},
+                {{ type: "error", description: "Error response", payloadSchema: "code: string\\ndetail: string" }}
+            ]
+        }};
+
+        var WS_CLOSE_CODES = [
+            {{ code: 4001, meaning: "Authentication failed (missing/invalid token)" }},
+            {{ code: 4003, meaning: "User is banned" }},
+            {{ code: 4004, meaning: "Character not found" }},
+            {{ code: 4008, meaning: "Connection timeout (idle)" }},
+            {{ code: 4009, meaning: "Duplicate connection (same character)" }}
+        ];
 
         // --- Swagger UI ---
         swaggerUI = SwaggerUIBundle({{
@@ -551,6 +909,7 @@ def get_custom_swagger_ui_html(
                 injectJwtButton();
                 injectJwtModal();
                 injectLogoutButton();
+                injectWsPanel();
                 syncUserState();
             }},
         }});
@@ -994,6 +1353,289 @@ def get_custom_swagger_ui_html(
             renderJwtButton();
             renderLogoutButton();
         }}
+        // --- WebSocket Panel ---
+        function escapeHtml(text) {{
+            return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        }}
+
+        function clearWsLog() {{
+            var log = document.getElementById("ws-log");
+            if (log) log.innerHTML = "";
+        }}
+
+        function addWsLogEntry(kind, text) {{
+            var log = document.getElementById("ws-log");
+            if (!log) return;
+            var now = new Date();
+            var ts = String(now.getHours()).padStart(2, "0") + ":" +
+                     String(now.getMinutes()).padStart(2, "0") + ":" +
+                     String(now.getSeconds()).padStart(2, "0") + "." +
+                     String(now.getMilliseconds()).padStart(3, "0");
+            var arrow = kind === "sent" ? "\u2191" : kind === "received" ? "\u2193" : kind === "error" ? "\u2717" : "\u2022";
+            var entry = document.createElement("div");
+            entry.className = "ws-log-entry " + kind;
+            entry.innerHTML = '<span class="ws-log-time">' + ts + '</span>' +
+                              '<span class="ws-log-arrow">' + arrow + '</span>' +
+                              '<span class="ws-log-text">' + escapeHtml(text) + '</span>';
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }}
+
+        function renderWsStatus() {{
+            var dot = document.querySelector(".ws-status-dot");
+            var text = document.querySelector(".ws-status-text");
+            var connectBtn = document.querySelector(".ws-connect-btn");
+            var sendBtn = document.querySelector(".ws-send-btn");
+            if (!dot || !text || !connectBtn) return;
+
+            dot.className = "ws-status-dot";
+            if (state.wsStatus === "connecting") {{
+                dot.classList.add("connecting");
+                text.textContent = "Connecting...";
+                connectBtn.textContent = "Cancel";
+                connectBtn.classList.add("connected");
+            }} else if (state.wsStatus === "open") {{
+                dot.classList.add("open");
+                text.textContent = "Connected";
+                connectBtn.textContent = "Disconnect";
+                connectBtn.classList.add("connected");
+            }} else {{
+                text.textContent = "Disconnected";
+                connectBtn.textContent = "Connect";
+                connectBtn.classList.remove("connected");
+            }}
+            if (sendBtn) sendBtn.disabled = state.wsStatus !== "open";
+        }}
+
+        function handleWsConnect() {{
+            if (state.wsStatus === "open" || state.wsStatus === "connecting") {{
+                if (state.ws) state.ws.close();
+                return;
+            }}
+            var token = localStorage.getItem("swagger_jwt");
+            if (!token) {{
+                addWsLogEntry("error", "No JWT token set. Use the JWT button to set a token first.");
+                return;
+            }}
+            var protocol = location.protocol === "https:" ? "wss:" : "ws:";
+            var url = protocol + "//" + location.host + "/v1/ws/game?token=" + encodeURIComponent(token);
+            addWsLogEntry("system", "Connecting to " + url.split("?")[0] + "...");
+            state.wsStatus = "connecting";
+            renderWsStatus();
+
+            var ws = new WebSocket(url);
+            state.ws = ws;
+
+            ws.onopen = function() {{
+                state.wsStatus = "open";
+                renderWsStatus();
+                addWsLogEntry("system", "Connected");
+            }};
+            ws.onmessage = function(event) {{
+                var text = event.data;
+                try {{
+                    var parsed = JSON.parse(text);
+                    text = JSON.stringify(parsed, null, 2);
+                    if (parsed.error) {{
+                        addWsLogEntry("error", text);
+                    }} else {{
+                        addWsLogEntry("received", text);
+                    }}
+                }} catch (e) {{
+                    addWsLogEntry("received", text);
+                }}
+            }};
+            ws.onclose = function(event) {{
+                state.wsStatus = "closed";
+                state.ws = null;
+                renderWsStatus();
+                var reason = event.reason ? " (" + event.reason + ")" : "";
+                addWsLogEntry("system", "Disconnected: code " + event.code + reason);
+            }};
+            ws.onerror = function() {{
+                addWsLogEntry("error", "WebSocket error");
+            }};
+        }}
+
+        function handleWsSend() {{
+            if (state.wsStatus !== "open" || !state.ws) {{
+                addWsLogEntry("error", "Not connected");
+                return;
+            }}
+            var ta = document.getElementById("ws-message-input");
+            if (!ta || !ta.value.trim()) return;
+            var msg;
+            try {{
+                msg = JSON.parse(ta.value);
+            }} catch (e) {{
+                addWsLogEntry("error", "Invalid JSON: " + e.message);
+                return;
+            }}
+            var autoRid = document.getElementById("ws-auto-rid");
+            if (autoRid && autoRid.checked && !msg.request_id) {{
+                msg.request_id = (typeof crypto.randomUUID === "function")
+                    ? crypto.randomUUID()
+                    : Array.from(crypto.getRandomValues(new Uint8Array(16)),
+                        function(b) {{ return b.toString(16).padStart(2, "0"); }}).join("");
+            }}
+            var json = JSON.stringify(msg);
+            state.ws.send(json);
+            addWsLogEntry("sent", JSON.stringify(msg, null, 2));
+        }}
+
+        function handleWsTypeSelect() {{
+            var sel = document.getElementById("ws-type-select");
+            var ta = document.getElementById("ws-message-input");
+            if (!sel || !ta) return;
+            var selectedType = sel.value;
+            if (!selectedType) return;
+            for (var i = 0; i < WS_MESSAGE_TYPES.clientToServer.length; i++) {{
+                var mt = WS_MESSAGE_TYPES.clientToServer[i];
+                if (mt.type === selectedType) {{
+                    ta.value = JSON.stringify(mt.example, null, 2);
+                    return;
+                }}
+            }}
+        }}
+
+        function injectWsPanel() {{
+            if (document.getElementById("ws-panel")) return;
+
+            var ccRows = "";
+            for (var i = 0; i < WS_CLOSE_CODES.length; i++) {{
+                var cc = WS_CLOSE_CODES[i];
+                ccRows += "<tr><td><code>" + cc.code + "</code></td><td>" + cc.meaning + "</td></tr>";
+            }}
+
+            var c2sHtml = "";
+            for (var i = 0; i < WS_MESSAGE_TYPES.clientToServer.length; i++) {{
+                var mt = WS_MESSAGE_TYPES.clientToServer[i];
+                c2sHtml += '<div class="ws-msg-type">' +
+                    '<div class="ws-msg-type-header">' +
+                    '<span class="ws-msg-type-badge send">SEND</span>' +
+                    '<span class="ws-msg-type-name">' + mt.type + '</span>' +
+                    '<span class="ws-msg-type-desc">' + mt.description + '</span>' +
+                    '</div>' +
+                    '<div class="ws-msg-type-body"><pre>' + mt.payloadSchema +
+                    "\\n\\nExample:\\n" + JSON.stringify(mt.example, null, 2) + '</pre></div>' +
+                    '</div>';
+            }}
+
+            var s2cHtml = "";
+            for (var i = 0; i < WS_MESSAGE_TYPES.serverToClient.length; i++) {{
+                var mt = WS_MESSAGE_TYPES.serverToClient[i];
+                s2cHtml += '<div class="ws-msg-type">' +
+                    '<div class="ws-msg-type-header">' +
+                    '<span class="ws-msg-type-badge recv">RECV</span>' +
+                    '<span class="ws-msg-type-name">' + mt.type + '</span>' +
+                    '<span class="ws-msg-type-desc">' + mt.description + '</span>' +
+                    '</div>' +
+                    '<div class="ws-msg-type-body"><pre>' + mt.payloadSchema + '</pre></div>' +
+                    '</div>';
+            }}
+
+            var typeOpts = '<option value="">-- select message type --</option>';
+            for (var i = 0; i < WS_MESSAGE_TYPES.clientToServer.length; i++) {{
+                typeOpts += '<option value="' + WS_MESSAGE_TYPES.clientToServer[i].type + '">' +
+                    WS_MESSAGE_TYPES.clientToServer[i].type + '</option>';
+            }}
+
+            var panel = document.createElement("div");
+            panel.id = "ws-panel";
+            panel.innerHTML =
+                '<div id="ws-panel-header">' +
+                    '<h3>WebSocket API <span class="ws-badge">ws://</span></h3>' +
+                    '<svg class="ws-chevron" width="16" height="16" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>' +
+                '</div>' +
+                '<div id="ws-panel-body">' +
+                    '<div class="ws-section">' +
+                        '<h4>Connection</h4>' +
+                        '<p>Endpoint: <code>ws(s)://' + location.host + '/v1/ws/game?token=JWT</code></p>' +
+                        '<p>Authentication: JWT access token via <code>token</code> query parameter</p>' +
+                        '<p>Protocol: JSON envelope &#123;"type", "payload", "request_id"&#125;</p>' +
+                    '</div>' +
+                    '<div class="ws-section">' +
+                        '<h4>Close Codes</h4>' +
+                        '<table class="ws-table"><thead><tr><th>Code</th><th>Meaning</th></tr></thead>' +
+                        '<tbody>' + ccRows + '</tbody></table>' +
+                    '</div>' +
+                    '<div class="ws-section">' +
+                        '<h4>Message Types</h4>' +
+                        '<div class="ws-msg-group open" id="ws-c2s-group">' +
+                            '<div class="ws-msg-group-header">' +
+                                '<svg class="ws-chevron-sm" width="12" height="12" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>' +
+                                ' Client \u2192 Server' +
+                            '</div>' +
+                            '<div class="ws-msg-group-body">' + c2sHtml + '</div>' +
+                        '</div>' +
+                        '<div class="ws-msg-group open" id="ws-s2c-group">' +
+                            '<div class="ws-msg-group-header">' +
+                                '<svg class="ws-chevron-sm" width="12" height="12" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>' +
+                                ' Server \u2192 Client' +
+                            '</div>' +
+                            '<div class="ws-msg-group-body">' + s2cHtml + '</div>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="ws-section">' +
+                        '<h4>Interactive Client</h4>' +
+                        '<div class="ws-client-header">' +
+                            '<span class="ws-status-dot"></span>' +
+                            '<span class="ws-status-text">Disconnected</span>' +
+                            '<button class="ws-connect-btn" type="button">Connect</button>' +
+                        '</div>' +
+                        '<div class="ws-input-area">' +
+                            '<div class="ws-input-row">' +
+                                '<select id="ws-type-select">' + typeOpts + '</select>' +
+                            '</div>' +
+                            '<textarea id="ws-message-input" placeholder="Enter JSON message..."></textarea>' +
+                            '<div class="ws-input-actions">' +
+                                '<label><input type="checkbox" id="ws-auto-rid" checked> Auto request_id</label>' +
+                                '<button class="ws-send-btn" type="button" disabled>Send</button>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div id="ws-log" class="ws-log"></div>' +
+                        '<button class="ws-clear-btn" type="button">Clear Log</button>' +
+                    '</div>' +
+                '</div>';
+
+            var topbar = document.querySelector(".topbar");
+            if (topbar && topbar.parentNode) {{
+                topbar.parentNode.insertBefore(panel, topbar.nextSibling);
+            }} else {{
+                document.body.appendChild(panel);
+            }}
+
+            document.getElementById("ws-panel-header").addEventListener("click", function() {{
+                panel.classList.toggle("ws-panel-open");
+            }});
+
+            var msgHeaders = panel.querySelectorAll(".ws-msg-type-header");
+            for (var i = 0; i < msgHeaders.length; i++) {{
+                msgHeaders[i].addEventListener("click", function() {{
+                    this.parentNode.classList.toggle("open");
+                }});
+            }}
+
+            var groupHeaders = panel.querySelectorAll(".ws-msg-group-header");
+            for (var i = 0; i < groupHeaders.length; i++) {{
+                groupHeaders[i].addEventListener("click", function() {{
+                    this.parentNode.classList.toggle("open");
+                }});
+            }}
+
+            panel.querySelector(".ws-connect-btn").addEventListener("click", handleWsConnect);
+            panel.querySelector(".ws-send-btn").addEventListener("click", handleWsSend);
+            document.getElementById("ws-type-select").addEventListener("change", handleWsTypeSelect);
+            panel.querySelector(".ws-clear-btn").addEventListener("click", clearWsLog);
+
+            document.getElementById("ws-message-input").addEventListener("keydown", function(e) {{
+                if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {{
+                    e.preventDefault();
+                    handleWsSend();
+                }}
+            }});
+        }}
+
     }})();
     </script>
 </body>
