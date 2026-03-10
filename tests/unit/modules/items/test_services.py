@@ -125,6 +125,35 @@ class TestItemServices:
         assert len(result.items) == 2
         self.item_repo.get_paginated.assert_awaited_once_with(limit=10, offset=0)
 
+    async def test_get_by_slug_not_found(self) -> None:
+        self.item_repo.get_by_slug.return_value = None
+
+        with (
+            patch("src.modules.items.services.ItemTemplateRepository", return_value=self.item_repo),
+            pytest.raises(NotFoundError, match="slug"),
+        ):
+            await services.get_item_by_slug(self.session, "nonexistent")
+
+    async def test_delete_success(self) -> None:
+        item = ItemTemplate(id=uuid.uuid4(), slug="potion")
+        self.item_repo.get_by_id_or_raise.return_value = item
+
+        with patch("src.modules.items.services.ItemTemplateRepository", return_value=self.item_repo):
+            await services.delete_item(self.session, item.id)
+
+        self.item_repo.delete.assert_awaited_once_with(item)
+
+    async def test_update_max_stack_to_zero(self) -> None:
+        item = ItemTemplate(id=uuid.uuid4(), slug="potion", name="Potion", max_stack=99)
+        self.item_repo.get_by_id_or_raise.return_value = item
+
+        data = ItemTemplateUpdateDTO(max_stack=0)
+        with (
+            patch("src.modules.items.services.ItemTemplateRepository", return_value=self.item_repo),
+            pytest.raises(ValidationError, match="max_stack"),
+        ):
+            await services.update_item(self.session, item.id, data)
+
     async def test_delete_not_found(self) -> None:
         self.item_repo.get_by_id_or_raise.side_effect = NotFoundError("Item not found")
         with (

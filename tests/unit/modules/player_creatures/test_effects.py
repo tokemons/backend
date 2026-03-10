@@ -135,6 +135,39 @@ class TestApplyItemEffect:
         ):
             await services.apply_item_effect(self.session, creature.id, character_id, "unknown_effect", 10)
 
+    async def test_revive_capped_at_max_hp(self) -> None:
+        creature = _make_creature(current_hp=0, max_hp=20)
+        character_id = creature.owner_character_id
+        self.creature_repo.get_by_id_and_owner.return_value = creature
+
+        with patch(_PATCH_CREATURE_REPO, return_value=self.creature_repo):
+            msg = await services.apply_item_effect(self.session, creature.id, character_id, "revive", 999)
+
+        assert creature.current_hp == 20
+        assert "Revived" in msg
+
+    async def test_heal_exact_to_max(self) -> None:
+        creature = _make_creature(current_hp=15, max_hp=20)
+        character_id = creature.owner_character_id
+        self.creature_repo.get_by_id_and_owner.return_value = creature
+
+        with patch(_PATCH_CREATURE_REPO, return_value=self.creature_repo):
+            msg = await services.apply_item_effect(self.session, creature.id, character_id, "heal_hp", 5)
+
+        assert creature.current_hp == 20
+        assert "Healed 5 HP" in msg
+
+    async def test_boost_exp_from_zero(self) -> None:
+        creature = _make_creature(experience=0)
+        character_id = creature.owner_character_id
+        self.creature_repo.get_by_id_and_owner.return_value = creature
+
+        with patch(_PATCH_CREATURE_REPO, return_value=self.creature_repo):
+            msg = await services.apply_item_effect(self.session, creature.id, character_id, "boost_exp", 100)
+
+        assert creature.experience == 100
+        assert "Gained 100 experience" in msg
+
     async def test_creature_not_found(self) -> None:
         self.creature_repo.get_by_id_and_owner.return_value = None
 

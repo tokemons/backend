@@ -76,23 +76,20 @@ class TestSlugPattern:
 
 
 class TestValidatePosition:
-    def test_in_bounds_origin(self) -> None:
-        assert validate_position(10, 10, 0, 0) is True
-
-    def test_in_bounds_max(self) -> None:
-        assert validate_position(10, 10, 9, 9) is True
-
-    def test_in_bounds_middle(self) -> None:
-        assert validate_position(20, 20, 10, 10) is True
-
-    def test_out_of_bounds_x(self) -> None:
-        assert validate_position(10, 10, 10, 0) is False
-
-    def test_out_of_bounds_y(self) -> None:
-        assert validate_position(10, 10, 0, 10) is False
-
-    def test_out_of_bounds_negative(self) -> None:
-        assert validate_position(10, 10, -1, 0) is False
+    @pytest.mark.parametrize(
+        ("width", "height", "x", "y", "expected"),
+        [
+            (10, 10, 0, 0, True),
+            (10, 10, 9, 9, True),
+            (20, 20, 10, 10, True),
+            (10, 10, 10, 0, False),
+            (10, 10, 0, 10, False),
+            (10, 10, -1, 0, False),
+        ],
+        ids=["origin", "max", "middle", "x_oob", "y_oob", "negative"],
+    )
+    def test_validate_position(self, width: int, height: int, x: int, y: int, expected: bool) -> None:
+        assert validate_position(width, height, x, y) is expected
 
 
 # ── Collision Dimensions ─────────────────────────────────
@@ -104,15 +101,19 @@ class TestCollisionDimensions:
         # Should not raise
         _validate_collision_dimensions(3, 2, data)
 
-    def test_dimensions_mismatch_rows(self) -> None:
-        data = [[0, 0, 0]]
-        with pytest.raises(ValidationError, match="2 rows"):
-            _validate_collision_dimensions(3, 2, data)
-
-    def test_dimensions_mismatch_cols(self) -> None:
-        data = [[0, 0], [0, 0]]
-        with pytest.raises(ValidationError, match="3 columns"):
-            _validate_collision_dimensions(3, 2, data)
+    @pytest.mark.parametrize(
+        ("width", "height", "data", "match"),
+        [
+            (3, 2, [[0, 0, 0]], "2 rows"),
+            (3, 2, [[0, 0, 0], [0, 0, 0], [0, 0, 0]], "2 rows"),
+            (3, 2, [[0, 0], [0, 0]], "3 columns"),
+            (3, 2, [[0, 0, 0], [0]], "3 columns"),
+        ],
+        ids=["too_few_rows", "too_many_rows", "wrong_cols", "uneven_cols"],
+    )
+    def test_dimensions_mismatch(self, width: int, height: int, data: list[list[int]], match: str) -> None:
+        with pytest.raises(ValidationError, match=match):
+            _validate_collision_dimensions(width, height, data)
 
 
 # ── Collision Values ─────────────────────────────────────
@@ -153,25 +154,43 @@ class TestPortalBounds:
         m.height = height  # type: ignore[attr-defined]
         return m
 
-    def test_portal_source_in_bounds(self) -> None:
-        fake_map = self._make_fake_map(20, 20)
-        # Should not raise
-        _validate_portal_source_area(fake_map, 0, 0, 2, 2)  # type: ignore[arg-type]
+    @pytest.mark.parametrize(
+        ("map_w", "map_h", "from_x", "from_y", "w", "h", "should_raise"),
+        [
+            (20, 20, 0, 0, 2, 2, False),
+            (20, 20, 18, 18, 2, 2, False),
+            (10, 10, 9, 9, 2, 2, True),
+            (10, 10, 0, 0, 11, 1, True),
+        ],
+        ids=["in_bounds", "edge", "oob_area", "oob_width"],
+    )
+    def test_portal_source_area(
+        self, map_w: int, map_h: int, from_x: int, from_y: int, w: int, h: int, should_raise: bool
+    ) -> None:
+        fake_map = self._make_fake_map(map_w, map_h)
+        if should_raise:
+            with pytest.raises(ValidationError):
+                _validate_portal_source_area(fake_map, from_x, from_y, w, h)  # type: ignore[arg-type]
+        else:
+            _validate_portal_source_area(fake_map, from_x, from_y, w, h)  # type: ignore[arg-type]
 
-    def test_portal_source_out_of_bounds(self) -> None:
-        fake_map = self._make_fake_map(10, 10)
-        with pytest.raises(ValidationError, match="beyond map bounds"):
-            _validate_portal_source_area(fake_map, 9, 9, 2, 2)  # type: ignore[arg-type]
-
-    def test_portal_dest_in_bounds(self) -> None:
-        fake_map = self._make_fake_map(20, 20)
-        # Should not raise
-        _validate_portal_destination(fake_map, 19, 19)  # type: ignore[arg-type]
-
-    def test_portal_dest_out_of_bounds(self) -> None:
-        fake_map = self._make_fake_map(10, 10)
-        with pytest.raises(ValidationError, match="out of target map bounds"):
-            _validate_portal_destination(fake_map, 10, 10)  # type: ignore[arg-type]
+    @pytest.mark.parametrize(
+        ("map_w", "map_h", "to_x", "to_y", "should_raise"),
+        [
+            (20, 20, 19, 19, False),
+            (20, 20, 0, 0, False),
+            (10, 10, 10, 10, True),
+            (10, 10, -1, 0, True),
+        ],
+        ids=["max_valid", "origin", "oob_equal", "oob_negative"],
+    )
+    def test_portal_destination(self, map_w: int, map_h: int, to_x: int, to_y: int, should_raise: bool) -> None:
+        fake_map = self._make_fake_map(map_w, map_h)
+        if should_raise:
+            with pytest.raises(ValidationError):
+                _validate_portal_destination(fake_map, to_x, to_y)  # type: ignore[arg-type]
+        else:
+            _validate_portal_destination(fake_map, to_x, to_y)  # type: ignore[arg-type]
 
 
 # ── Region Fill ──────────────────────────────────────────

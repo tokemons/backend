@@ -231,6 +231,77 @@ class TestRemoveFromInventory:
             await services.remove_from_inventory(session, uuid.uuid4(), uuid.uuid4(), quantity=1)
 
 
+class TestConsumeItemNoEffect:
+    async def test_consume_item_no_effect(self) -> None:
+        session = AsyncMock()
+        inv_repo = AsyncMock()
+        item_repo = AsyncMock()
+        item_template_id = uuid.uuid4()
+        instance = _make_inventory_instance(quantity=1, item_template_id=item_template_id)
+        inv_repo.get_by_character_and_item.return_value = instance
+        item = _make_item_template(
+            id=item_template_id,
+            item_type=ItemType.CONSUMABLE,
+            effect_type=EffectType.NONE,
+        )
+        item_repo.get_by_id_or_raise.return_value = item
+
+        with (
+            patch(_PATCH_INV_REPO, return_value=inv_repo),
+            patch(_PATCH_ITEM_REPO, return_value=item_repo),
+            pytest.raises(AppValidationError, match="no effect"),
+        ):
+            await services.consume_item(session, uuid.uuid4(), item_template_id)
+
+
+class TestAddStackableEdgeCases:
+    async def test_add_stackable_no_max_stack(self) -> None:
+        session = AsyncMock()
+        inv_repo = AsyncMock()
+        item_repo = AsyncMock()
+        item = _make_item_template(stackable=True, max_stack=None)
+        item_repo.get_by_id_or_raise.return_value = item
+        inv_repo.get_by_character_and_item.return_value = None
+        expected = build_inventory_read_dto(quantity=50)
+        inv_repo.save.return_value = expected
+
+        with (
+            patch(_PATCH_INV_REPO, return_value=inv_repo),
+            patch(_PATCH_ITEM_REPO, return_value=item_repo),
+        ):
+            result = await services.add_to_inventory(session, uuid.uuid4(), item.id, quantity=50)
+
+        assert result.quantity == 50
+
+    async def test_add_new_exceeds_max_stack(self) -> None:
+        session = AsyncMock()
+        inv_repo = AsyncMock()
+        item_repo = AsyncMock()
+        item = _make_item_template(stackable=True, max_stack=10)
+        item_repo.get_by_id_or_raise.return_value = item
+        inv_repo.get_by_character_and_item.return_value = None
+
+        with (
+            patch(_PATCH_INV_REPO, return_value=inv_repo),
+            patch(_PATCH_ITEM_REPO, return_value=item_repo),
+            pytest.raises(AppValidationError, match="Exceeds max stack"),
+        ):
+            await services.add_to_inventory(session, uuid.uuid4(), item.id, quantity=15)
+
+
+class TestRemoveExactQuantity:
+    async def test_remove_exact_quantity(self) -> None:
+        session = AsyncMock()
+        inv_repo = AsyncMock()
+        existing = _make_inventory_instance(quantity=5)
+        inv_repo.get_by_character_and_item.return_value = existing
+
+        with patch(_PATCH_INV_REPO, return_value=inv_repo):
+            await services.remove_from_inventory(session, uuid.uuid4(), uuid.uuid4(), quantity=5)
+
+        inv_repo.delete.assert_awaited_once_with(existing)
+
+
 class TestConsumeItem:
     async def test_success(self) -> None:
         session = AsyncMock()

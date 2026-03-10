@@ -185,30 +185,128 @@ class TestNPCServices:
         ):
             await services.upsert_dialogue_tree(self.session, uuid.uuid4(), tree)
 
+    # ── Update (additional) ────────────────────────────────
+
+    async def test_update_npc_same_slug_no_conflict(self) -> None:
+        existing_npc = _make_npc(slug="nurse-joy")
+        self.npc_repo.get_by_id_or_raise.return_value = existing_npc
+        expected = build_npc_read_dto(slug="nurse-joy", name="Updated Joy")
+        self.npc_repo.save.return_value = expected
+
+        data = NPCUpdateDTO(
+            slug="nurse-joy",
+            name="Updated Joy",
+            map_id=existing_npc.map_id,
+            x=5,
+            y=3,
+        )
+        with patch(_PATCH_NPC, return_value=self.npc_repo):
+            result = await services.update_npc(self.session, existing_npc.id, data)
+
+        assert result.name == "Updated Joy"
+        self.npc_repo.get_by_slug.assert_not_awaited()
+
+    async def test_update_npc_success(self) -> None:
+        existing_npc = _make_npc(slug="old-slug")
+        self.npc_repo.get_by_id_or_raise.return_value = existing_npc
+        self.npc_repo.get_by_slug.return_value = None
+        expected = build_npc_read_dto(slug="new-slug", name="New NPC")
+        self.npc_repo.save.return_value = expected
+
+        data = NPCUpdateDTO(
+            slug="new-slug",
+            name="New NPC",
+            map_id=uuid.uuid4(),
+            x=0,
+            y=0,
+        )
+        with patch(_PATCH_NPC, return_value=self.npc_repo):
+            result = await services.update_npc(self.session, existing_npc.id, data)
+
+        assert result.slug == "new-slug"
+        self.npc_repo.save.assert_awaited_once()
+
+    # ── Delete (additional) ──────────────────────────────
+
+    async def test_delete_npc_success(self) -> None:
+        npc = _make_npc()
+        self.npc_repo.get_by_id_or_raise.return_value = npc
+
+        with patch(_PATCH_NPC, return_value=self.npc_repo):
+            await services.delete_npc(self.session, npc.id)
+
+        self.npc_repo.delete.assert_awaited_once_with(npc)
+
+    # ── Dialogue Upsert (additional) ─────────────────────
+
+    async def test_upsert_dialogue_success(self) -> None:
+        npc_id = uuid.uuid4()
+        self.npc_repo.get_by_id_or_raise.return_value = NPC(id=npc_id)
+
+        saved_node = AsyncMock()
+        saved_node.id = uuid.uuid4()
+        self.node_repo.save.return_value = saved_node
+        self.node_repo.get_nodes_for_npc.return_value = []
+
+        tree = DialogueTreeCreateDTO(
+            nodes=[
+                DialogueNodeInputDTO(
+                    node_key="root",
+                    text="Hi",
+                    is_root=True,
+                    choices=[
+                        DialogueChoiceInputDTO(to_node_key=None, label="Bye"),
+                    ],
+                ),
+            ],
+        )
+
+        with (
+            patch(_PATCH_NPC, return_value=self.npc_repo),
+            patch(_PATCH_NODE, return_value=self.node_repo),
+            patch(_PATCH_CHOICE, return_value=self.choice_repo),
+        ):
+            await services.upsert_dialogue_tree(self.session, npc_id, tree)
+
+        self.node_repo.delete_all_for_npc.assert_awaited_once_with(npc_id)
+        self.node_repo.save.assert_awaited_once()
+        self.choice_repo.save.assert_awaited_once()
+
     # ── Condition Evaluation ─────────────────────────────
 
-    def test_evaluate_unconditional(self) -> None:
-        assert services._evaluate_condition(None, None, None) is True
-
-    def test_evaluate_time_period_match(self) -> None:
-        condition = {"time_period": "night"}
-        assert services._evaluate_condition(condition, TimePeriod.NIGHT, None) is True
-
-    def test_evaluate_time_period_mismatch(self) -> None:
-        condition = {"time_period": "night"}
-        assert services._evaluate_condition(condition, TimePeriod.DAY, None) is False
-
-    def test_evaluate_min_level_ok(self) -> None:
-        condition = {"min_level": 5}
-        assert services._evaluate_condition(condition, None, 10) is True
-
-    def test_evaluate_min_level_fail(self) -> None:
-        condition = {"min_level": 10}
-        assert services._evaluate_condition(condition, None, 5) is False
-
-    def test_evaluate_quest_skipped(self) -> None:
-        condition = {"quest_id": str(uuid.uuid4()), "quest_status": "in_progress"}
-        assert services._evaluate_condition(condition, None, None) is False
+    @pytest.mark.parametrize(
+        ("condition", "time_period", "player_level", "expected"),
+        [
+            (None, None, None, True),
+            ({"time_period": "night"}, TimePeriod.NIGHT, None, True),
+            ({"time_period": "night"}, TimePeriod.DAY, None, False),
+            ({"time_period": "night"}, None, None, False),
+            ({"min_level": 5}, None, 10, True),
+            ({"min_level": 5}, None, 5, True),
+            ({"min_level": 10}, None, 5, False),
+            ({"min_level": 10}, None, None, False),
+            ({"quest_id": "abc", "quest_status": "in_progress"}, None, None, False),
+        ],
+        ids=[
+            "unconditional",
+            "time_match",
+            "time_mismatch",
+            "time_none",
+            "level_above",
+            "level_exact",
+            "level_below",
+            "level_none",
+            "quest_skipped",
+        ],
+    )
+    def test_evaluate_condition(
+        self,
+        condition: dict[str, object] | None,
+        time_period: TimePeriod | None,
+        player_level: int | None,
+        expected: bool,
+    ) -> None:
+        assert services._evaluate_condition(condition, time_period, player_level) is expected
 
     # ── Root Selection ───────────────────────────────────
 
@@ -334,6 +432,48 @@ class TestNPCServices:
             pytest.raises(NotFoundError, match="node"),
         ):
             await services.choose_dialogue(self.session, npc.id, "nonexistent")
+
+    async def test_get_dialogue_root_no_match_no_fallback(self) -> None:
+        npc_id = uuid.uuid4()
+        npc = _make_npc(id=npc_id)
+        self.npc_repo.get_by_id_or_raise.return_value = npc
+
+        conditional = DialogueNode(
+            id=uuid.uuid4(),
+            npc_id=npc_id,
+            node_key="night-greeting",
+            text="Dark night...",
+            is_root=True,
+            condition={"time_period": "night"},
+            sort_order=0,
+        )
+        conditional.choices = []
+
+        self.node_repo.get_root_nodes_for_npc.return_value = [conditional]
+        self.node_repo.get_nodes_for_npc.return_value = [conditional]
+
+        with (
+            patch(_PATCH_NPC, return_value=self.npc_repo),
+            patch(_PATCH_NODE, return_value=self.node_repo),
+            patch(_PATCH_CHOICE, return_value=self.choice_repo),
+            pytest.raises(NotFoundError, match="No matching"),
+        ):
+            await services.get_dialogue_root(
+                self.session,
+                npc_id,
+                time_period=TimePeriod.DAY,
+            )
+
+    async def test_choose_dialogue_inactive_npc(self) -> None:
+        npc = _make_npc(is_active=False)
+        self.npc_repo.get_by_id_or_raise.return_value = npc
+
+        with (
+            patch(_PATCH_NPC, return_value=self.npc_repo),
+            patch(_PATCH_NODE, return_value=self.node_repo),
+            pytest.raises(NotFoundError),
+        ):
+            await services.choose_dialogue(self.session, npc.id, "greeting")
 
     async def test_choose_dialogue_valid(self) -> None:
         npc_id = uuid.uuid4()

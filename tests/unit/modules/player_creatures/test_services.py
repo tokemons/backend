@@ -389,6 +389,125 @@ class TestPlayerCreatureServices:
 
         self.party_repo.delete.assert_awaited_once_with(slot_instance)
 
+    # ── Grant (additional) ────────────────────────────────
+
+    async def test_grant_creature_character_not_found(self) -> None:
+        species = _make_species()
+        self.species_repo.get_by_id.return_value = species
+        self.char_repo.get_by_id.return_value = None
+
+        data = build_creature_grant_dto()
+
+        with (
+            patch(_PATCH_CREATURE, return_value=self.creature_repo),
+            patch(_PATCH_SPECIES, return_value=self.species_repo),
+            patch(_PATCH_CHAR, return_value=self.char_repo),
+            pytest.raises(NotFoundError, match="Character not found"),
+        ):
+            await services.grant_creature(self.session, data)
+
+    # ── Party (additional) ───────────────────────────────
+
+    async def test_reorder_party_duplicate_creatures(self) -> None:
+        character_id = uuid.uuid4()
+        creature_id = uuid.uuid4()
+
+        slots = [
+            PartySlotUpdateDTO(creature_id=creature_id, slot=0),
+            PartySlotUpdateDTO(creature_id=creature_id, slot=1),
+        ]
+
+        with (
+            patch(_PATCH_CREATURE, return_value=self.creature_repo),
+            patch(_PATCH_PARTY, return_value=self.party_repo),
+            pytest.raises(AppValidationError, match="Duplicate creatures"),
+        ):
+            await services.reorder_party(self.session, character_id, slots)
+
+    async def test_reorder_party_duplicate_slots(self) -> None:
+        character_id = uuid.uuid4()
+
+        slots = [
+            PartySlotUpdateDTO(creature_id=uuid.uuid4(), slot=0),
+            PartySlotUpdateDTO(creature_id=uuid.uuid4(), slot=0),
+        ]
+
+        with (
+            patch(_PATCH_CREATURE, return_value=self.creature_repo),
+            patch(_PATCH_PARTY, return_value=self.party_repo),
+            pytest.raises(AppValidationError, match="Duplicate slot"),
+        ):
+            await services.reorder_party(self.session, character_id, slots)
+
+    async def test_add_to_party_slot_occupied(self) -> None:
+        character_id = uuid.uuid4()
+        creature_id = uuid.uuid4()
+
+        self.creature_repo.get_by_id_and_owner.return_value = _make_creature(
+            id=creature_id,
+            owner_character_id=character_id,
+        )
+        self.party_repo.count_party.return_value = 1
+        self.party_repo.get_by_creature.return_value = None
+        self.party_repo.get_by_slot.return_value = PartySlot(
+            character_id=character_id,
+            creature_id=uuid.uuid4(),
+            slot=0,
+        )
+
+        data = PartyAddDTO(creature_id=creature_id, slot=0)
+
+        with (
+            patch(_PATCH_CREATURE, return_value=self.creature_repo),
+            patch(_PATCH_PARTY, return_value=self.party_repo),
+            pytest.raises(ConflictError, match="Slot already occupied"),
+        ):
+            await services.add_to_party(self.session, character_id, data)
+
+    async def test_add_to_party_creature_not_found(self) -> None:
+        character_id = uuid.uuid4()
+        self.creature_repo.get_by_id_and_owner.return_value = None
+
+        data = PartyAddDTO(creature_id=uuid.uuid4(), slot=0)
+
+        with (
+            patch(_PATCH_CREATURE, return_value=self.creature_repo),
+            patch(_PATCH_PARTY, return_value=self.party_repo),
+            pytest.raises(NotFoundError, match="Creature not found"),
+        ):
+            await services.add_to_party(self.session, character_id, data)
+
+    async def test_remove_from_party_not_found(self) -> None:
+        character_id = uuid.uuid4()
+        self.party_repo.get_by_slot.return_value = None
+
+        with (
+            patch(_PATCH_PARTY, return_value=self.party_repo),
+            pytest.raises(NotFoundError, match="Party slot not found"),
+        ):
+            await services.remove_from_party(self.session, character_id, 3)
+
+    # ── Starters (additional) ────────────────────────────
+
+    async def test_choose_starter_inactive(self) -> None:
+        character_id = uuid.uuid4()
+        species_id = uuid.uuid4()
+        self.creature_repo.get_by_owner.return_value = PaginatedResult(items=[], total=0)
+        self.starter_repo.get_by_species_id.return_value = StarterSpecies(
+            species_id=species_id,
+            display_order=0,
+            is_active=False,
+        )
+
+        data = StarterChoiceDTO(species_id=species_id)
+
+        with (
+            patch(_PATCH_CREATURE, return_value=self.creature_repo),
+            patch(_PATCH_STARTER, return_value=self.starter_repo),
+            pytest.raises(AppValidationError, match="Invalid starter"),
+        ):
+            await services.choose_starter(self.session, character_id, data)
+
     # ── Stat Calculation ─────────────────────────────────
 
     def test_stat_calculation(self) -> None:

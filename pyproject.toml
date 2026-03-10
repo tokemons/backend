@@ -117,6 +117,8 @@ external = [ "WPS" ]
   "S607", # partial executable paths
   "PLR2004", # magic values in test assertions
   "SLF001", # private member access needed for mocking
+  "FBT001", # boolean positional args in parametrized tests
+  "FBT002", # boolean default values in parametrized tests
   "TC", # Python 3.14 PEP 649: deferred annotations break TYPE_CHECKING pattern
 ]
 "plugins/*.py" = [
