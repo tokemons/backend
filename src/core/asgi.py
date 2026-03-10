@@ -19,7 +19,13 @@ from src.core.api import core_router
 from src.core.events import EventBus
 from src.core.events.registry import register_event_handlers
 from src.core.exceptions import AppError
-from src.core.middleware import InMemoryRateLimiter, RateLimitMiddleware, RequestIDMiddleware
+from src.core.middleware import (
+    EndpointRule,
+    RateLimitConfig,
+    RateLimitMiddleware,
+    RequestIDMiddleware,
+    SlidingWindowCounter,
+)
 from src.modules.auth.providers import AuthProvider, RequestProvider
 
 if TYPE_CHECKING:
@@ -144,11 +150,29 @@ def get_app() -> FastAPI:
 
     # 2. Rate limiting (reject early if rate limited)
     if settings.rate_limit.enabled:
-        limiter = InMemoryRateLimiter(
-            requests_per_minute=settings.rate_limit.requests_per_minute,
-            burst_size=settings.rate_limit.burst_size,
+        counter = SlidingWindowCounter(
+            max_keys=settings.rate_limit.cache_max_size,
+            key_ttl=settings.rate_limit.cache_ttl,
         )
-        app.add_middleware(RateLimitMiddleware, limiter=limiter)
+        rl_config = RateLimitConfig(
+            ip_limit=settings.rate_limit.ip.limit,
+            ip_window=settings.rate_limit.ip.window_seconds,
+            account_limit=settings.rate_limit.account.limit,
+            account_window=settings.rate_limit.account.window_seconds,
+            jwt_secret=settings.jwt.secret.get_secret_value(),
+            jwt_algorithm=settings.jwt.algorithm,
+            endpoint_rules=tuple(
+                EndpointRule(
+                    methods=frozenset(r.methods),
+                    path_prefix=r.path_prefix,
+                    bucket_name=r.bucket_name,
+                    limit=r.limit,
+                    window_seconds=r.window_seconds,
+                )
+                for r in settings.rate_limit.endpoint_rules
+            ),
+        )
+        app.add_middleware(RateLimitMiddleware, counter=counter, config=rl_config)
 
     # 3. Request ID (outermost - runs first, generates/tracks request IDs)
     app.add_middleware(RequestIDMiddleware)

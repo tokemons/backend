@@ -44,10 +44,34 @@ class CORSSettings(BaseModel):
     max_age: int = 600
 
 
+class BucketConfig(BaseModel):
+    limit: int
+    window_seconds: int = 60
+
+
+class EndpointRuleConfig(BaseModel):
+    methods: list[str]
+    path_prefix: str
+    bucket_name: str
+    limit: int
+    window_seconds: int = 60
+
+
 class RateLimitSettings(BaseModel):
     enabled: bool = True
-    requests_per_minute: int = 60
-    burst_size: int = 10
+    ip: BucketConfig = BucketConfig(limit=300, window_seconds=60)
+    account: BucketConfig = BucketConfig(limit=200, window_seconds=60)
+    cache_max_size: int = 50_000
+    cache_ttl: int = 120
+    endpoint_rules: list[EndpointRuleConfig] = [
+        EndpointRuleConfig(methods=["POST"], path_prefix="/v1/auth", bucket_name="post_auth", limit=10),
+        EndpointRuleConfig(methods=["POST"], path_prefix="/v1/battles", bucket_name="post_battles", limit=20),
+        EndpointRuleConfig(methods=["GET"], path_prefix="/v1/creatures", bucket_name="get_creatures", limit=60),
+        EndpointRuleConfig(methods=["GET"], path_prefix="/v1/", bucket_name="get_other", limit=120),
+        EndpointRuleConfig(
+            methods=["POST", "PUT", "DELETE", "PATCH"], path_prefix="/v1/", bucket_name="mutate_other", limit=40
+        ),
+    ]
 
 
 class JWTSettings(BaseModel):
