@@ -1,3 +1,5 @@
+from typing import Any
+
 from sqlalchemy import select
 
 from src.core.types.repositories import BaseRepository
@@ -16,6 +18,7 @@ class CreatureSpeciesRepository(
     _model = CreatureSpecies
     _create_dto = CreatureSpeciesCreateDTO
     _read_dto = CreatureSpeciesReadDTO
+    _default_order_by: tuple[Any, ...] = (CreatureSpecies.pokedex_number.asc(),)
 
     async def get_by_slug(self, slug: str) -> CreatureSpecies | None:
         query = select(CreatureSpecies).where(CreatureSpecies.slug == slug)
