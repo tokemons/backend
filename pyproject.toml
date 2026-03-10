@@ -148,6 +148,17 @@ external = [ "WPS" ]
 "src/modules/maps/repositories.py" = [
   "PLC0415", # lazy import of sqlalchemy utility
 ]
+"src/modules/battles/engine/**/*.py" = [
+  "PLC0415", # lazy imports to break circular deps between engine submodules
+  "S311", # game randomness does not need cryptographic PRNG
+  "PLR2004", # game-balance constants used inline
+  "FBT001", # boolean keyword args for ignore_negative/ignore_positive
+  "FBT002", # boolean keyword args for ignore_negative/ignore_positive
+]
+"src/modules/battles/services/**/*.py" = [
+  "PLC0415", # lazy imports to break circular deps
+  "S311", # game randomness does not need cryptographic PRNG
+]
 "src/**/routers/**/*.py" = [
   "TC", # FastAPI resolves endpoint annotations at runtime
 ]

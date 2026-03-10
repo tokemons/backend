@@ -1,0 +1,250 @@
+from __future__ import annotations
+
+import uuid
+from unittest.mock import patch
+
+from src.modules.battles.constants import BattleAction, BattleType
+from src.modules.battles.engine.turn_resolver import (
+    calculate_escape_chance,
+    determine_turn_order,
+    resolve_turn,
+)
+from src.modules.battles.services.session_manager import BattleSessionManager
+from tests.factories.battles import build_battle_session, build_creature_battle_state, build_turn_action
+
+
+class TestCalculateEscapeChance:
+    def test_faster_creature_escapes_easier(self) -> None:
+        chance = calculate_escape_chance(player_speed=100, opponent_speed=50, escape_attempts=1)
+        assert chance > 0.5
+
+    def test_slower_creature_harder_to_escape(self) -> None:
+        chance = calculate_escape_chance(player_speed=30, opponent_speed=100, escape_attempts=1)
+        assert chance < 0.5
+
+    def test_multiple_attempts_increase_chance(self) -> None:
+        chance1 = calculate_escape_chance(player_speed=50, opponent_speed=100, escape_attempts=1)
+        chance5 = calculate_escape_chance(player_speed=50, opponent_speed=100, escape_attempts=5)
+        assert chance5 > chance1
+
+    def test_minimum_chance(self) -> None:
+        chance = calculate_escape_chance(player_speed=1, opponent_speed=999, escape_attempts=0)
+        assert chance >= 0.1
+
+    def test_maximum_chance(self) -> None:
+        chance = calculate_escape_chance(player_speed=999, opponent_speed=1, escape_attempts=10)
+        assert chance <= 1.0
+
+    def test_zero_opponent_speed(self) -> None:
+        chance = calculate_escape_chance(player_speed=50, opponent_speed=0, escape_attempts=0)
+        assert chance == 1.0
+
+
+class TestDetermineTurnOrder:
+    def test_faster_goes_first(self) -> None:
+        fast = build_creature_battle_state(
+            base_stats={
+                "attack": 100,
+                "defense": 80,
+                "special_attack": 90,
+                "special_defense": 85,
+                "speed": 150,
+            }
+        )
+        slow = build_creature_battle_state(
+            base_stats={
+                "attack": 100,
+                "defense": 80,
+                "special_attack": 90,
+                "special_defense": 85,
+                "speed": 50,
+            }
+        )
+        session = build_battle_session(
+            initiator_state=fast,
+            opponent_state=slow,
+        )
+        session.initiator_action = build_turn_action()
+        session.opponent_action = build_turn_action()
+
+        first, _, _second, _ = determine_turn_order(session)
+        assert first.creature_id == fast.creature_id
+
+    def test_slower_goes_second(self) -> None:
+        fast = build_creature_battle_state(
+            base_stats={
+                "attack": 100,
+                "defense": 80,
+                "special_attack": 90,
+                "special_defense": 85,
+                "speed": 150,
+            }
+        )
+        slow = build_creature_battle_state(
+            base_stats={
+                "attack": 100,
+                "defense": 80,
+                "special_attack": 90,
+                "special_defense": 85,
+                "speed": 50,
+            }
+        )
+        session = build_battle_session(
+            initiator_state=fast,
+            opponent_state=slow,
+        )
+        session.initiator_action = build_turn_action()
+        session.opponent_action = build_turn_action()
+
+        _, _, second, _ = determine_turn_order(session)
+        assert second.creature_id == slow.creature_id
+
+
+class TestResolveTurn:
+    def test_basic_attack_deals_damage(self) -> None:
+        attacker = build_creature_battle_state(
+            types=["fire"],
+            level=50,
+            current_hp=150,
+            max_hp=150,
+            base_stats={"attack": 120, "defense": 80, "special_attack": 90, "special_defense": 85, "speed": 100},
+        )
+        defender = build_creature_battle_state(
+            types=["normal"],
+            level=50,
+            current_hp=150,
+            max_hp=150,
+            base_stats={"attack": 80, "defense": 80, "special_attack": 90, "special_defense": 85, "speed": 50},
+        )
+        session = build_battle_session(
+            initiator_state=attacker,
+            opponent_state=defender,
+            battle_type=BattleType.WILD,
+        )
+        session.initiator_action = build_turn_action(
+            move_power=80,
+            move_type="fire",
+            move_category="physical",
+        )
+        session.opponent_action = build_turn_action(
+            move_power=40,
+            move_type="normal",
+            move_category="physical",
+        )
+
+        result = resolve_turn(session)
+        assert any(e.event_type == "damage" for e in result.events)
+        # Both creatures should have taken damage
+        total_damage = sum(1 for e in result.events if e.event_type == "damage")
+        assert total_damage >= 1
+
+    def test_escape_in_wild_battle(self) -> None:
+        runner = build_creature_battle_state(
+            base_stats={"attack": 100, "defense": 80, "special_attack": 90, "special_defense": 85, "speed": 200},
+        )
+        opponent = build_creature_battle_state(
+            base_stats={"attack": 100, "defense": 80, "special_attack": 90, "special_defense": 85, "speed": 10},
+        )
+        session = build_battle_session(
+            initiator_state=runner,
+            opponent_state=opponent,
+            battle_type=BattleType.WILD,
+        )
+        session.initiator_action = build_turn_action(action=BattleAction.RUN)
+        session.opponent_action = build_turn_action()
+
+        with patch("src.modules.battles.engine.turn_resolver.random.random", return_value=0.01):
+            result = resolve_turn(session)
+
+        assert result.battle_ended is True
+        assert any(e.event_type == "escape_success" for e in result.events)
+
+    def test_faint_ends_battle(self) -> None:
+        attacker = build_creature_battle_state(
+            types=["fire"],
+            level=100,
+            current_hp=999,
+            max_hp=999,
+            base_stats={"attack": 999, "defense": 999, "special_attack": 999, "special_defense": 999, "speed": 200},
+        )
+        weak_defender = build_creature_battle_state(
+            types=["grass"],
+            level=5,
+            current_hp=1,
+            max_hp=1,
+            base_stats={"attack": 10, "defense": 10, "special_attack": 10, "special_defense": 10, "speed": 5},
+        )
+        session = build_battle_session(
+            initiator_state=attacker,
+            opponent_state=weak_defender,
+            battle_type=BattleType.WILD,
+        )
+        session.initiator_action = build_turn_action(
+            move_power=200,
+            move_type="fire",
+            move_category="physical",
+        )
+        session.opponent_action = build_turn_action(
+            move_power=10,
+            move_type="normal",
+            move_category="physical",
+        )
+
+        result = resolve_turn(session)
+        assert result.battle_ended is True
+        assert any(e.event_type == "faint" for e in result.events)
+        assert result.winner_character_id == attacker.owner_character_id
+
+    def test_turn_increments(self) -> None:
+        session = build_battle_session(battle_type=BattleType.PVP)
+        session.initiator_action = build_turn_action()
+        session.opponent_action = build_turn_action()
+
+        resolve_turn(session)
+        assert session.turn_number == 1
+
+
+class TestSessionManager:
+    def test_create_and_get_session(self) -> None:
+
+        manager = BattleSessionManager()
+        battle_session = build_battle_session()
+        manager.create_session(battle_session)
+
+        retrieved = manager.get_session(battle_session.battle_id)
+        assert retrieved is battle_session
+
+    def test_is_in_battle(self) -> None:
+
+        manager = BattleSessionManager()
+        battle_session = build_battle_session()
+        manager.create_session(battle_session)
+
+        assert manager.is_in_battle(battle_session.initiator_id) is True
+        assert battle_session.opponent_id is not None
+        assert manager.is_in_battle(battle_session.opponent_id) is True
+
+    def test_remove_session(self) -> None:
+
+        manager = BattleSessionManager()
+        battle_session = build_battle_session()
+        manager.create_session(battle_session)
+        manager.remove_session(battle_session.battle_id)
+
+        assert manager.get_session(battle_session.battle_id) is None
+        assert manager.is_in_battle(battle_session.initiator_id) is False
+
+    def test_get_session_for_character(self) -> None:
+
+        manager = BattleSessionManager()
+        battle_session = build_battle_session()
+        manager.create_session(battle_session)
+
+        retrieved = manager.get_session_for_character(battle_session.initiator_id)
+        assert retrieved is battle_session
+
+    def test_nonexistent_character(self) -> None:
+
+        manager = BattleSessionManager()
+        assert manager.is_in_battle(uuid.uuid4()) is False
+        assert manager.get_session_for_character(uuid.uuid4()) is None

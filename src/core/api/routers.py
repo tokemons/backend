@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.openapi import AuthAwareDishkaRoute
 from src.modules.auth.routers import router as auth_router
+from src.modules.battles.routers import router as battles_router
 from src.modules.characters.routers import router as characters_router
 from src.modules.creature_species.routers import router as species_router
 from src.modules.currency.routers import router as currency_router
@@ -37,6 +38,7 @@ v1_router.include_router(npcs_router)
 v1_router.include_router(inventory_router)
 v1_router.include_router(player_creatures_router)
 v1_router.include_router(wild_encounters_router)
+v1_router.include_router(battles_router)
 
 # Main router includes all API versions
 router = APIRouter()
