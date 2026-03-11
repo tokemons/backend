@@ -10,6 +10,7 @@ from src.modules.breeding import router as breeding_router
 from src.modules.characters.routers import router as characters_router
 from src.modules.creature_species.routers import router as species_router
 from src.modules.currency.routers import router as currency_router
+from src.modules.economy import router as economy_router
 from src.modules.evolution import router as evolution_router
 from src.modules.inventory.routers import router as inventory_router
 from src.modules.items.routers import router as items_router
@@ -45,6 +46,7 @@ v1_router.include_router(battles_router)
 v1_router.include_router(evolution_router)
 v1_router.include_router(breeding_router)
 v1_router.include_router(quests_router)
+v1_router.include_router(economy_router)
 
 # Main router includes all API versions
 router = APIRouter()
