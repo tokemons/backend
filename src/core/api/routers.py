@@ -16,6 +16,7 @@ from src.modules.items.routers import router as items_router
 from src.modules.maps.routers import router as maps_router
 from src.modules.npcs.routers import router as npcs_router
 from src.modules.player_creatures.routers import router as player_creatures_router
+from src.modules.quests import router as quests_router
 from src.modules.wild_encounters.routers import router as wild_encounters_router
 
 __all__ = ("router", "v1_router")
@@ -43,6 +44,7 @@ v1_router.include_router(wild_encounters_router)
 v1_router.include_router(battles_router)
 v1_router.include_router(evolution_router)
 v1_router.include_router(breeding_router)
+v1_router.include_router(quests_router)
 
 # Main router includes all API versions
 router = APIRouter()
