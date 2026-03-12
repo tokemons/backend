@@ -1,7 +1,7 @@
 # Tokemons API
 
 [![CI](https://github.com/tokemons/backend/actions/workflows/ci.yml/badge.svg)](https://github.com/tokemons/backend/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/tokemons/backend/graph/badge.svg?token=FzVH95pZcs)](https://codecov.io/gh/tokemons/backend)
+[![codecov](https://codecov.io/gh/tokemons/backend/graph/badge.svg?token=A3dOTOTJ0B)](https://codecov.io/gh/tokemons/backend)
 
 [![Python 3.14+](https://img.shields.io/badge/python-3.14+-blue.svg)](https://www.python.org/downloads/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.135-009688.svg?logo=fastapi)](https://fastapi.tiangolo.com)
