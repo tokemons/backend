@@ -24,7 +24,7 @@ dependencies = [
     "PyNaCl (>=1.5.0,<2.0.0)",
     "dishka>=1.8.0",
     "starlette-dishka>=0.1.0",
-    "cachetools>=5.5.0,<6.0.0",
+    "cachetools>=5.5.0,<8.0.0",
 ]
 
 [dependency-groups]
