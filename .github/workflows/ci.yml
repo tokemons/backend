@@ -99,7 +99,7 @@ jobs:
           files: coverage.xml
           fail_ci_if_error: false
           token: ${{ secrets.CODECOV_TOKEN }}
-          slug: ruslan-korneev/tokemons-api
+          slug: tokemons/backend
 
       - name: Coverage comment
         uses: MishaKav/pytest-coverage-comment@main

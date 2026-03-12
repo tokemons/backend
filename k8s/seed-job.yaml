@@ -12,7 +12,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: seed
-          image: ghcr.io/ruslan-korneev/tokemons-api:latest
+          image: ghcr.io/tokemons/backend:latest
           command: ["uv", "run", "python", "scripts/seed.py"]
           envFrom:
             - secretRef:
