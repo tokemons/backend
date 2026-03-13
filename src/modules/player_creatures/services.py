@@ -6,10 +6,18 @@ from src.core.exceptions import ValidationError as AppValidationError
 from src.core.types.repositories import PaginatedResult, apply_update
 from src.modules.characters.repositories import PlayerCharacterRepository
 from src.modules.creature_species.constants import NATURE_MODIFIERS
-from src.modules.creature_species.repositories import CreatureSpeciesRepository
+from src.modules.creature_species.repositories import (
+    CreatureSpeciesRepository,
+    MoveRepository,
+    SpeciesAbilityPoolRepository,
+    SpeciesLearnsetRepository,
+)
 from src.modules.creature_species.services import StatCalculator
-from src.modules.player_creatures.constants import MAX_IV_VALUE, MAX_PARTY_SIZE, SHINY_RATE_BASE
+from src.modules.player_creatures.constants import MAX_IV_VALUE, MAX_PARTY_SIZE, SHINY_RATE_BASE, UnlockedMoveStatus
 from src.modules.player_creatures.dto import (
+    CreatureMoveReadDTO,
+    CreatureUnlockedMoveReadDTO,
+    LearnMoveDTO,
     PartyAddDTO,
     PartySlotCreateDTO,
     PartySlotReadDTO,
@@ -21,8 +29,10 @@ from src.modules.player_creatures.dto import (
     StarterChoiceDTO,
     StarterInfoDTO,
 )
-from src.modules.player_creatures.models import CreatureBreedingInfo
+from src.modules.player_creatures.models import CreatureBreedingInfo, CreatureMove, CreatureUnlockedMove
 from src.modules.player_creatures.repositories import (
+    CreatureMoveRepository,
+    CreatureUnlockedMoveRepository,
     PartySlotRepository,
     PlayerCreatureRepository,
     StarterSpeciesRepository,
@@ -87,6 +97,49 @@ def calculate_all_stats(
     return stats
 
 
+async def _validate_ability_for_species(
+    session: "AsyncSession",
+    species_id: "uuid.UUID",
+    ability_id: "uuid.UUID | None",
+    *,
+    allow_hidden: bool = True,
+) -> "uuid.UUID | None":
+    """Validate ability against species pool. Returns resolved ability_id.
+
+    BR-ABL-003: species must have at least slot 0 in ability pool
+    BR-ABL-005: if ability_id provided, must be in pool
+    BR-ABL-006: hidden ability (slot 2) only if allow_hidden=True
+    """
+    pool_repo = SpeciesAbilityPoolRepository(session)
+    pool = await pool_repo.get_by_species(species_id)
+
+    if not pool:
+        # BR-ABL-003: no abilities configured — skip validation
+        return ability_id
+
+    slot0 = next((p for p in pool if p.slot == 0), None)
+    if slot0 is None:
+        msg = "Species has no primary ability (slot 0)"
+        raise AppValidationError(msg)
+
+    if ability_id is None:
+        # Auto-assign primary ability
+        return slot0.ability_id
+
+    # BR-ABL-005: check ability in pool
+    pool_entry = next((p for p in pool if p.ability_id == ability_id), None)
+    if pool_entry is None:
+        msg = "Ability not available for this species"
+        raise AppValidationError(msg)
+
+    # BR-ABL-006: hidden ability check
+    if pool_entry.is_hidden and not allow_hidden:
+        msg = "Hidden ability not allowed in this context"
+        raise AppValidationError(msg)
+
+    return ability_id
+
+
 # ── CRUD ─────────────────────────────────────────────────
 
 
@@ -144,6 +197,14 @@ async def grant_creature(
         msg = "Character not found"
         raise NotFoundError(msg)
 
+    # BR-ABL-003/005/006: validate ability (admin can use hidden)
+    resolved_ability_id = await _validate_ability_for_species(
+        session,
+        data.species_id,
+        data.ability_id,
+        allow_hidden=True,
+    )
+
     random_ivs = _roll_ivs()
     ivs = {
         "iv_hp": data.iv_hp if data.iv_hp is not None else random_ivs["iv_hp"],
@@ -179,7 +240,7 @@ async def grant_creature(
         nature=data.nature,
         level=data.level,
         held_item_id=data.held_item_id,
-        ability_id=data.ability_id,
+        ability_id=resolved_ability_id,
         iv_hp=ivs["iv_hp"],
         iv_attack=ivs["iv_attack"],
         iv_defense=ivs["iv_defense"],
@@ -233,6 +294,14 @@ async def choose_starter(
     species_repo = CreatureSpeciesRepository(session)
     species = await species_repo.get_by_id_or_raise(data.species_id, "Species not found")
 
+    # BR-ABL-006: starters cannot use hidden ability
+    resolved_ability_id = await _validate_ability_for_species(
+        session,
+        data.species_id,
+        None,
+        allow_hidden=False,
+    )
+
     ivs = _roll_ivs()
     nature = _pick_random_nature()
     is_shiny = _roll_shiny()
@@ -255,6 +324,7 @@ async def choose_starter(
         nature=nature,
         is_shiny=is_shiny,
         level=level,
+        ability_id=resolved_ability_id,
         iv_hp=ivs["iv_hp"],
         iv_attack=ivs["iv_attack"],
         iv_defense=ivs["iv_defense"],
@@ -378,6 +448,149 @@ async def remove_from_party(
         msg = "Party slot not found"
         raise NotFoundError(msg)
     await repo.delete(instance)
+
+
+# ── Creature Moves ──────────────────────────────────────
+
+
+async def _validate_ownership(
+    session: "AsyncSession",
+    creature_id: "uuid.UUID",
+    character_id: "uuid.UUID",
+) -> None:
+    repo = PlayerCreatureRepository(session)
+    instance = await repo.get_by_id_and_owner(creature_id, character_id)
+    if instance is None:
+        msg = "Creature not found"
+        raise NotFoundError(msg)
+
+
+async def get_creature_moves(
+    session: "AsyncSession",
+    creature_id: "uuid.UUID",
+    character_id: "uuid.UUID",
+) -> list[CreatureMoveReadDTO]:
+    await _validate_ownership(session, creature_id, character_id)
+    repo = CreatureMoveRepository(session)
+    return await repo.get_by_creature(creature_id)
+
+
+async def get_available_moves(
+    session: "AsyncSession",
+    creature_id: "uuid.UUID",
+    character_id: "uuid.UUID",
+) -> list[CreatureUnlockedMoveReadDTO]:
+    await _validate_ownership(session, creature_id, character_id)
+    repo = CreatureUnlockedMoveRepository(session)
+    return await repo.get_available(creature_id)
+
+
+async def learn_move(
+    session: "AsyncSession",
+    creature_id: "uuid.UUID",
+    character_id: "uuid.UUID",
+    data: LearnMoveDTO,
+) -> CreatureMoveReadDTO:
+    await _validate_ownership(session, creature_id, character_id)
+
+    unlock_repo = CreatureUnlockedMoveRepository(session)
+    move_repo = CreatureMoveRepository(session)
+
+    # BR-ABL-014: check unlocked record
+    unlock_record = await unlock_repo.get_unlocked_by_move(creature_id, data.move_id)
+    if unlock_record is None:
+        msg = "Move not unlocked for this creature"
+        raise AppValidationError(msg)
+
+    # BR-ABL-015: check move not already equipped in any slot
+    existing_move = await move_repo.get_by_creature_and_move(creature_id, data.move_id)
+    if existing_move is not None:
+        msg = "Move already equipped"
+        raise ConflictError(msg)
+
+    # BR-ABL-013: if target slot occupied by different move, replace
+    existing_slot = await move_repo.get_by_creature_and_slot(creature_id, data.slot)
+    if existing_slot is not None:
+        await move_repo.delete(existing_slot)
+
+    # Get move for pp value
+    db_move_repo = MoveRepository(session)
+    move = await db_move_repo.get_by_id_or_raise(data.move_id, "Move not found")
+
+    # BR-ABL-016: create creature move, set unlock → learned
+    creature_move = CreatureMove(
+        creature_id=creature_id,
+        move_id=data.move_id,
+        slot=data.slot,
+        current_pp=move.pp,
+        max_pp=move.pp,
+    )
+    result = await move_repo.save(creature_move)
+
+    unlock_record.status = UnlockedMoveStatus.LEARNED
+    await session.flush()
+
+    return result
+
+
+async def forget_move(
+    session: "AsyncSession",
+    creature_id: "uuid.UUID",
+    character_id: "uuid.UUID",
+    slot: int,
+) -> None:
+    await _validate_ownership(session, creature_id, character_id)
+    repo = CreatureMoveRepository(session)
+
+    # BR-ABL-017: find and delete, no unlock restore
+    existing = await repo.get_by_creature_and_slot(creature_id, slot)
+    if existing is None:
+        msg = "No move in this slot"
+        raise NotFoundError(msg)
+    await repo.delete(existing)
+
+
+async def restore_pp(
+    session: "AsyncSession",
+    creature_id: "uuid.UUID",
+    character_id: "uuid.UUID",
+) -> list[CreatureMoveReadDTO]:
+    await _validate_ownership(session, creature_id, character_id)
+    repo = CreatureMoveRepository(session)
+
+    # BR-ABL-018: restore all pp
+    await repo.restore_all_pp(creature_id)
+    return await repo.get_by_creature(creature_id)
+
+
+async def unlock_moves_for_level(
+    session: "AsyncSession",
+    creature_id: "uuid.UUID",
+    species_id: "uuid.UUID",
+    new_level: int,
+) -> None:
+    """BR-ABL-021: unlock level-up moves for a given level."""
+    learnset_repo = SpeciesLearnsetRepository(session)
+    entries = await learnset_repo.get_by_species_for_level(species_id, new_level)
+
+    if not entries:
+        return
+
+    unlock_repo = CreatureUnlockedMoveRepository(session)
+    already_unlocked = set(await unlock_repo.get_unlocked_move_ids(creature_id))
+
+    new_records = [
+        CreatureUnlockedMove(
+            creature_id=creature_id,
+            move_id=entry.move_id,
+            unlocked_at_level=new_level,
+        )
+        for entry in entries
+        if entry.move_id not in already_unlocked
+    ]
+
+    if new_records:
+        await unlock_repo.bulk_save(new_records)
 
 
 # ── Item Effects ────────────────────────────────────────

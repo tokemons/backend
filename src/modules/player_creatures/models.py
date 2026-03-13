@@ -3,9 +3,11 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from src.db.base import SAModel
+from src.db.base import SAModel, enum_values
+from src.modules.player_creatures.constants import UnlockedMoveStatus
 
 if TYPE_CHECKING:
     from src.modules.characters.models import PlayerCharacter
@@ -188,3 +190,50 @@ class StarterSpecies(SAModel):
     )
     display_order: Mapped[int] = mapped_column(Integer)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+
+
+class CreatureMove(SAModel):
+    __tablename__ = "creature_moves"
+    __table_args__ = (
+        UniqueConstraint("creature_id", "slot"),
+        UniqueConstraint("creature_id", "move_id"),
+        CheckConstraint("slot >= 0 AND slot <= 3", name="slot_range"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    creature_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("player_creatures.id", ondelete="CASCADE"),
+        index=True,
+    )
+    move_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("moves.id", ondelete="RESTRICT"),
+    )
+    slot: Mapped[int] = mapped_column(Integer)
+    current_pp: Mapped[int] = mapped_column(Integer)
+    max_pp: Mapped[int] = mapped_column(Integer)
+
+
+class CreatureUnlockedMove(SAModel):
+    __tablename__ = "creature_unlocked_moves"
+    __table_args__ = (UniqueConstraint("creature_id", "move_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    creature_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("player_creatures.id", ondelete="CASCADE"),
+        index=True,
+    )
+    move_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("moves.id", ondelete="RESTRICT"),
+    )
+    status: Mapped[UnlockedMoveStatus] = mapped_column(
+        postgresql.ENUM(
+            UnlockedMoveStatus,
+            name="unlockedmovestatus",
+            create_type=False,
+            values_callable=enum_values,
+        ),
+        default=UnlockedMoveStatus.UNLOCKED,
+        server_default="unlocked",
+    )
+    unlocked_at_level: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

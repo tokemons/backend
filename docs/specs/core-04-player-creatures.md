@@ -107,7 +107,7 @@ Player-owned creature instances. Each creature has unique Individual Values (IVs
 | BR-PC-004 | Happiness range 0-255; default for wild-caught = 70, default for hatched = 120; evolution threshold = 220 |
 | BR-PC-005 | Happiness changes: +5 on level up, +3 on heal, -5 on faint |
 | BR-PC-006 | Party max size is 6 (MAX_PARTY_SIZE), slots numbered 0-5, no duplicate creatures in party |
-| BR-PC-007 | Max 4 move slots per creature (MAX_MOVE_SLOTS) |
+| BR-PC-007 | Max 4 move slots per creature (MAX_MOVE_SLOTS) — see [core-09](core-09-creature-abilities.md) for full move management rules |
 | BR-PC-008 | Starter selection: one per character, level 5, auto-assigned to slot 0, random IVs and nature, shiny roll applied; available starters configured via `starter_species` table |
 | BR-PC-009 | EXP required to reach next level: level^2 x 100 |
 | BR-PC-010 | Level up recalculates all computed stats using nature modifiers; HP gained from stat increase is added to current_hp |
@@ -124,7 +124,7 @@ Player-owned creature instances. Each creature has unique Individual Values (IVs
 | US-PC-004 | As a player, I want to nickname my creatures so that I can personalize them | Ownership validated; nickname updated on PATCH |
 | US-PC-005 | As a player, I want to see evolution options for my creature so that I know when it can evolve | Eligibility checked against level, happiness, held item, time of day, and trade requirements |
 | US-PC-006 | As a player, I want to evolve my creature so that it becomes stronger | Species changed; all stats recalculated for new species base stats; moves and ability may change |
-| US-PC-007 | As a player, I want to manage my creature's moves so that I can optimize my battle strategy | Learn new moves (max 4 slots); forget moves to make room; restore PP at healing centers |
+| US-PC-007 | As a player, I want to manage my creature's moves so that I can optimize my battle strategy | Learn new moves from unlocked pool (max 4 slots); forget moves to make room; restore PP at healing centers — see [core-09](core-09-creature-abilities.md) for detailed rules |
 | US-PC-008 | As an admin, I want to grant creatures to players so that I can support events and testing | Full control over all stats, IVs, EVs, level, shiny status, and ability |
 
 ## API Endpoints
@@ -141,16 +141,19 @@ Player-owned creature instances. Each creature has unique Individual Values (IVs
 | PUT | `/v1/player-creatures/party` | Required | Reorder entire party | list[PartySlotUpdateDTO] | list[PartySlotReadDTO] |
 | POST | `/v1/player-creatures/party/add` | Required | Add a creature to the party | PartyAddDTO | PartySlotReadDTO (201) |
 | DELETE | `/v1/player-creatures/party/{slot}` | Required | Remove creature from party slot | - | 204 No Content |
-| GET | `/v1/player-creatures/{id}/moves` | Required | Get creature's current moves | - | list[CreatureMoveReadDTO] |
-| POST | `/v1/player-creatures/{id}/moves/learn` | Required | Learn a new move | LearnMoveDTO | CreatureMoveReadDTO (201) |
-| DELETE | `/v1/player-creatures/{id}/moves/{slot}` | Required | Forget a move in a specific slot | - | 204 No Content |
+| GET | `/v1/player-creatures/{id}/moves` | Required | Get creature's equipped moves | - | list[CreatureMoveReadDTO] |
+| GET | `/v1/player-creatures/{id}/moves/available` | Required | Get unlocked moves available to learn | - | list[CreatureUnlockedMoveReadDTO] |
+| POST | `/v1/player-creatures/{id}/moves/learn` | Required | Learn a move from unlocked pool | LearnMoveDTO (move_id, slot) | CreatureMoveReadDTO (201) |
+| DELETE | `/v1/player-creatures/{id}/moves/{slot}` | Required | Forget a move (no unlock restore) | - | 204 No Content |
 | POST | `/v1/player-creatures/{id}/moves/restore-pp` | Required | Restore PP for all moves | - | list[CreatureMoveReadDTO] |
+
+> Move management endpoints are fully specified in [core-09-creature-abilities.md](core-09-creature-abilities.md).
 | GET | `/v1/player-creatures/{id}/evolution-options` | Required | Get available evolution paths | - | list[EvolutionOptionDTO] |
 | POST | `/v1/player-creatures/{id}/evolve` | Required | Evolve the creature | EvolveRequestDTO | PlayerCreatureReadDTO |
 
 ## Dependencies
 
-- Depends on: core-01-authentication, core-02-characters, core-03-creature-species
+- Depends on: core-01-authentication, core-02-characters, core-03-creature-species, core-09-creature-abilities
 - Required by: workflow-01-battle-system, workflow-02-wild-encounters, workflow-04-evolution, workflow-05-breeding
 
 ## Implementation Hints

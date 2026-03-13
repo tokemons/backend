@@ -133,13 +133,26 @@ class StarterChoiceDTO(BaseDTO):
 
 
 class LearnMoveDTO(BaseDTO):
-    ability_id: uuid.UUID
+    move_id: uuid.UUID
     slot: int = Field(ge=0, le=3)
 
 
 class CreatureMoveReadDTO(BaseDTO):
+    id: uuid.UUID
+    creature_id: uuid.UUID
+    move_id: uuid.UUID
     slot: int
-    ability_id: uuid.UUID
+    current_pp: int
+    max_pp: int
+
+
+class CreatureUnlockedMoveReadDTO(BaseDTO):
+    id: uuid.UUID
+    creature_id: uuid.UUID
+    move_id: uuid.UUID
+    status: str
+    unlocked_at_level: int
+    created_at: datetime
 
 
 class EvolutionOptionDTO(BaseDTO):

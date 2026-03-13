@@ -126,6 +126,8 @@ Sprites stored on S3/CDN. URL pattern configurable via `SPRITES__BASE_URL` env v
 | BR-SPEC-006 | Sprite URLs stored in DB fields (S3/CDN), not computed from external sources |
 | BR-SPEC-007 | 18 creature types with full type effectiveness chart (super effective, not very effective, immune) |
 | BR-SPEC-008 | Abilities define passive effects triggered at various battle phases (entry, damage calc, end of turn) |
+| BR-SPEC-009 | Each species can have up to 3 ability slots (primary, secondary, hidden) — see [core-09](core-09-creature-abilities.md) BR-ABL-001..006 |
+| BR-SPEC-010 | Species learnset defines which moves a species can learn, by which method and at what level — see [core-09](core-09-creature-abilities.md) BR-ABL-007..011 |
 
 ## User Stories
 
@@ -146,11 +148,20 @@ Sprites stored on S3/CDN. URL pattern configurable via `SPRITES__BASE_URL` env v
 | POST | `/v1/creatures/species` | Admin | Create a new species | CreatureSpeciesCreateDTO | CreatureSpeciesReadDTO (201) |
 | PATCH | `/v1/creatures/species/{id}` | Admin | Update an existing species | CreatureSpeciesUpdateDTO | CreatureSpeciesReadDTO |
 | DELETE | `/v1/creatures/species/{id}` | Admin | Delete a species | - | 204 No Content |
+| GET | `/v1/creatures/species/{species_id}/abilities` | Optional | Get species ability pool | - | list[SpeciesAbilityPoolReadDTO] |
+| POST | `/v1/creatures/species/{species_id}/abilities` | Admin | Add ability to species pool | SpeciesAbilityPoolCreateDTO | SpeciesAbilityPoolReadDTO (201) |
+| DELETE | `/v1/creatures/species/{species_id}/abilities/{ability_id}` | Admin | Remove ability from pool | - | 204 No Content |
+| GET | `/v1/creatures/species/{species_id}/learnset` | Optional | Get species learnset | - | list[SpeciesLearnsetReadDTO] |
+| POST | `/v1/creatures/species/{species_id}/learnset` | Admin | Add move to learnset | SpeciesLearnsetCreateDTO | SpeciesLearnsetReadDTO (201) |
+| POST | `/v1/creatures/species/{species_id}/learnset/batch` | Admin | Batch add moves to learnset | list[SpeciesLearnsetCreateDTO] | list[SpeciesLearnsetReadDTO] (201) |
+| DELETE | `/v1/creatures/species/{species_id}/learnset/{entry_id}` | Admin | Remove entry from learnset | - | 204 No Content |
+
+> Species ability pool and learnset endpoints are fully specified in [core-09-creature-abilities.md](core-09-creature-abilities.md).
 
 ## Dependencies
 
 - Depends on: none (reference data module)
-- Required by: core-04-player-creatures, workflow-01-battle-system, workflow-02-wild-encounters, workflow-04-evolution, workflow-05-breeding
+- Required by: core-04-player-creatures, core-09-creature-abilities, workflow-01-battle-system, workflow-02-wild-encounters, workflow-04-evolution, workflow-05-breeding
 
 ## Implementation Hints
 

@@ -16,10 +16,10 @@ from src.modules.creature_species.dto import (
     CreatureSpeciesUpdateDTO,
 )
 
-router = APIRouter(prefix="/creatures/species", tags=["creature-species"], route_class=AuthAwareDishkaRoute)
+species_router = APIRouter(prefix="/creatures/species", tags=["creature-species"], route_class=AuthAwareDishkaRoute)
 
 
-@router.get("")
+@species_router.get("")
 async def list_species(
     _user: FromDishka[User | None],
     session: FromDishka[AsyncSession],
@@ -35,7 +35,7 @@ async def list_species(
     )
 
 
-@router.get("/{species_id}")
+@species_router.get("/{species_id}")
 async def get_species_by_id(
     species_id: uuid.UUID,
     _user: FromDishka[User | None],
@@ -44,7 +44,7 @@ async def get_species_by_id(
     return await services.get_species_by_id(session, species_id)
 
 
-@router.get("/slug/{slug}")
+@species_router.get("/slug/{slug}")
 async def get_species_by_slug(
     slug: str,
     _user: FromDishka[User | None],
@@ -53,7 +53,7 @@ async def get_species_by_slug(
     return await services.get_species_by_slug(session, slug)
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+@species_router.post("", status_code=status.HTTP_201_CREATED)
 async def create_species(
     data: CreatureSpeciesCreateDTO,
     user: FromDishka[User],
@@ -65,7 +65,7 @@ async def create_species(
     return result
 
 
-@router.patch("/{species_id}")
+@species_router.patch("/{species_id}")
 async def update_species(
     species_id: uuid.UUID,
     data: CreatureSpeciesUpdateDTO,
@@ -78,7 +78,7 @@ async def update_species(
     return result
 
 
-@router.delete("/{species_id}", status_code=status.HTTP_204_NO_CONTENT)
+@species_router.delete("/{species_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_species(
     species_id: uuid.UUID,
     user: FromDishka[User],

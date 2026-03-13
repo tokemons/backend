@@ -22,6 +22,33 @@ class CreatureType(StrEnum):
     FAIRY = "fairy"
 
 
+class MoveCategory(StrEnum):
+    PHYSICAL = "physical"
+    SPECIAL = "special"
+    STATUS = "status"
+
+
+class MoveEffectType(StrEnum):
+    STAT_CHANGE = "stat_change"
+    STATUS_INFLICT = "status_inflict"
+    HEAL = "heal"
+    WEATHER_SET = "weather_set"
+    FLINCH = "flinch"
+    RECOIL = "recoil"
+    MULTI_HIT = "multi_hit"
+
+
+class LearnMethod(StrEnum):
+    LEVEL_UP = "level_up"
+    EGG = "egg"
+    TUTOR = "tutor"
+    TM = "tm"
+
+
+MAX_ABILITY_SLOTS: int = 3
+HIDDEN_ABILITY_SLOT: int = 2
+
+
 class AbilityEffectType(StrEnum):
     LOW_HP_TYPE_BOOST = "low_hp_type_boost"
     TYPE_IMMUNITY = "type_immunity"

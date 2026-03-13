@@ -1,3 +1,5 @@
+from enum import StrEnum
+
 MAX_PARTY_SIZE: int = 6
 MAX_MOVE_SLOTS: int = 4
 MAX_IV_VALUE: int = 31
@@ -14,3 +16,8 @@ HAPPINESS_HEAL: int = 3
 HAPPINESS_FAINT: int = -5
 
 MAX_BREED_COUNT: int = 7
+
+
+class UnlockedMoveStatus(StrEnum):
+    UNLOCKED = "unlocked"
+    LEARNED = "learned"

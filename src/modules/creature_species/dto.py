@@ -5,7 +5,13 @@ from typing import Any
 from pydantic import Field
 
 from src.core.types.dto import BaseDTO
-from src.modules.creature_species.constants import AbilityEffectType, CreatureType
+from src.modules.creature_species.constants import (
+    AbilityEffectType,
+    CreatureType,
+    LearnMethod,
+    MoveCategory,
+    MoveEffectType,
+)
 
 
 class CreatureSpeciesCreateDTO(BaseDTO):
@@ -146,3 +152,100 @@ class StarterInfoDTO(BaseDTO):
     secondary_type: str | None
     sprite_front: str | None
     sprite_back: str | None
+
+
+# ── Move DTOs ────────────────────────────────────────────
+
+
+class MoveCreateDTO(BaseDTO):
+    slug: str = Field(max_length=100)
+    name: str = Field(max_length=100)
+    description: str
+    move_type: CreatureType
+    category: MoveCategory
+    power: int | None = Field(default=None, gt=0)
+    accuracy: int = Field(ge=1, le=100)
+    pp: int = Field(ge=1)
+    priority: int = Field(default=0, ge=-6, le=6)
+    effect_type: MoveEffectType | None = None
+    effect_chance: int | None = Field(default=None, ge=0, le=100)
+    effect_metadata: dict[str, Any] | None = None
+
+
+class MoveReadDTO(BaseDTO):
+    id: uuid.UUID
+    slug: str
+    name: str
+    description: str
+    move_type: str
+    category: str
+    power: int | None
+    accuracy: int
+    pp: int
+    priority: int
+    effect_type: str | None
+    effect_chance: int | None
+    effect_metadata: dict[str, Any] | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class MoveUpdateDTO(BaseDTO):
+    name: str | None = Field(default=None, max_length=100)
+    description: str | None = None
+    move_type: CreatureType | None = None
+    category: MoveCategory | None = None
+    power: int | None = Field(default=None, gt=0)
+    accuracy: int | None = Field(default=None, ge=1, le=100)
+    pp: int | None = Field(default=None, ge=1)
+    priority: int | None = Field(default=None, ge=-6, le=6)
+    effect_type: MoveEffectType | None = None
+    effect_chance: int | None = Field(default=None, ge=0, le=100)
+    effect_metadata: dict[str, Any] | None = None
+
+
+# ── Species Ability Pool DTOs ────────────────────────────
+
+
+class SpeciesAbilityPoolCreateDTO(BaseDTO):
+    ability_id: uuid.UUID
+    slot: int = Field(ge=0, le=2)
+
+
+class SpeciesAbilityPoolSaveDTO(BaseDTO):
+    species_id: uuid.UUID
+    ability_id: uuid.UUID
+    slot: int = Field(ge=0, le=2)
+    is_hidden: bool = False
+
+
+class SpeciesAbilityPoolReadDTO(BaseDTO):
+    id: uuid.UUID
+    species_id: uuid.UUID
+    ability_id: uuid.UUID
+    slot: int
+    is_hidden: bool
+
+
+# ── Species Learnset DTOs ────────────────────────────────
+
+
+class SpeciesLearnsetCreateDTO(BaseDTO):
+    move_id: uuid.UUID
+    learn_method: LearnMethod
+    level_required: int | None = Field(default=None, ge=1)
+
+
+class SpeciesLearnsetSaveDTO(BaseDTO):
+    species_id: uuid.UUID
+    move_id: uuid.UUID
+    learn_method: LearnMethod
+    level_required: int | None = None
+
+
+class SpeciesLearnsetReadDTO(BaseDTO):
+    id: uuid.UUID
+    species_id: uuid.UUID
+    move_id: uuid.UUID
+    learn_method: str
+    level_required: int | None

@@ -28,6 +28,7 @@ _PATCH_PARTY = "src.modules.player_creatures.services.PartySlotRepository"
 _PATCH_STARTER = "src.modules.player_creatures.services.StarterSpeciesRepository"
 _PATCH_SPECIES = "src.modules.player_creatures.services.CreatureSpeciesRepository"
 _PATCH_CHAR = "src.modules.player_creatures.services.PlayerCharacterRepository"
+_PATCH_POOL = "src.modules.player_creatures.services.SpeciesAbilityPoolRepository"
 
 
 def _make_species(**kwargs: object) -> Any:
@@ -98,6 +99,8 @@ class TestPlayerCreatureServices:
         self.starter_repo = AsyncMock()
         self.species_repo = AsyncMock()
         self.char_repo = AsyncMock()
+        self.pool_repo = AsyncMock()
+        self.pool_repo.get_by_species.return_value = []  # no ability pool by default
 
     # ── CRUD ─────────────────────────────────────────────
 
@@ -172,6 +175,7 @@ class TestPlayerCreatureServices:
             patch(_PATCH_CREATURE, return_value=self.creature_repo),
             patch(_PATCH_SPECIES, return_value=self.species_repo),
             patch(_PATCH_CHAR, return_value=self.char_repo),
+            patch(_PATCH_POOL, return_value=self.pool_repo),
         ):
             result = await services.grant_creature(self.session, data)
 
@@ -197,6 +201,7 @@ class TestPlayerCreatureServices:
             patch(_PATCH_CREATURE, return_value=self.creature_repo),
             patch(_PATCH_SPECIES, return_value=self.species_repo),
             patch(_PATCH_CHAR, return_value=self.char_repo),
+            patch(_PATCH_POOL, return_value=self.pool_repo),
         ):
             await services.grant_creature(self.session, data)
 
@@ -248,6 +253,7 @@ class TestPlayerCreatureServices:
             patch(_PATCH_STARTER, return_value=self.starter_repo),
             patch(_PATCH_SPECIES, return_value=self.species_repo),
             patch(_PATCH_PARTY, return_value=self.party_repo),
+            patch(_PATCH_POOL, return_value=self.pool_repo),
         ):
             result = await services.choose_starter(self.session, character_id, data)
 
