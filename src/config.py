@@ -95,6 +95,11 @@ class TelegramSettings(BaseModel):
     auth_ttl_seconds: int = 300
     oauth_client_secret: SecretStr = SecretStr("")
     oauth_allowed_hosts: list[str] = []
+    webhook_secret: SecretStr = SecretStr("")
+    webhook_url: str = ""
+    bot_username: str = "tokemonsbot"
+    challenge_ttl_minutes: int = 10
+    challenge_preview_image_url: str = ""
 
 
 class EconomyCostSettings(BaseModel):

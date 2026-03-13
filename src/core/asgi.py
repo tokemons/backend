@@ -95,8 +95,32 @@ async def generic_exception_handler(request: Request, exc: Exception) -> JSONRes
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    bot = getattr(app.state, "bot", None)
+    if bot is not None:
+        from src.modules.bot.setup import on_startup
+
+        await on_startup(bot)
     yield
+    if bot is not None:
+        from src.modules.bot.setup import on_shutdown
+
+        await on_shutdown(bot)
     await app.state.dishka_container.close()
+
+
+def _setup_bot(app: FastAPI) -> None:
+    """Setup aiogram bot and dispatcher on app.state."""
+    from src.modules.bot.setup import create_bot, create_dispatcher
+
+    bot = create_bot()
+    app.state.bot = bot
+    app.state.bot_dispatcher = create_dispatcher() if bot else None
+
+    if bot is not None:
+        from src.core.api.routers import v1_router
+        from src.modules.bot.webhook import bot_webhook_router
+
+        v1_router.include_router(bot_webhook_router)
 
 
 def get_app() -> FastAPI:
@@ -178,6 +202,8 @@ def get_app() -> FastAPI:
     app.add_middleware(RequestIDMiddleware)
 
     app.state.event_bus = event_bus
+
+    _setup_bot(app)
 
     app.include_router(core_router)
 

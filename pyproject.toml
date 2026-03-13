@@ -25,6 +25,7 @@ dependencies = [
     "dishka>=1.8.0",
     "starlette-dishka>=0.1.0",
     "cachetools>=5.5.0,<8.0.0",
+    "aiogram>=3.15.0,<4.0.0",
 ]
 
 [dependency-groups]
@@ -134,6 +135,12 @@ external = [ "WPS" ]
 "src/core/asgi.py" = [
   "PLC0415", # conditional/lazy imports for swagger setup
 ]
+"src/modules/bot/**/*.py" = [
+  "PLC0415", # conditional/lazy imports for bot setup
+]
+"src/modules/battle_challenges/routers.py" = [
+  "PLC0415", # lazy imports for fire-and-forget bot notifications
+]
 "src/core/openapi.py" = [
   "PLC0415", # lazy import to avoid circular dependency
 ]
@@ -211,6 +218,10 @@ strict_equality = true
 
 [[tool.mypy.overrides]]
 module = ["asyncpg", "asyncpg.exceptions"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["aiogram", "aiogram.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

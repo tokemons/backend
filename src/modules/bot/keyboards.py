@@ -1,0 +1,36 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+from src.modules.bot.constants import BUTTON_ACCEPT_TEXT, BUTTON_FIGHTING_TEXT, CALLBACK_ACCEPT_BATTLE
+
+if TYPE_CHECKING:
+    import uuid
+
+
+def accept_battle_keyboard(challenge_id: uuid.UUID) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=BUTTON_ACCEPT_TEXT,
+                    callback_data=f"{CALLBACK_ACCEPT_BATTLE}{challenge_id}",
+                ),
+            ],
+        ],
+    )
+
+
+def fighting_keyboard(deep_link_url: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=BUTTON_FIGHTING_TEXT,
+                    url=deep_link_url,
+                ),
+            ],
+        ],
+    )

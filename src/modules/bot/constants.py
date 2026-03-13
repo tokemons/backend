@@ -1,0 +1,5 @@
+CALLBACK_ACCEPT_BATTLE = "accept_battle:"
+INLINE_BATTLE_RESULT_ID = "battle_challenge"
+BUTTON_ACCEPT_TEXT = "Accept Battle"
+BUTTON_FIGHTING_TEXT = "Fighting"
+DEEP_LINK_PREFIX = "battle_"
