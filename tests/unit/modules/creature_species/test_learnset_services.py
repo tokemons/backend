@@ -1,5 +1,6 @@
 import uuid
-from unittest.mock import AsyncMock, patch
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -7,7 +8,7 @@ from src.core.exceptions import ConflictError
 from src.core.exceptions import ValidationError as AppValidationError
 from src.modules.creature_species import services
 from src.modules.creature_species.constants import LearnMethod
-from src.modules.creature_species.dto import SpeciesLearnsetCreateDTO, SpeciesLearnsetReadDTO
+from src.modules.creature_species.dto import MoveReadDTO, SpeciesLearnsetCreateDTO, SpeciesLearnsetReadDTO
 
 _PATCH_SPECIES = "src.modules.creature_species.services.CreatureSpeciesRepository"
 _PATCH_MOVE = "src.modules.creature_species.services.MoveRepository"
@@ -152,3 +153,55 @@ class TestSpeciesLearnsetServices:
             results = await services.batch_add_learnset(self.session, species_id, entries)
 
         assert len(results) == 2
+
+    async def test_get_learnset_returns_detailed_moves(self) -> None:
+        species_id = uuid.uuid4()
+        move_id = uuid.uuid4()
+        now = datetime(2025, 1, 1, tzinfo=UTC)
+
+        self.species_repo.get_by_id_or_raise.return_value = AsyncMock()
+
+        learnset_entry = SpeciesLearnsetReadDTO(
+            id=uuid.uuid4(),
+            species_id=species_id,
+            move_id=move_id,
+            learn_method="level_up",
+            level_required=10,
+        )
+        self.learnset_repo.get_by_species.return_value = [learnset_entry]
+
+        move_model = MagicMock()
+        move_model.id = move_id
+        move_model.slug = "tackle"
+        move_model.name = "Tackle"
+        move_model.description = "A physical attack"
+        move_model.move_type = "normal"
+        move_model.category = "physical"
+        move_model.power = 40
+        move_model.accuracy = 100
+        move_model.pp = 35
+        move_model.priority = 0
+        move_model.effect_type = None
+        move_model.effect_chance = None
+        move_model.effect_metadata = None
+        move_model.created_at = now
+        move_model.updated_at = now
+        self.move_repo.get_by_ids.return_value = [move_model]
+
+        with (
+            patch(_PATCH_SPECIES, return_value=self.species_repo),
+            patch(_PATCH_MOVE, return_value=self.move_repo),
+            patch(_PATCH_LEARNSET, return_value=self.learnset_repo),
+        ):
+            results = await services.get_species_learnset(self.session, species_id)
+
+        assert len(results) == 1
+        entry = results[0]
+        assert entry.species_id == species_id
+        assert entry.learn_method == "level_up"
+        assert entry.level_required == 10
+        assert isinstance(entry.move, MoveReadDTO)
+        assert entry.move.id == move_id
+        assert entry.move.slug == "tackle"
+        assert entry.move.name == "Tackle"
+        assert entry.move.power == 40

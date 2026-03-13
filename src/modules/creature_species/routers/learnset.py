@@ -8,7 +8,11 @@ from src.core.openapi import AuthAwareDishkaRoute
 from src.modules.auth.dependencies import require_permission
 from src.modules.auth.models import User
 from src.modules.creature_species import services
-from src.modules.creature_species.dto import SpeciesLearnsetCreateDTO, SpeciesLearnsetReadDTO
+from src.modules.creature_species.dto import (
+    SpeciesLearnsetCreateDTO,
+    SpeciesLearnsetDetailedReadDTO,
+    SpeciesLearnsetReadDTO,
+)
 
 learnset_router = APIRouter(
     prefix="/creatures/species",
@@ -22,7 +26,7 @@ async def get_species_learnset(
     species_id: uuid.UUID,
     _user: FromDishka[User | None],
     session: FromDishka[AsyncSession],
-) -> list[SpeciesLearnsetReadDTO]:
+) -> list[SpeciesLearnsetDetailedReadDTO]:
     return await services.get_species_learnset(session, species_id)
 
 

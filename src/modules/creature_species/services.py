@@ -23,6 +23,7 @@ from src.modules.creature_species.dto import (
     SpeciesAbilityPoolReadDTO,
     SpeciesAbilityPoolSaveDTO,
     SpeciesLearnsetCreateDTO,
+    SpeciesLearnsetDetailedReadDTO,
     SpeciesLearnsetReadDTO,
     SpeciesLearnsetSaveDTO,
 )
@@ -310,11 +311,27 @@ async def remove_ability_from_species(
 async def get_species_learnset(
     session: "AsyncSession",
     species_id: "uuid.UUID",
-) -> list[SpeciesLearnsetReadDTO]:
+) -> list[SpeciesLearnsetDetailedReadDTO]:
     species_repo = CreatureSpeciesRepository(session)
     await species_repo.get_by_id_or_raise(species_id, "Species not found")
     learnset_repo = SpeciesLearnsetRepository(session)
-    return await learnset_repo.get_by_species(species_id)
+    entries = await learnset_repo.get_by_species(species_id)
+
+    move_ids = {e.move_id for e in entries}
+    move_repo = MoveRepository(session)
+    moves = await move_repo.get_by_ids(move_ids)
+    move_map: dict["uuid.UUID", MoveReadDTO] = {m.id: MoveReadDTO.model_validate(m) for m in moves}
+
+    return [
+        SpeciesLearnsetDetailedReadDTO(
+            id=e.id,
+            species_id=e.species_id,
+            move=move_map[e.move_id],
+            learn_method=e.learn_method,
+            level_required=e.level_required,
+        )
+        for e in entries
+    ]
 
 
 async def add_learnset_entry(

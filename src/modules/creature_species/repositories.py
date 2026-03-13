@@ -81,6 +81,13 @@ class MoveRepository(
         result = await self._session.execute(query)
         return result.scalar_one_or_none()
 
+    async def get_by_ids(self, ids: "set[uuid.UUID]") -> list[Move]:
+        if not ids:
+            return []
+        query = select(Move).where(Move.id.in_(ids))
+        result = await self._session.execute(query)
+        return list(result.scalars().all())
+
 
 class SpeciesAbilityPoolRepository(
     BaseRepository[SpeciesAbilityPool, SpeciesAbilityPoolSaveDTO, SpeciesAbilityPoolReadDTO],

@@ -260,6 +260,14 @@ class SpeciesLearnsetReadDTO(BaseDTO):
     level_required: int | None
 
 
+class SpeciesLearnsetDetailedReadDTO(BaseDTO):
+    id: uuid.UUID
+    species_id: uuid.UUID
+    move: MoveReadDTO
+    learn_method: str
+    level_required: int | None
+
+
 # ── Evolution Chain DTOs ────────────────────────────────
 
 
