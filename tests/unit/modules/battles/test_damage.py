@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from unittest.mock import patch
-
 from src.modules.battles.constants import StatusEffect
 from src.modules.battles.engine.damage import (
     calculate_damage,
@@ -98,6 +96,7 @@ class TestCalculateDamage:
             move_category="physical",
             weather=Weather.CLEAR,
             random_factor=1.0,
+            is_critical=False,
         )
         assert damage > 0
 
@@ -112,34 +111,34 @@ class TestCalculateDamage:
             base_stats={"attack": 80, "defense": 100, "special_attack": 90, "special_defense": 85, "speed": 95},
             types=["normal"],
         )
-        # Patch crit chance to 0 so it never crits (avoids flaky results)
-        with patch("src.modules.battles.engine.damage.random.random", return_value=1.0):
-            damage_stab, _ = calculate_damage(
-                attacker,
-                defender,
-                move_power=80,
-                move_type="fire",
-                move_category="physical",
-                weather=Weather.CLEAR,
-                random_factor=1.0,
-            )
+        damage_stab, _ = calculate_damage(
+            attacker,
+            defender,
+            move_power=80,
+            move_type="fire",
+            move_category="physical",
+            weather=Weather.CLEAR,
+            random_factor=1.0,
+            is_critical=False,
+        )
 
-            attacker_no_stab = build_creature_battle_state(
-                creature_id=attacker.creature_id,
-                owner_character_id=attacker.owner_character_id,
-                level=50,
-                base_stats={"attack": 100, "defense": 80, "special_attack": 90, "special_defense": 85, "speed": 95},
-                types=["water"],
-            )
-            damage_no_stab, _ = calculate_damage(
-                attacker_no_stab,
-                defender,
-                move_power=80,
-                move_type="fire",
-                move_category="physical",
-                weather=Weather.CLEAR,
-                random_factor=1.0,
-            )
+        attacker_no_stab = build_creature_battle_state(
+            creature_id=attacker.creature_id,
+            owner_character_id=attacker.owner_character_id,
+            level=50,
+            base_stats={"attack": 100, "defense": 80, "special_attack": 90, "special_defense": 85, "speed": 95},
+            types=["water"],
+        )
+        damage_no_stab, _ = calculate_damage(
+            attacker_no_stab,
+            defender,
+            move_power=80,
+            move_type="fire",
+            move_category="physical",
+            weather=Weather.CLEAR,
+            random_factor=1.0,
+            is_critical=False,
+        )
 
         assert damage_stab > damage_no_stab
 
@@ -154,6 +153,7 @@ class TestCalculateDamage:
             move_category="physical",
             weather=Weather.CLEAR,
             random_factor=1.0,
+            is_critical=False,
         )
         assert damage == 0
         assert any(e.event_type == "immune" for e in events)
@@ -179,25 +179,26 @@ class TestCalculateDamage:
             types=["fire"],
         )
 
-        with patch("src.modules.battles.engine.damage.random.random", return_value=1.0):
-            damage_burned, _ = calculate_damage(
-                attacker,
-                defender,
-                move_power=80,
-                move_type="normal",
-                move_category="physical",
-                weather=Weather.CLEAR,
-                random_factor=1.0,
-            )
-            damage_healthy, _ = calculate_damage(
-                attacker_healthy,
-                defender,
-                move_power=80,
-                move_type="normal",
-                move_category="physical",
-                weather=Weather.CLEAR,
-                random_factor=1.0,
-            )
+        damage_burned, _ = calculate_damage(
+            attacker,
+            defender,
+            move_power=80,
+            move_type="normal",
+            move_category="physical",
+            weather=Weather.CLEAR,
+            random_factor=1.0,
+            is_critical=False,
+        )
+        damage_healthy, _ = calculate_damage(
+            attacker_healthy,
+            defender,
+            move_power=80,
+            move_type="normal",
+            move_category="physical",
+            weather=Weather.CLEAR,
+            random_factor=1.0,
+            is_critical=False,
+        )
 
         assert damage_burned < damage_healthy
 
@@ -213,6 +214,7 @@ class TestCalculateDamage:
             move_category="special",
             weather=Weather.SUN,
             random_factor=1.0,
+            is_critical=False,
         )
         damage_clear, _ = calculate_damage(
             attacker,
@@ -222,6 +224,7 @@ class TestCalculateDamage:
             move_category="special",
             weather=Weather.CLEAR,
             random_factor=1.0,
+            is_critical=False,
         )
 
         assert damage_sun > damage_clear
@@ -238,6 +241,7 @@ class TestCalculateDamage:
             move_category="special",
             weather=Weather.RAIN,
             random_factor=1.0,
+            is_critical=False,
         )
         damage_clear, _ = calculate_damage(
             attacker,
@@ -247,6 +251,7 @@ class TestCalculateDamage:
             move_category="special",
             weather=Weather.CLEAR,
             random_factor=1.0,
+            is_critical=False,
         )
 
         assert damage_rain < damage_clear
@@ -262,6 +267,7 @@ class TestCalculateDamage:
             move_category="physical",
             weather=Weather.CLEAR,
             random_factor=1.0,
+            is_critical=False,
         )
         assert any(e.event_type == "super_effective" for e in events)
 
@@ -276,6 +282,7 @@ class TestCalculateDamage:
             move_category="physical",
             weather=Weather.CLEAR,
             random_factor=1.0,
+            is_critical=False,
         )
         assert any(e.event_type == "not_very_effective" for e in events)
 
@@ -297,6 +304,7 @@ class TestDamageWithAbilities:
             move_category="physical",
             weather=Weather.CLEAR,
             random_factor=1.0,
+            is_critical=False,
         )
         assert damage == 0
         assert any(e.event_type == "immune" and e.data.get("reason") == "ability" for e in events)
@@ -313,36 +321,36 @@ class TestDamageWithAbilities:
         )
         defender = build_creature_battle_state(types=["normal"], level=50)
 
-        # Patch crit chance to 0 so it never crits (avoids flaky results)
-        with patch("src.modules.battles.engine.damage.random.random", return_value=1.0):
-            damage_boosted, _ = calculate_damage(
-                attacker,
-                defender,
-                move_power=80,
-                move_type="fire",
-                move_category="physical",
-                weather=Weather.CLEAR,
-                random_factor=1.0,
-            )
+        damage_boosted, _ = calculate_damage(
+            attacker,
+            defender,
+            move_power=80,
+            move_type="fire",
+            move_category="physical",
+            weather=Weather.CLEAR,
+            random_factor=1.0,
+            is_critical=False,
+        )
 
-            attacker_full = build_creature_battle_state(
-                creature_id=attacker.creature_id,
-                owner_character_id=attacker.owner_character_id,
-                types=["fire"],
-                ability_slug="blaze",
-                ability_effect_type=AbilityEffectType.LOW_HP_TYPE_BOOST,
-                current_hp=100,
-                max_hp=100,
-                level=50,
-            )
-            damage_normal, _ = calculate_damage(
-                attacker_full,
-                defender,
-                move_power=80,
-                move_type="fire",
-                move_category="physical",
-                weather=Weather.CLEAR,
-                random_factor=1.0,
-            )
+        attacker_full = build_creature_battle_state(
+            creature_id=attacker.creature_id,
+            owner_character_id=attacker.owner_character_id,
+            types=["fire"],
+            ability_slug="blaze",
+            ability_effect_type=AbilityEffectType.LOW_HP_TYPE_BOOST,
+            current_hp=100,
+            max_hp=100,
+            level=50,
+        )
+        damage_normal, _ = calculate_damage(
+            attacker_full,
+            defender,
+            move_power=80,
+            move_type="fire",
+            move_category="physical",
+            weather=Weather.CLEAR,
+            random_factor=1.0,
+            is_critical=False,
+        )
 
         assert damage_boosted > damage_normal

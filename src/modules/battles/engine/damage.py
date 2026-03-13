@@ -80,6 +80,7 @@ def calculate_damage(
     move_category: str,
     weather: Weather,
     random_factor: float | None = None,
+    is_critical: bool | None = None,
 ) -> tuple[int, list[TurnEvent]]:
     from src.modules.battles.engine.abilities import check_type_immunity, get_low_hp_type_boost
     from src.modules.battles.engine.items import get_held_item_damage_modifier
@@ -105,7 +106,8 @@ def calculate_damage(
     def_stat = "defense" if move_category == "physical" else "special_defense"
 
     # Critical hit
-    is_critical = random.random() < CRIT_CHANCE
+    if is_critical is None:
+        is_critical = random.random() < CRIT_CHANCE
     if is_critical:
         attack_value = get_effective_stat(attacker, atk_stat, ignore_negative=True)
         defense_value = get_effective_stat(defender, def_stat, ignore_positive=True)
