@@ -43,10 +43,9 @@ async def on_startup(bot: Bot) -> None:
 
 
 async def on_shutdown(bot: Bot) -> None:
-    try:
-        await bot.delete_webhook()
-    except Exception:
-        logger.exception("Failed to delete webhook")
+    # NOTE: do NOT call bot.delete_webhook() here.
+    # During rolling updates the old pod's shutdown races with the new pod's
+    # startup, and delete_webhook would remove the webhook the new pod just set.
     try:
         await bot.session.close()
     except Exception:
