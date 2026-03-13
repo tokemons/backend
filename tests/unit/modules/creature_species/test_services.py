@@ -58,19 +58,19 @@ class TestCreatureSpeciesServices:
         ):
             await services.create_species(self.session, data)
 
-    async def test_create_validates_unique_pokedex(self) -> None:
+    async def test_create_validates_unique_tokedex(self) -> None:
         self.species_repo.get_by_slug.return_value = None
-        self.species_repo.get_by_pokedex_number.return_value = CreatureSpecies(pokedex_number=1)
+        self.species_repo.get_by_tokedex_number.return_value = CreatureSpecies(tokedex_number=1)
         data = build_species_create_dto()
         with (
             patch("src.modules.creature_species.services.CreatureSpeciesRepository", return_value=self.species_repo),
-            pytest.raises(ConflictError, match="pokedex number"),
+            pytest.raises(ConflictError, match="tokedex number"),
         ):
             await services.create_species(self.session, data)
 
     async def test_create_success(self) -> None:
         self.species_repo.get_by_slug.return_value = None
-        self.species_repo.get_by_pokedex_number.return_value = None
+        self.species_repo.get_by_tokedex_number.return_value = None
         expected = build_species_read_dto()
         self.species_repo.save.return_value = expected
 
@@ -88,7 +88,7 @@ class TestCreatureSpeciesServices:
             id=species_id,
             slug="bulbasaur",
             name="Bulbasaur",
-            pokedex_number=1,
+            tokedex_number=1,
             description=None,
             base_hp=45,
             base_attack=49,

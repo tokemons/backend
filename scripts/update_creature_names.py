@@ -30,11 +30,11 @@ DATA_PATH = Path(__file__).parent / "data" / "tokemons.json"
 
 
 def load_tokemon_overrides() -> dict[int, dict[str, Any]]:
-    """Load tokemon JSON and return a dict keyed by pokedex_number."""
+    """Load tokemon JSON and return a dict keyed by tokedex_number."""
     with DATA_PATH.open() as f:
         entries: list[dict[str, Any]] = json.load(f)
     return {
-        entry["pokedex_number"]: {
+        entry["tokedex_number"]: {
             "name": entry["name"],
             "slug": entry["name"].lower().replace(" ", "-"),
             "description": entry["description"],
@@ -53,19 +53,19 @@ async def main() -> None:
 
     async with AsyncSessionMaker() as session:
         updated = 0
-        for pokedex_number, fields in sorted(overrides.items()):
-            stmt = update(CreatureSpecies).where(CreatureSpecies.pokedex_number == pokedex_number).values(**fields)
+        for tokedex_number, fields in sorted(overrides.items()):
+            stmt = update(CreatureSpecies).where(CreatureSpecies.tokedex_number == tokedex_number).values(**fields)
             cursor = await session.execute(stmt)
             if cursor.rowcount:  # type: ignore[attr-defined]
                 updated += 1
                 logger.info(
                     "#{:>3d} → name={!r}, slug={!r}",
-                    pokedex_number,
+                    tokedex_number,
                     fields["name"],
                     fields["slug"],
                 )
             else:
-                logger.warning("#{} not found in DB, skipped", pokedex_number)
+                logger.warning("#{} not found in DB, skipped", tokedex_number)
 
         if args.dry_run:
             await session.rollback()

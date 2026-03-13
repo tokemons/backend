@@ -55,7 +55,7 @@ async def _create_species(session: "AsyncSession", **overrides: object) -> Creat
         "id": uuid.uuid4(),
         "slug": f"species-{uuid.uuid4().hex[:8]}",
         "name": "TestSpecies",
-        "pokedex_number": 999,
+        "tokedex_number": 999,
         "base_hp": 45,
         "base_attack": 49,
         "base_defense": 49,
@@ -178,7 +178,7 @@ async def test_creature_crud_flow(api_client: "AsyncClient", session: "AsyncSess
         public_key="pc3" * 16,
     )
     char = await _create_character(session, admin)
-    species = await _create_species(session, pokedex_number=100)
+    species = await _create_species(session, tokedex_number=100)
     char_id = char.id
     species_id = species.id
     api_client.cookies = _auth_cookies(admin.id, perms)
@@ -226,7 +226,7 @@ async def test_starter_flow(api_client: "AsyncClient", session: "AsyncSession") 
         public_key="pc4" * 16,
     )
     char = await _create_character(session, user)
-    species = await _create_species(session, pokedex_number=200)
+    species = await _create_species(session, tokedex_number=200)
     char_id = char.id
     species_id = species.id
     await _create_starter(session, species_id)
@@ -263,7 +263,7 @@ async def test_choose_starter_twice_fails(api_client: "AsyncClient", session: "A
         public_key="pc5" * 16,
     )
     await _create_character(session, user)
-    species = await _create_species(session, pokedex_number=201)
+    species = await _create_species(session, tokedex_number=201)
     species_id = species.id
     await _create_starter(session, species_id)
     api_client.cookies = _auth_cookies(user.id, perms)
@@ -294,7 +294,7 @@ async def test_party_management(api_client: "AsyncClient", session: "AsyncSessio
         public_key="pc6" * 16,
     )
     char = await _create_character(session, admin)
-    species = await _create_species(session, pokedex_number=300)
+    species = await _create_species(session, tokedex_number=300)
     char_id = char.id
     species_id = species.id
     api_client.cookies = _auth_cookies(admin.id, perms)

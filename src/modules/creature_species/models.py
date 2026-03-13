@@ -21,7 +21,7 @@ class CreatureSpecies(SAModel):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     slug: Mapped[str] = mapped_column(String(100), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(100))
-    pokedex_number: Mapped[int] = mapped_column(Integer, unique=True, index=True)
+    tokedex_number: Mapped[int] = mapped_column(Integer, unique=True, index=True)
     description: Mapped[str | None] = mapped_column(Text)
 
     # Base stats

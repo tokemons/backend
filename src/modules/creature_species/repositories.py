@@ -34,15 +34,15 @@ class CreatureSpeciesRepository(
     _model = CreatureSpecies
     _create_dto = CreatureSpeciesCreateDTO
     _read_dto = CreatureSpeciesReadDTO
-    _default_order_by: tuple[Any, ...] = (CreatureSpecies.pokedex_number.asc(),)
+    _default_order_by: tuple[Any, ...] = (CreatureSpecies.tokedex_number.asc(),)
 
     async def get_by_slug(self, slug: str) -> CreatureSpecies | None:
         query = select(CreatureSpecies).where(CreatureSpecies.slug == slug)
         result = await self._session.execute(query)
         return result.scalar_one_or_none()
 
-    async def get_by_pokedex_number(self, number: int) -> CreatureSpecies | None:
-        query = select(CreatureSpecies).where(CreatureSpecies.pokedex_number == number)
+    async def get_by_tokedex_number(self, number: int) -> CreatureSpecies | None:
+        query = select(CreatureSpecies).where(CreatureSpecies.tokedex_number == number)
         result = await self._session.execute(query)
         return result.scalar_one_or_none()
 

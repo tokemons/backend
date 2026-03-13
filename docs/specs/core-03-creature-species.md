@@ -14,7 +14,7 @@ Reference data for all creature species in the game. Each species defines base s
 | id | UUID | PK | Unique species identifier |
 | slug | String(50) | UNIQUE, indexed | URL-friendly identifier (e.g., "bulbasaur") |
 | name | String(100) | NOT NULL | Display name |
-| pokedex_number | Integer | UNIQUE, indexed | National pokedex number |
+| tokedex_number | Integer | UNIQUE, indexed | National tokedex number |
 | description | Text | nullable | Flavor text description |
 | base_hp | Integer | NOT NULL | Base HP stat |
 | base_attack | Integer | NOT NULL | Base Attack stat |
@@ -119,7 +119,7 @@ Sprites stored on S3/CDN. URL pattern configurable via `SPRITES__BASE_URL` env v
 | ID | Rule |
 |----|------|
 | BR-SPEC-001 | Species slug must be unique |
-| BR-SPEC-002 | Pokedex number must be unique |
+| BR-SPEC-002 | Tokedex number must be unique |
 | BR-SPEC-003 | All base stats must be positive integers |
 | BR-SPEC-004 | Catch rate range 0-255 (MAX_CATCH_RATE=255) |
 | BR-SPEC-005 | Nature modifiers: +10% boost, -10% drop, HP never affected by nature |

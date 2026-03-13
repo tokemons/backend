@@ -87,9 +87,9 @@ async def create_species(session: "AsyncSession", data: CreatureSpeciesCreateDTO
         msg = f"Species with slug '{data.slug}' already exists"
         raise ConflictError(msg)
 
-    existing_num = await repo.get_by_pokedex_number(data.pokedex_number)
+    existing_num = await repo.get_by_tokedex_number(data.tokedex_number)
     if existing_num is not None:
-        msg = f"Species with pokedex number {data.pokedex_number} already exists"
+        msg = f"Species with tokedex number {data.tokedex_number} already exists"
         raise ConflictError(msg)
 
     return await repo.save(data)
@@ -433,7 +433,7 @@ def _build_chain_node(
         species_id=sp.id,
         name=sp.name,
         slug=sp.slug,
-        pokedex_number=sp.pokedex_number,
+        tokedex_number=sp.tokedex_number,
         sprite_front=sp.sprite_front,
         is_queried=(sid == queried_id),
         trigger=trigger_info,

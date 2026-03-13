@@ -6,7 +6,7 @@ from src.modules.creature_species.dto import CreatureSpeciesCreateDTO, CreatureS
 BULBASAUR_DEFAULTS: dict[str, object] = {
     "slug": "bulbasaur",
     "name": "Bulbasaur",
-    "pokedex_number": 1,
+    "tokedex_number": 1,
     "base_hp": 45,
     "base_attack": 49,
     "base_defense": 49,

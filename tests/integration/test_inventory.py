@@ -108,7 +108,7 @@ async def _create_species(session: "AsyncSession", **overrides: object) -> Creat
         "id": uuid.uuid4(),
         "slug": f"species-{uuid.uuid4().hex[:8]}",
         "name": "TestSpecies",
-        "pokedex_number": 999,
+        "tokedex_number": 999,
         "base_hp": 45,
         "base_attack": 49,
         "base_defense": 49,
@@ -261,7 +261,7 @@ async def test_use_last_item_removes_slot(api_client: "AsyncClient", session: "A
         session, permission_slugs=[], role_slug="inv_last", public_key="inv6" * 16
     )
     char = await _create_character(session, user)
-    species = await _create_species(session, pokedex_number=998)
+    species = await _create_species(session, tokedex_number=998)
     creature = await _create_creature(session, char.id, species.id, current_hp=5, max_hp=20)
     item = await _create_item_template(
         session, slug=f"last-{uuid.uuid4().hex[:6]}", effect_type="heal_hp", effect_value=20

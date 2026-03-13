@@ -62,7 +62,7 @@ class PokeAPIClient:
             timeout=30.0,
             follow_redirects=True,
         )
-        self._pokemon_cache: dict[int, dict[str, Any]] = {}
+        self._tokemon_cache: dict[int, dict[str, Any]] = {}
 
     async def close(self) -> None:
         await self._client.aclose()
@@ -84,11 +84,11 @@ class PokeAPIClient:
         msg = "unreachable"
         raise RuntimeError(msg)  # pragma: no cover
 
-    async def fetch_pokemon(self, id_: int) -> dict[str, Any]:
-        if id_ in self._pokemon_cache:
-            return self._pokemon_cache[id_]
+    async def fetch_tokemon(self, id_: int) -> dict[str, Any]:
+        if id_ in self._tokemon_cache:
+            return self._tokemon_cache[id_]
         data = await self._get(f"pokemon/{id_}")
-        self._pokemon_cache[id_] = data
+        self._tokemon_cache[id_] = data
         return data
 
     async def fetch_species(self, id_: int) -> dict[str, Any]:
@@ -254,7 +254,7 @@ ITEM_CATEGORIES = [
     "status-cures",
 ]
 
-STARTER_POKEDEX = [(1, 0), (4, 1), (7, 2)]
+STARTER_TOKEDEX = [(1, 0), (4, 1), (7, 2)]
 
 # PokeAPI stat name → model field suffix
 STAT_NAME_MAP: dict[str, str] = {
@@ -290,13 +290,13 @@ WEATHER_MOVE_SLUGS: dict[str, str] = {
 
 
 def load_tokemon_names() -> dict[int, dict[str, str]]:
-    """Load crypto-themed name overrides keyed by pokedex_number."""
+    """Load crypto-themed name overrides keyed by tokedex_number."""
     if not TOKEMON_DATA_PATH.exists():
         return {}
     with TOKEMON_DATA_PATH.open() as f:
         entries: list[dict[str, Any]] = json.load(f)
     return {
-        entry["pokedex_number"]: {
+        entry["tokedex_number"]: {
             "name": entry["name"],
             "slug": entry["name"].lower().replace(" ", "-"),
             "description": entry["description"],
@@ -326,19 +326,19 @@ def _first_english_effect(entries: list[dict[str, Any]]) -> str:
 
 
 def transform_species(
-    pokemon: dict[str, Any],
+    tokemon: dict[str, Any],
     species: dict[str, Any],
     name_override: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     stats: dict[str, int] = {}
     evs: dict[str, int] = {}
-    for s in pokemon["stats"]:
+    for s in tokemon["stats"]:
         key = STAT_NAME_MAP.get(s["stat"]["name"])
         if key:
             stats[key] = s["base_stat"]
             evs[key] = s["effort"]
 
-    types = sorted(pokemon["types"], key=lambda t: t["slot"])
+    types = sorted(tokemon["types"], key=lambda t: t["slot"])
     primary = types[0]["type"]["name"]
     secondary = types[1]["type"]["name"] if len(types) > 1 else None
 
@@ -346,12 +346,12 @@ def transform_species(
     gender_ratio: int | None = None if gender_rate == -1 else gender_rate
 
     hatch_counter = species.get("hatch_counter") or 20
-    sprites = pokemon.get("sprites", {})
+    sprites = tokemon.get("sprites", {})
 
     data: dict[str, Any] = {
-        "slug": pokemon["name"],
-        "name": pokemon["name"].replace("-", " ").title(),
-        "pokedex_number": pokemon["id"],
+        "slug": tokemon["name"],
+        "name": tokemon["name"].replace("-", " ").title(),
+        "tokedex_number": tokemon["id"],
         "description": _first_english_flavor_text(species),
         "base_hp": stats.get("hp", 50),
         "base_attack": stats.get("attack", 50),
@@ -359,7 +359,7 @@ def transform_species(
         "base_special_attack": stats.get("special_attack", 50),
         "base_special_defense": stats.get("special_defense", 50),
         "base_speed": stats.get("speed", 50),
-        "base_experience_yield": pokemon.get("base_experience") or 64,
+        "base_experience_yield": tokemon.get("base_experience") or 64,
         "ev_hp": evs.get("hp", 0),
         "ev_attack": evs.get("attack", 0),
         "ev_defense": evs.get("defense", 0),
@@ -572,13 +572,13 @@ async def seed_roles(session: AsyncSession) -> int:
 
 
 async def seed_abilities(client: PokeAPIClient, session: AsyncSession, start: int, end: int) -> int:
-    logger.info("[1/7] Collecting abilities from pokemon {}-{}...", start, end)
+    logger.info("[1/7] Collecting abilities from tokemon {}-{}...", start, end)
 
-    # Fetch all pokemon to collect ability slugs
-    pokemon_list = await asyncio.gather(*(client.fetch_pokemon(i) for i in range(start, end + 1)))
+    # Fetch all tokemon to collect ability slugs
+    tokemon_list = await asyncio.gather(*(client.fetch_tokemon(i) for i in range(start, end + 1)))
 
     ability_map: dict[str, bool] = {}  # slug -> is_hidden
-    for pkmn in pokemon_list:
+    for pkmn in tokemon_list:
         for ab in pkmn.get("abilities", []):
             slug = ab["ability"]["name"]
             is_hidden = ab.get("is_hidden", False)
@@ -612,28 +612,28 @@ async def seed_abilities(client: PokeAPIClient, session: AsyncSession, start: in
 
 
 async def seed_creature_species(client: PokeAPIClient, session: AsyncSession, start: int, end: int) -> int:
-    logger.info("[2/7] Fetching pokemon and species data for {}-{}...", start, end)
+    logger.info("[2/7] Fetching tokemon and species data for {}-{}...", start, end)
 
     overrides = load_tokemon_names()
     if overrides:
         logger.info("[2/7] Loaded {} name overrides from tokemon data", len(overrides))
 
     ids = list(range(start, end + 1))
-    pokemon_results, species_results = await asyncio.gather(
-        asyncio.gather(*(client.fetch_pokemon(i) for i in ids), return_exceptions=True),
+    tokemon_results, species_results = await asyncio.gather(
+        asyncio.gather(*(client.fetch_tokemon(i) for i in ids), return_exceptions=True),
         asyncio.gather(*(client.fetch_species(i) for i in ids), return_exceptions=True),
     )
 
     count = 0
     for i, pid in enumerate(ids):
-        pkmn = pokemon_results[i]
+        pkmn = tokemon_results[i]
         spec = species_results[i]
         if isinstance(pkmn, BaseException) or isinstance(spec, BaseException):
-            logger.warning("Failed to fetch data for pokemon #{}: pkmn={}, spec={}", pid, pkmn, spec)
+            logger.warning("Failed to fetch data for tokemon #{}: pkmn={}, spec={}", pid, pkmn, spec)
             continue
         try:
             data = transform_species(pkmn, spec, name_override=overrides.get(pid))
-            await upsert(session, CreatureSpecies, data, conflict_column="pokedex_number")
+            await upsert(session, CreatureSpecies, data, conflict_column="tokedex_number")
             count += 1
         except Exception:
             logger.exception("Failed to transform species #{}", pid)
@@ -692,13 +692,13 @@ async def seed_starters(session: AsyncSession) -> int:
     logger.info("[4/7] Setting up starter species...")
 
     count = 0
-    for pokedex_number, display_order in STARTER_POKEDEX:
+    for tokedex_number, display_order in STARTER_TOKEDEX:
         result = await session.execute(
-            select(CreatureSpecies.id).where(CreatureSpecies.pokedex_number == pokedex_number)
+            select(CreatureSpecies.id).where(CreatureSpecies.tokedex_number == tokedex_number)
         )
         species_id = result.scalar_one_or_none()
         if species_id is None:
-            logger.warning("Species #{} not found, skipping starter", pokedex_number)
+            logger.warning("Species #{} not found, skipping starter", tokedex_number)
             continue
 
         stmt = pg_insert(StarterSpecies).values(
@@ -714,17 +714,17 @@ async def seed_starters(session: AsyncSession) -> int:
         count += 1
 
     await session.commit()
-    logger.info("[4/7] Seeding starters... {}/{} done", count, len(STARTER_POKEDEX))
+    logger.info("[4/7] Seeding starters... {}/{} done", count, len(STARTER_TOKEDEX))
     return count
 
 
 async def seed_moves(client: PokeAPIClient, session: AsyncSession, start: int, end: int) -> int:
-    logger.info("[5/7] Collecting moves from pokemon {}-{}...", start, end)
+    logger.info("[5/7] Collecting moves from tokemon {}-{}...", start, end)
 
-    # Collect unique move slugs from all pokemon, filtered by TARGET_VERSION_GROUP
+    # Collect unique move slugs from all tokemon, filtered by TARGET_VERSION_GROUP
     move_slugs: set[str] = set()
     for pid in range(start, end + 1):
-        pkmn = await client.fetch_pokemon(pid)
+        pkmn = await client.fetch_tokemon(pid)
         for move_entry in pkmn.get("moves", []):
             for vgd in move_entry.get("version_group_details", []):
                 if vgd.get("version_group", {}).get("name") == TARGET_VERSION_GROUP:
@@ -758,10 +758,10 @@ async def seed_moves(client: PokeAPIClient, session: AsyncSession, start: int, e
 
 
 async def seed_ability_pool(client: PokeAPIClient, session: AsyncSession, start: int, end: int) -> int:
-    logger.info("[6/7] Seeding species ability pool for pokemon {}-{}...", start, end)
+    logger.info("[6/7] Seeding species ability pool for tokemon {}-{}...", start, end)
 
     # Pre-load maps from DB
-    species_rows = await session.execute(select(CreatureSpecies.pokedex_number, CreatureSpecies.id))
+    species_rows = await session.execute(select(CreatureSpecies.tokedex_number, CreatureSpecies.id))
     species_map: dict[int, uuid.UUID] = {row[0]: row[1] for row in species_rows}
 
     ability_rows = await session.execute(select(Ability.slug, Ability.id))
@@ -773,12 +773,12 @@ async def seed_ability_pool(client: PokeAPIClient, session: AsyncSession, start:
         if sid is None:
             continue
 
-        pkmn = await client.fetch_pokemon(pid)
+        pkmn = await client.fetch_tokemon(pid)
         for ab in pkmn.get("abilities", []):
             ability_slug = ab["ability"]["name"]
             ability_id = ability_map.get(ability_slug)
             if ability_id is None:
-                logger.warning("Ability {} not found in DB, skipping for pokemon #{}", ability_slug, pid)
+                logger.warning("Ability {} not found in DB, skipping for tokemon #{}", ability_slug, pid)
                 continue
 
             is_hidden: bool = ab.get("is_hidden", False)
@@ -806,10 +806,10 @@ async def seed_ability_pool(client: PokeAPIClient, session: AsyncSession, start:
 
 
 async def seed_learnsets(client: PokeAPIClient, session: AsyncSession, start: int, end: int) -> int:
-    logger.info("[7/7] Seeding species learnsets for pokemon {}-{}...", start, end)
+    logger.info("[7/7] Seeding species learnsets for tokemon {}-{}...", start, end)
 
     # Pre-load maps from DB
-    species_rows = await session.execute(select(CreatureSpecies.pokedex_number, CreatureSpecies.id))
+    species_rows = await session.execute(select(CreatureSpecies.tokedex_number, CreatureSpecies.id))
     species_map: dict[int, uuid.UUID] = {row[0]: row[1] for row in species_rows}
 
     move_rows = await session.execute(select(Move.slug, Move.id))
@@ -821,7 +821,7 @@ async def seed_learnsets(client: PokeAPIClient, session: AsyncSession, start: in
         if sid is None:
             continue
 
-        pkmn = await client.fetch_pokemon(pid)
+        pkmn = await client.fetch_tokemon(pid)
         for move_entry in pkmn.get("moves", []):
             move_slug = move_entry["move"]["name"]
             move_id = move_map.get(move_slug)
@@ -868,7 +868,7 @@ async def seed_learnsets(client: PokeAPIClient, session: AsyncSession, start: in
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Seed tokemons-api database from PokeAPI")
-    parser.add_argument("--range", default="1-151", help="Pokemon ID range, e.g. 1-151 (default: 1-151)")
+    parser.add_argument("--range", default="1-151", help="Tokemon ID range, e.g. 1-151 (default: 1-151)")
     parser.add_argument("--skip-abilities", action="store_true", help="Skip seeding abilities")
     parser.add_argument("--skip-items", action="store_true", help="Skip seeding items")
     parser.add_argument("--skip-moves", action="store_true", help="Skip seeding moves")

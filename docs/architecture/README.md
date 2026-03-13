@@ -1,6 +1,6 @@
 # Architecture Documentation
 
-Tokemons API — game server in Pokemon style with multi-auth (TON wallet + Telegram), 15 modules, 214 business rules, 156 endpoints.
+Tokemons API — game server in Tokemon style with multi-auth (TON wallet + Telegram), 15 modules, 214 business rules, 156 endpoints.
 
 ## Documents
 

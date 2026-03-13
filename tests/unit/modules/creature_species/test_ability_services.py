@@ -54,7 +54,7 @@ class TestAbilityServices:
             id=uuid.uuid4(),
             slug="overgrow",
             name="Overgrow",
-            description="Powers up Grass-type moves when the Pokemon's HP is low.",
+            description="Powers up Grass-type moves when the Tokemon's HP is low.",
             effect_type="low_hp_type_boost",
             effect_value=50,
             effect_metadata=None,

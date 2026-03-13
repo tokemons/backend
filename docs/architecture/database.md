@@ -196,7 +196,7 @@ Every table has a PK index on `id` (UUID), auto-created.
 | `users` | `telegram_id` | Telegram auth lookup |
 | `player_characters` | `user_id` | One character per user |
 | `creature_species` | `slug` | Species lookup by slug |
-| `creature_species` | `pokedex_number` | Pokedex number lookup |
+| `creature_species` | `tokedex_number` | Tokedex number lookup |
 | `abilities` | `slug` | Ability lookup by slug |
 | `maps` | `slug` | Map lookup by slug |
 | `npcs` | `slug` | NPC lookup by slug |

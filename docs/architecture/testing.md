@@ -134,7 +134,7 @@ async def api_client(test_app) -> AsyncGenerator[AsyncClient]:
 async def species(session) -> CreatureSpecies:
     """Create a test creature species with known base stats."""
     species = CreatureSpecies(
-        slug="test-creature", name="Test Creature", pokedex_number=1,
+        slug="test-creature", name="Test Creature", tokedex_number=1,
         base_hp=45, base_attack=49, base_defense=49,
         base_special_attack=65, base_special_defense=65, base_speed=45,
         primary_type="grass", catch_rate=45,

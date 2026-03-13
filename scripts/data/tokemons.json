@@ -1,6 +1,5 @@
 [
   {
-    "pokedex_number": 1,
     "name": "blockbasaur",
     "primary_type": "grass",
     "secondary_type": "poison",
@@ -10,10 +9,10 @@
     "base_special_attack": 65,
     "base_special_defense": 65,
     "base_speed": 45,
-    "description": "a seed pokemon carrying a blockchain node on its back that grows as it validates more transactions"
+    "description": "a seed tokemon carrying a blockchain node on its back that grows as it validates more transactions",
+    "tokedex_number": 1
   },
   {
-    "pokedex_number": 2,
     "name": "hashasaur",
     "primary_type": "grass",
     "secondary_type": "poison",
@@ -23,10 +22,10 @@
     "base_special_attack": 80,
     "base_special_defense": 80,
     "base_speed": 60,
-    "description": "the blockchain bulb on its back has bloomed into a hash tree, each leaf containing a validated transaction hash"
+    "description": "the blockchain bulb on its back has bloomed into a hash tree, each leaf containing a validated transaction hash",
+    "tokedex_number": 2
   },
   {
-    "pokedex_number": 3,
     "name": "gasaur",
     "primary_type": "grass",
     "secondary_type": "poison",
@@ -36,10 +35,10 @@
     "base_special_attack": 100,
     "base_special_defense": 100,
     "base_speed": 80,
-    "description": "a massive beast whose back erupts with volatile gas fee geysers — the higher the network congestion, the more powerful its attacks"
+    "description": "a massive beast whose back erupts with volatile gas fee geysers — the higher the network congestion, the more powerful its attacks",
+    "tokedex_number": 3
   },
   {
-    "pokedex_number": 4,
     "name": "hodlmander",
     "primary_type": "fire",
     "secondary_type": null,
@@ -49,10 +48,10 @@
     "base_special_attack": 60,
     "base_special_defense": 50,
     "base_speed": 65,
-    "description": "a small fire lizard that clutches a golden coin in its claws and refuses to let go no matter how badly the market dumps"
+    "description": "a small fire lizard that clutches a golden coin in its claws and refuses to let go no matter how badly the market dumps",
+    "tokedex_number": 4
   },
   {
-    "pokedex_number": 5,
     "name": "hodleon",
     "primary_type": "fire",
     "secondary_type": null,
@@ -62,10 +61,10 @@
     "base_special_attack": 80,
     "base_special_defense": 65,
     "base_speed": 80,
-    "description": "its diamond hands have hardened into unbreakable claws — it has held through three bear markets and emerged stronger each time"
+    "description": "its diamond hands have hardened into unbreakable claws — it has held through three bear markets and emerged stronger each time",
+    "tokedex_number": 5
   },
   {
-    "pokedex_number": 6,
     "name": "chainzard",
     "primary_type": "fire",
     "secondary_type": "flying",
@@ -75,10 +74,10 @@
     "base_special_attack": 109,
     "base_special_defense": 85,
     "base_speed": 100,
-    "description": "a fierce blockchain dragon that burns through consensus layers"
+    "description": "a fierce blockchain dragon that burns through consensus layers",
+    "tokedex_number": 6
   },
   {
-    "pokedex_number": 7,
     "name": "minturtle",
     "primary_type": "water",
     "secondary_type": null,
@@ -88,10 +87,10 @@
     "base_special_attack": 50,
     "base_special_defense": 64,
     "base_speed": 43,
-    "description": "a tiny turtle that mints new tokens every time it splashes — its shell is engraved with a freshly generated smart contract"
+    "description": "a tiny turtle that mints new tokens every time it splashes — its shell is engraved with a freshly generated smart contract",
+    "tokedex_number": 7
   },
   {
-    "pokedex_number": 8,
     "name": "wartokle",
     "primary_type": "water",
     "secondary_type": null,
@@ -101,10 +100,10 @@
     "base_special_attack": 65,
     "base_special_defense": 80,
     "base_speed": 58,
-    "description": "its fluffy ears and tail have evolved into token-distribution antennae, airdropping liquidity wherever it swims"
+    "description": "its fluffy ears and tail have evolved into token-distribution antennae, airdropping liquidity wherever it swims",
+    "tokedex_number": 8
   },
   {
-    "pokedex_number": 9,
     "name": "vaultoise",
     "primary_type": "water",
     "secondary_type": null,
@@ -114,10 +113,10 @@
     "base_special_attack": 85,
     "base_special_defense": 105,
     "base_speed": 78,
-    "description": "the twin cannons on its shell are liquidity pool injectors — it can flood any market with deep reserves from its impenetrable vault shell"
+    "description": "the twin cannons on its shell are liquidity pool injectors — it can flood any market with deep reserves from its impenetrable vault shell",
+    "tokedex_number": 9
   },
   {
-    "pokedex_number": 10,
     "name": "stakerpie",
     "primary_type": "bug",
     "secondary_type": null,
@@ -127,10 +126,10 @@
     "base_special_attack": 20,
     "base_special_defense": 20,
     "base_speed": 45,
-    "description": "a tiny worm that stakes its entire body weight in proof-of-stake pools and earns yield by inching along the blockchain"
+    "description": "a tiny worm that stakes its entire body weight in proof-of-stake pools and earns yield by inching along the blockchain",
+    "tokedex_number": 10
   },
   {
-    "pokedex_number": 11,
     "name": "nodapod",
     "primary_type": "bug",
     "secondary_type": null,
@@ -140,10 +139,10 @@
     "base_special_attack": 25,
     "base_special_defense": 25,
     "base_speed": 30,
-    "description": "a hardened cocoon syncing with the network — it sits motionless for days, validating blocks while it waits to fully evolve"
+    "description": "a hardened cocoon syncing with the network — it sits motionless for days, validating blocks while it waits to fully evolve",
+    "tokedex_number": 11
   },
   {
-    "pokedex_number": 12,
     "name": "flutterfork",
     "primary_type": "bug",
     "secondary_type": "flying",
@@ -153,10 +152,10 @@
     "base_special_attack": 90,
     "base_special_defense": 80,
     "base_speed": 70,
-    "description": "a graceful butterfly whose wings display two diverging chains — it can split any protocol into competing forks with a single flap"
+    "description": "a graceful butterfly whose wings display two diverging chains — it can split any protocol into competing forks with a single flap",
+    "tokedex_number": 12
   },
   {
-    "pokedex_number": 13,
     "name": "seedle",
     "primary_type": "bug",
     "secondary_type": "poison",
@@ -166,10 +165,10 @@
     "base_special_attack": 20,
     "base_special_defense": 20,
     "base_speed": 50,
-    "description": "a tiny larva that carries a seed phrase on its stinger — one sting and it can recover any lost wallet"
+    "description": "a tiny larva that carries a seed phrase on its stinger — one sting and it can recover any lost wallet",
+    "tokedex_number": 13
   },
   {
-    "pokedex_number": 14,
     "name": "stacuna",
     "primary_type": "bug",
     "secondary_type": "poison",
@@ -179,10 +178,10 @@
     "base_special_attack": 25,
     "base_special_defense": 25,
     "base_speed": 35,
-    "description": "a locked cocoon staking its energy in a bonding period — it cannot move or unstake until the lockup epoch ends"
+    "description": "a locked cocoon staking its energy in a bonding period — it cannot move or unstake until the lockup epoch ends",
+    "tokedex_number": 14
   },
   {
-    "pokedex_number": 15,
     "name": "yieldrill",
     "primary_type": "bug",
     "secondary_type": "poison",
@@ -192,10 +191,10 @@
     "base_special_attack": 45,
     "base_special_defense": 80,
     "base_speed": 75,
-    "description": "an aggressive wasp that drills into liquidity pools to extract maximum yield — its stingers inject auto-compounding venom"
+    "description": "an aggressive wasp that drills into liquidity pools to extract maximum yield — its stingers inject auto-compounding venom",
+    "tokedex_number": 15
   },
   {
-    "pokedex_number": 16,
     "name": "bridgey",
     "primary_type": "normal",
     "secondary_type": "flying",
@@ -205,10 +204,10 @@
     "base_special_attack": 35,
     "base_special_defense": 35,
     "base_speed": 56,
-    "description": "A tiny bird that ferries micro-transactions across Layer 2 bridges. Its feathers shimmer with hexadecimal patterns, and it chirps transaction hashes instead of songs. Often seen nesting near relay nodes."
+    "description": "A tiny bird that ferries micro-transactions across Layer 2 bridges. Its feathers shimmer with hexadecimal patterns, and it chirps transaction hashes instead of songs. Often seen nesting near relay nodes.",
+    "tokedex_number": 16
   },
   {
-    "pokedex_number": 17,
     "name": "bridgeotto",
     "primary_type": "normal",
     "secondary_type": "flying",
@@ -218,10 +217,10 @@
     "base_special_attack": 50,
     "base_special_defense": 50,
     "base_speed": 71,
-    "description": "Its plumage now displays full bridge protocol diagrams. Bridgeotto can transfer value across three different chains simultaneously, leaving trails of verified transaction receipts in its wake. Traders consider spotting one a sign of successful cross-chain swaps."
+    "description": "Its plumage now displays full bridge protocol diagrams. Bridgeotto can transfer value across three different chains simultaneously, leaving trails of verified transaction receipts in its wake. Traders consider spotting one a sign of successful cross-chain swaps.",
+    "tokedex_number": 17
   },
   {
-    "pokedex_number": 18,
     "name": "bridgeot",
     "primary_type": "normal",
     "secondary_type": "flying",
@@ -231,10 +230,10 @@
     "base_special_attack": 70,
     "base_special_defense": 70,
     "base_speed": 101,
-    "description": "The ultimate cross-chain messenger. Bridgeot can traverse any blockchain bridge at blinding speed, its massive wings generating enough bandwidth to relay entire smart contracts. Its cry sounds like a successful transaction confirmation chime echoing across networks."
+    "description": "The ultimate cross-chain messenger. Bridgeot can traverse any blockchain bridge at blinding speed, its massive wings generating enough bandwidth to relay entire smart contracts. Its cry sounds like a successful transaction confirmation chime echoing across networks.",
+    "tokedex_number": 18
   },
   {
-    "pokedex_number": 19,
     "name": "rugatta",
     "primary_type": "normal",
     "secondary_type": null,
@@ -244,10 +243,10 @@
     "base_special_attack": 25,
     "base_special_defense": 35,
     "base_speed": 72,
-    "description": "A sneaky rodent that gnaws through smart contract code looking for exploits. It moves fast and strikes before anyone can check the audit. Rugatta colonies are responsible for more lost funds than any other Tokemon species."
+    "description": "A sneaky rodent that gnaws through smart contract code looking for exploits. It moves fast and strikes before anyone can check the audit. Rugatta colonies are responsible for more lost funds than any other Tokemon species.",
+    "tokedex_number": 19
   },
   {
-    "pokedex_number": 20,
     "name": "rugicate",
     "primary_type": "normal",
     "secondary_type": null,
@@ -257,10 +256,10 @@
     "base_special_attack": 50,
     "base_special_defense": 70,
     "base_speed": 97,
-    "description": "A master rug-puller that has drained entire liquidity pools. Its enormous front teeth can chew through any firewall or multisig. Rugicate leaves behind nothing but empty wallets and broken promises. Auditors fear its presence."
+    "description": "A master rug-puller that has drained entire liquidity pools. Its enormous front teeth can chew through any firewall or multisig. Rugicate leaves behind nothing but empty wallets and broken promises. Auditors fear its presence.",
+    "tokedex_number": 20
   },
   {
-    "pokedex_number": 21,
     "name": "shearow",
     "primary_type": "normal",
     "secondary_type": "flying",
@@ -270,10 +269,10 @@
     "base_special_attack": 31,
     "base_special_defense": 31,
     "base_speed": 70,
-    "description": "An aggressive little bird that shards data across the network with its razor-sharp beak. Shearow flocks can process thousands of transactions in parallel by splitting the workload. Its cry is an ear-piercing modem screech."
+    "description": "An aggressive little bird that shards data across the network with its razor-sharp beak. Shearow flocks can process thousands of transactions in parallel by splitting the workload. Its cry is an ear-piercing modem screech.",
+    "tokedex_number": 21
   },
   {
-    "pokedex_number": 22,
     "name": "shardow",
     "primary_type": "normal",
     "secondary_type": "flying",
@@ -283,10 +282,10 @@
     "base_special_attack": 61,
     "base_special_defense": 61,
     "base_speed": 100,
-    "description": "Its long beak can pierce through any database and split it into perfectly balanced shards. Shardow circles above congested networks, diving in to distribute load with surgical precision. A single Shardow can increase throughput tenfold."
+    "description": "Its long beak can pierce through any database and split it into perfectly balanced shards. Shardow circles above congested networks, diving in to distribute load with surgical precision. A single Shardow can increase throughput tenfold.",
+    "tokedex_number": 22
   },
   {
-    "pokedex_number": 23,
     "name": "hashdans",
     "primary_type": "poison",
     "secondary_type": null,
@@ -296,10 +295,10 @@
     "base_special_attack": 40,
     "base_special_defense": 54,
     "base_speed": 55,
-    "description": "A serpent whose scales display an ever-changing hash function output. Hashdans coils around data blocks to encrypt them, and its venom corrupts any unverified transaction. Reading the patterns on its body reveals SHA-256 digests."
+    "description": "A serpent whose scales display an ever-changing hash function output. Hashdans coils around data blocks to encrypt them, and its venom corrupts any unverified transaction. Reading the patterns on its body reveals SHA-256 digests.",
+    "tokedex_number": 23
   },
   {
-    "pokedex_number": 24,
     "name": "hashbok",
     "primary_type": "poison",
     "secondary_type": null,
@@ -309,10 +308,10 @@
     "base_special_attack": 65,
     "base_special_defense": 79,
     "base_speed": 80,
-    "description": "The hood pattern on Hashbok displays a complete Merkle tree that shifts with every new block. Its constricting coils can compress any data into an irreversible hash. Once Hashbok wraps around your private keys, there is no recovering them."
+    "description": "The hood pattern on Hashbok displays a complete Merkle tree that shifts with every new block. Its constricting coils can compress any data into an irreversible hash. Once Hashbok wraps around your private keys, there is no recovering them.",
+    "tokedex_number": 24
   },
   {
-    "pokedex_number": 25,
     "name": "stakchu",
     "primary_type": "electric",
     "secondary_type": null,
@@ -322,10 +321,10 @@
     "base_special_attack": 50,
     "base_special_defense": 50,
     "base_speed": 90,
-    "description": "The mascot of the Tokemon world. Stakchu generates passive yield just by existing, its electric cheeks compounding staking rewards with every spark. It refuses to unstake before the lock-up period ends, no matter how dire the situation."
+    "description": "The mascot of the Tokemon world. Stakchu generates passive yield just by existing, its electric cheeks compounding staking rewards with every spark. It refuses to unstake before the lock-up period ends, no matter how dire the situation.",
+    "tokedex_number": 25
   },
   {
-    "pokedex_number": 26,
     "name": "stakechu",
     "primary_type": "electric",
     "secondary_type": null,
@@ -335,10 +334,10 @@
     "base_special_attack": 90,
     "base_special_defense": 80,
     "base_speed": 110,
-    "description": "After accumulating enough staking rewards, Stakchu evolves into the formidable Stakechu. It runs a full validator node from its tail and can slash dishonest actors with devastating electric force. Its APY is legendary among DeFi protocols."
+    "description": "After accumulating enough staking rewards, Stakchu evolves into the formidable Stakechu. It runs a full validator node from its tail and can slash dishonest actors with devastating electric force. Its APY is legendary among DeFi protocols.",
+    "tokedex_number": 26
   },
   {
-    "pokedex_number": 27,
     "name": "seedshrew",
     "primary_type": "ground",
     "secondary_type": null,
@@ -348,10 +347,10 @@
     "base_special_attack": 20,
     "base_special_defense": 30,
     "base_speed": 40,
-    "description": "A burrowing creature that mines cryptocurrency by digging through layers of bedrock data. Its hardened shell is made of compressed blockchain blocks, each scale recording a verified transaction. Seedshrew hoards seed phrases in underground vaults."
+    "description": "A burrowing creature that mines cryptocurrency by digging through layers of bedrock data. Its hardened shell is made of compressed blockchain blocks, each scale recording a verified transaction. Seedshrew hoards seed phrases in underground vaults.",
+    "tokedex_number": 27
   },
   {
-    "pokedex_number": 28,
     "name": "seedslash",
     "primary_type": "ground",
     "secondary_type": null,
@@ -361,10 +360,10 @@
     "base_special_attack": 45,
     "base_special_defense": 55,
     "base_speed": 65,
-    "description": "Its back spines are actually ASIC mining rigs that generate tremendous hash power. Seedslash can burrow to the deepest layers of any proof-of-work chain and extract blocks with ruthless efficiency. The heat from its mining spines keeps it warm underground."
+    "description": "Its back spines are actually ASIC mining rigs that generate tremendous hash power. Seedslash can burrow to the deepest layers of any proof-of-work chain and extract blocks with ruthless efficiency. The heat from its mining spines keeps it warm underground.",
+    "tokedex_number": 28
   },
   {
-    "pokedex_number": 29,
     "name": "nidodefi",
     "primary_type": "poison",
     "secondary_type": null,
@@ -374,10 +373,10 @@
     "base_special_attack": 40,
     "base_special_defense": 40,
     "base_speed": 41,
-    "description": "A small but venomous creature whose horn injects experimental DeFi protocols directly into the blockchain. Nidoran-defi forages through yield farms, sampling different liquidity pools. Its toxic barbs carry the risk of impermanent loss."
+    "description": "A small but venomous creature whose horn injects experimental DeFi protocols directly into the blockchain. Nidoran-defi forages through yield farms, sampling different liquidity pools. Its toxic barbs carry the risk of impermanent loss.",
+    "tokedex_number": 29
   },
   {
-    "pokedex_number": 30,
     "name": "nidoreena",
     "primary_type": "poison",
     "secondary_type": null,
@@ -387,10 +386,10 @@
     "base_special_attack": 55,
     "base_special_defense": 55,
     "base_speed": 56,
-    "description": "Having matured in the DeFi ecosystem, Nidoreena has developed hardened armor from battle-tested smart contracts. Its horn can audit any protocol on contact, and its toxic spines inject governance proposals into DAOs. It fiercely protects its yield farm territory."
+    "description": "Having matured in the DeFi ecosystem, Nidoreena has developed hardened armor from battle-tested smart contracts. Its horn can audit any protocol on contact, and its toxic spines inject governance proposals into DAOs. It fiercely protects its yield farm territory.",
+    "tokedex_number": 30
   },
   {
-    "pokedex_number": 31,
     "name": "nidoquorum",
     "primary_type": "poison",
     "secondary_type": "ground",
@@ -400,10 +399,10 @@
     "base_special_attack": 75,
     "base_special_defense": 85,
     "base_speed": 76,
-    "description": "The undisputed governance queen of the blockchain savanna. Nidoquorum's vote carries so much weight that entire DAOs restructure their proposals when she enters the forum. Her poisonous tail tip glows with the hash of every proposal she's ratified."
+    "description": "The undisputed governance queen of the blockchain savanna. Nidoquorum's vote carries so much weight that entire DAOs restructure their proposals when she enters the forum. Her poisonous tail tip glows with the hash of every proposal she's ratified.",
+    "tokedex_number": 31
   },
   {
-    "pokedex_number": 32,
     "name": "nidonode",
     "primary_type": "poison",
     "secondary_type": null,
@@ -413,10 +412,10 @@
     "base_special_attack": 40,
     "base_special_defense": 40,
     "base_speed": 50,
-    "description": "A tiny validator pup that scurries across the network relaying messages between bigger nodes. Its oversized ear acts as a satellite dish, picking up unconfirmed transactions from three blocks away. Often found napping inside empty mining rigs."
+    "description": "A tiny validator pup that scurries across the network relaying messages between bigger nodes. Its oversized ear acts as a satellite dish, picking up unconfirmed transactions from three blocks away. Often found napping inside empty mining rigs.",
+    "tokedex_number": 32
   },
   {
-    "pokedex_number": 33,
     "name": "nidochain",
     "primary_type": "poison",
     "secondary_type": null,
@@ -426,10 +425,10 @@
     "base_special_attack": 55,
     "base_special_defense": 55,
     "base_speed": 65,
-    "description": "An aggressive mid-tier validator that charges headfirst into consensus disputes. Its horn has hardened into a sharpened private key that can puncture even the thickest encryption. Known to start fork wars over the smallest protocol disagreements."
+    "description": "An aggressive mid-tier validator that charges headfirst into consensus disputes. Its horn has hardened into a sharpened private key that can puncture even the thickest encryption. Known to start fork wars over the smallest protocol disagreements.",
+    "tokedex_number": 33
   },
   {
-    "pokedex_number": 34,
     "name": "nidokingpin",
     "primary_type": "poison",
     "secondary_type": "ground",
@@ -439,10 +438,10 @@
     "base_special_attack": 85,
     "base_special_defense": 75,
     "base_speed": 85,
-    "description": "The kingpin of the dark pool. Nidoking-pin controls entire market sectors with a single swipe of his tail, which is hardcoded with the genesis block of a forgotten chain. Traders whisper that his roar alone can liquidate leveraged positions across three exchanges."
+    "description": "The kingpin of the dark pool. Nidoking-pin controls entire market sectors with a single swipe of his tail, which is hardcoded with the genesis block of a forgotten chain. Traders whisper that his roar alone can liquidate leveraged positions across three exchanges.",
+    "tokedex_number": 34
   },
   {
-    "pokedex_number": 35,
     "name": "clefee",
     "primary_type": "fairy",
     "secondary_type": null,
@@ -452,10 +451,10 @@
     "base_special_attack": 60,
     "base_special_defense": 65,
     "base_speed": 35,
-    "description": "A mysterious creature that appears only during full moons to collect gas fees from sleeping wallets. Its tiny wings shimmer with micro-transaction dust. Legend says if you follow its bouncing gait, it will lead you to an unclaimed airdrop."
+    "description": "A mysterious creature that appears only during full moons to collect gas fees from sleeping wallets. Its tiny wings shimmer with micro-transaction dust. Legend says if you follow its bouncing gait, it will lead you to an unclaimed airdrop.",
+    "tokedex_number": 35
   },
   {
-    "pokedex_number": 36,
     "name": "clefacoin",
     "primary_type": "fairy",
     "secondary_type": null,
@@ -465,10 +464,10 @@
     "base_special_attack": 95,
     "base_special_defense": 90,
     "base_speed": 60,
-    "description": "A stablecoin incarnate, serene and unshakable even when the market collapses around it. Clefable-coin's gentle humming maintains the peg of an entire ecosystem. Those who anger it witness a devastating de-peg event that wipes out portfolios."
+    "description": "A stablecoin incarnate, serene and unshakable even when the market collapses around it. Clefable-coin's gentle humming maintains the peg of an entire ecosystem. Those who anger it witness a devastating de-peg event that wipes out portfolios.",
+    "tokedex_number": 36
   },
   {
-    "pokedex_number": 37,
     "name": "vaultpix",
     "primary_type": "fire",
     "secondary_type": null,
@@ -478,10 +477,10 @@
     "base_special_attack": 50,
     "base_special_defense": 65,
     "base_speed": 65,
-    "description": "A cunning little fox that guards its six tails like six separate cold wallets, each containing a different token. It only trusts trainers who can recite their seed phrase backwards. Its flame burns hotter when it senses an unauthorized access attempt."
+    "description": "A cunning little fox that guards its six tails like six separate cold wallets, each containing a different token. It only trusts trainers who can recite their seed phrase backwards. Its flame burns hotter when it senses an unauthorized access attempt.",
+    "tokedex_number": 37
   },
   {
-    "pokedex_number": 38,
     "name": "noncetales",
     "primary_type": "fire",
     "secondary_type": null,
@@ -491,10 +490,10 @@
     "base_special_attack": 81,
     "base_special_defense": 100,
     "base_speed": 100,
-    "description": "An ancient and elegant creature whose nine tails each remember a different nonce from the earliest blocks ever mined. It is said that anyone who touches one of its tails will be cursed with failed transactions for nine thousand blocks. Its ethereal beauty masks computational fury."
+    "description": "An ancient and elegant creature whose nine tails each remember a different nonce from the earliest blocks ever mined. It is said that anyone who touches one of its tails will be cursed with failed transactions for nine thousand blocks. Its ethereal beauty masks computational fury.",
+    "tokedex_number": 38
   },
   {
-    "pokedex_number": 39,
     "name": "jigglybuff",
     "primary_type": "normal",
     "secondary_type": "fairy",
@@ -504,10 +503,10 @@
     "base_special_attack": 45,
     "base_special_defense": 25,
     "base_speed": 20,
-    "description": "This rotund creature sings a lullaby that sounds suspiciously like a buffering loading screen. Anyone who listens too long falls asleep and wakes up to find their pending transactions stuck in the mempool. Its massive HP pool makes it the ultimate buffer overflow tank."
+    "description": "This rotund creature sings a lullaby that sounds suspiciously like a buffering loading screen. Anyone who listens too long falls asleep and wakes up to find their pending transactions stuck in the mempool. Its massive HP pool makes it the ultimate buffer overflow tank.",
+    "tokedex_number": 39
   },
   {
-    "pokedex_number": 40,
     "name": "wigglypool",
     "primary_type": "normal",
     "secondary_type": "fairy",
@@ -517,10 +516,10 @@
     "base_special_attack": 85,
     "base_special_defense": 50,
     "base_speed": 45,
-    "description": "An enormous liquidity pool in creature form. Wigglypool absorbs any token thrown at it and somehow maintains perfect balance. Its body wobbles with the sloshing of countless paired assets. Yield farmers follow it devotedly, drawn by its impossibly high APY aura."
+    "description": "An enormous liquidity pool in creature form. Wigglypool absorbs any token thrown at it and somehow maintains perfect balance. Its body wobbles with the sloshing of countless paired assets. Yield farmers follow it devotedly, drawn by its impossibly high APY aura.",
+    "tokedex_number": 40
   },
   {
-    "pokedex_number": 41,
     "name": "rugbat",
     "primary_type": "poison",
     "secondary_type": "flying",
@@ -530,10 +529,10 @@
     "base_special_attack": 30,
     "base_special_defense": 40,
     "base_speed": 55,
-    "description": "A blind, swarming nuisance that infests every new blockchain project. Rugbat has no eyes because it doesn't need to see — it navigates purely by detecting the scent of unsecured smart contracts. By the time you notice one, your liquidity is already gone."
+    "description": "A blind, swarming nuisance that infests every new blockchain project. Rugbat has no eyes because it doesn't need to see — it navigates purely by detecting the scent of unsecured smart contracts. By the time you notice one, your liquidity is already gone.",
+    "tokedex_number": 41
   },
   {
-    "pokedex_number": 42,
     "name": "golbytes",
     "primary_type": "poison",
     "secondary_type": "flying",
@@ -543,10 +542,10 @@
     "base_special_attack": 65,
     "base_special_defense": 75,
     "base_speed": 90,
-    "description": "The evolved data vampire of the blockchain underworld. Golbytes swoops in and drains entire databases in megabyte-sized gulps through its enormous mouth. Its tongue can taste the difference between encrypted and plaintext data from fifty meters away."
+    "description": "The evolved data vampire of the blockchain underworld. Golbytes swoops in and drains entire databases in megabyte-sized gulps through its enormous mouth. Its tongue can taste the difference between encrypted and plaintext data from fifty meters away.",
+    "tokedex_number": 42
   },
   {
-    "pokedex_number": 43,
     "name": "airdroplet",
     "primary_type": "grass",
     "secondary_type": "poison",
@@ -556,10 +555,10 @@
     "base_special_attack": 75,
     "base_special_defense": 65,
     "base_speed": 30,
-    "description": "A tiny plant creature that sprouts wherever free tokens are distributed. Airdroplet buries itself in blockchain soil and waits for token rain, absorbing unclaimed airdrops through its leafy antenna. Collectors find fields of them after every major protocol launch."
+    "description": "A tiny plant creature that sprouts wherever free tokens are distributed. Airdroplet buries itself in blockchain soil and waits for token rain, absorbing unclaimed airdrops through its leafy antenna. Collectors find fields of them after every major protocol launch.",
+    "tokedex_number": 43
   },
   {
-    "pokedex_number": 44,
     "name": "gasloom",
     "primary_type": "grass",
     "secondary_type": "poison",
@@ -569,10 +568,10 @@
     "base_special_attack": 85,
     "base_special_defense": 75,
     "base_speed": 40,
-    "description": "A miserable-looking weed that constantly exudes toxic gas fees from its wilting flower. The higher the network congestion, the worse it smells. Trainers avoid battling with it during peak hours because its gas emissions become absolutely unbearable — and unaffordable."
+    "description": "A miserable-looking weed that constantly exudes toxic gas fees from its wilting flower. The higher the network congestion, the worse it smells. Trainers avoid battling with it during peak hours because its gas emissions become absolutely unbearable — and unaffordable.",
+    "tokedex_number": 44
   },
   {
-    "pokedex_number": 45,
     "name": "prooflume",
     "primary_type": "grass",
     "secondary_type": "poison",
@@ -582,10 +581,10 @@
     "base_special_attack": 110,
     "base_special_defense": 90,
     "base_speed": 50,
-    "description": "The ultimate proof-of-stake flower. Vileplume-proof's massive bloom contains a zero-knowledge proof so elegant that cryptographers weep when they behold it. Its pollen carries encrypted verification data that validates every creature in a ten-block radius without revealing any private information."
+    "description": "The ultimate proof-of-stake flower. Vileplume-proof's massive bloom contains a zero-knowledge proof so elegant that cryptographers weep when they behold it. Its pollen carries encrypted verification data that validates every creature in a ten-block radius without revealing any private information.",
+    "tokedex_number": 45
   },
   {
-    "pokedex_number": 46,
     "name": "garas",
     "primary_type": "bug",
     "secondary_type": "grass",
@@ -595,10 +594,10 @@
     "base_special_attack": 45,
     "base_special_defense": 55,
     "base_speed": 25,
-    "description": "A small crab-like creature with gas fee meters growing from its back instead of mushrooms. It burrows through blockchain data layers, feeding on unoptimized smart contracts. The gas gauges on its back glow red when network congestion is high, draining energy from nearby transactions."
+    "description": "A small crab-like creature with gas fee meters growing from its back instead of mushrooms. It burrows through blockchain data layers, feeding on unoptimized smart contracts. The gas gauges on its back glow red when network congestion is high, draining energy from nearby transactions.",
+    "tokedex_number": 46
   },
   {
-    "pokedex_number": 47,
     "name": "garasect",
     "primary_type": "bug",
     "secondary_type": "grass",
@@ -608,10 +607,10 @@
     "base_special_attack": 60,
     "base_special_defense": 80,
     "base_speed": 30,
-    "description": "The gas fee organism has completely overtaken its host. Garasect's enormous cap is a pulsating gas price oracle that broadcasts fee estimates across the entire network. Validators fear encountering it, as it causes transaction costs to spike wildly in its vicinity."
+    "description": "The gas fee organism has completely overtaken its host. Garasect's enormous cap is a pulsating gas price oracle that broadcasts fee estimates across the entire network. Validators fear encountering it, as it causes transaction costs to spike wildly in its vicinity.",
+    "tokedex_number": 47
   },
   {
-    "pokedex_number": 48,
     "name": "nodenat",
     "primary_type": "bug",
     "secondary_type": "poison",
@@ -621,10 +620,10 @@
     "base_special_attack": 40,
     "base_special_defense": 55,
     "base_speed": 45,
-    "description": "A fuzzy round creature covered in fiber-optic fur that constantly relays network data. Its enormous compound eyes can scan thousands of blocks simultaneously, searching for inconsistencies. Nodenat clusters together with others of its kind to form decentralized validator networks."
+    "description": "A fuzzy round creature covered in fiber-optic fur that constantly relays network data. Its enormous compound eyes can scan thousands of blocks simultaneously, searching for inconsistencies. Nodenat clusters together with others of its kind to form decentralized validator networks.",
+    "tokedex_number": 48
   },
   {
-    "pokedex_number": 49,
     "name": "yieldmoth",
     "primary_type": "grass",
     "secondary_type": null,
@@ -634,10 +633,10 @@
     "base_special_attack": 90,
     "base_special_defense": 75,
     "base_speed": 90,
-    "description": "A majestic moth that flutters through DeFi protocols, pollinating liquidity pools wherever it lands. Its wings shimmer with ever-changing APY percentages that lure investors closer. Those who follow yieldmoth's trail often find the most profitable farming opportunities, though some leads turn out to be traps."
+    "description": "A majestic moth that flutters through DeFi protocols, pollinating liquidity pools wherever it lands. Its wings shimmer with ever-changing APY percentages that lure investors closer. Those who follow yieldmoth's trail often find the most profitable farming opportunities, though some leads turn out to be traps.",
+    "tokedex_number": 49
   },
   {
-    "pokedex_number": 50,
     "name": "diggwei",
     "primary_type": "ground",
     "secondary_type": null,
@@ -647,10 +646,10 @@
     "base_special_attack": 35,
     "base_special_defense": 45,
     "base_speed": 95,
-    "description": "A tiny mole-like creature that tunnels through the deepest layers of the blockchain, mining forgotten data from ancient blocks. Only its head is ever visible, poking out from a hole shaped like a mining pickaxe icon. Despite its small size, it processes hashes at incredible speed."
+    "description": "A tiny mole-like creature that tunnels through the deepest layers of the blockchain, mining forgotten data from ancient blocks. Only its head is ever visible, poking out from a hole shaped like a mining pickaxe icon. Despite its small size, it processes hashes at incredible speed.",
+    "tokedex_number": 50
   },
   {
-    "pokedex_number": 51,
     "name": "hashtrio",
     "primary_type": "ground",
     "secondary_type": null,
@@ -660,10 +659,10 @@
     "base_special_attack": 50,
     "base_special_defense": 70,
     "base_speed": 120,
-    "description": "Three mining heads that work in parallel to brute-force cryptographic puzzles at terrifying speed. Each head specializes in a different hashing algorithm. When all three synchronize, they can crack a block's nonce in seconds. Their underground tunnels form a distributed hash table."
+    "description": "Three mining heads that work in parallel to brute-force cryptographic puzzles at terrifying speed. Each head specializes in a different hashing algorithm. When all three synchronize, they can crack a block's nonce in seconds. Their underground tunnels form a distributed hash table.",
+    "tokedex_number": 51
   },
   {
-    "pokedex_number": 52,
     "name": "walleowth",
     "primary_type": "normal",
     "secondary_type": null,
@@ -673,10 +672,10 @@
     "base_special_attack": 40,
     "base_special_defense": 40,
     "base_speed": 90,
-    "description": "A crafty cat creature with a gold coin embedded in its forehead that functions as a hardware wallet. It obsessively collects stray tokens from failed transactions and hoards them in hidden cold storage burrows. Its eyes light up whenever it detects an incoming airdrop."
+    "description": "A crafty cat creature with a gold coin embedded in its forehead that functions as a hardware wallet. It obsessively collects stray tokens from failed transactions and hoards them in hidden cold storage burrows. Its eyes light up whenever it detects an incoming airdrop.",
+    "tokedex_number": 52
   },
   {
-    "pokedex_number": 53,
     "name": "pershard",
     "primary_type": "normal",
     "secondary_type": null,
@@ -686,10 +685,10 @@
     "base_special_attack": 65,
     "base_special_defense": 65,
     "base_speed": 115,
-    "description": "An elegant feline whose forehead gem is a fully operational cold wallet containing an enormous fortune in legacy tokens. Purrsian moves through high-society DeFi circles, manipulating markets with a flick of its tail. Its purr generates white noise that masks the sound of its secret transactions."
+    "description": "An elegant feline whose forehead gem is a fully operational cold wallet containing an enormous fortune in legacy tokens. Purrsian moves through high-society DeFi circles, manipulating markets with a flick of its tail. Its purr generates white noise that masks the sound of its secret transactions.",
+    "tokedex_number": 53
   },
   {
-    "pokedex_number": 54,
     "name": "proofduck",
     "primary_type": "water",
     "secondary_type": null,
@@ -699,10 +698,10 @@
     "base_special_attack": 65,
     "base_special_defense": 50,
     "base_speed": 55,
-    "description": "A perpetually confused duck that accidentally generates valid zero-knowledge proofs when its headaches flare up. It waddles around holding its head, overwhelmed by the sheer volume of unverified transactions flooding its brain. Despite its bewilderment, its proofs are always mathematically perfect."
+    "description": "A perpetually confused duck that accidentally generates valid zero-knowledge proofs when its headaches flare up. It waddles around holding its head, overwhelmed by the sheer volume of unverified transactions flooding its brain. Despite its bewilderment, its proofs are always mathematically perfect.",
+    "tokedex_number": 54
   },
   {
-    "pokedex_number": 55,
     "name": "goldex",
     "primary_type": "water",
     "secondary_type": null,
@@ -712,10 +711,10 @@
     "base_special_attack": 95,
     "base_special_defense": 80,
     "base_speed": 85,
-    "description": "Having mastered its chaotic mind, goldduck channels zero-knowledge proofs with surgical precision. The ruby on its forehead is a ZK-SNARK processor that validates thousands of transactions per second without revealing any underlying data. Elite DeFi protocols compete fiercely to recruit it as a privacy validator."
+    "description": "Having mastered its chaotic mind, goldduck channels zero-knowledge proofs with surgical precision. The ruby on its forehead is a ZK-SNARK processor that validates thousands of transactions per second without revealing any underlying data. Elite DeFi protocols compete fiercely to recruit it as a privacy validator.",
+    "tokedex_number": 55
   },
   {
-    "pokedex_number": 56,
     "name": "monkeypool",
     "primary_type": "fighting",
     "secondary_type": null,
@@ -725,10 +724,10 @@
     "base_special_attack": 35,
     "base_special_defense": 45,
     "base_speed": 70,
-    "description": "An extremely agitated primate that rages through liquidity pools, disrupting carefully balanced token ratios. Its fury intensifies whenever it suffers impermanent loss. Monkeypool thrashes wildly, splashing tokens in every direction and causing slippage for anyone trading nearby."
+    "description": "An extremely agitated primate that rages through liquidity pools, disrupting carefully balanced token ratios. Its fury intensifies whenever it suffers impermanent loss. Monkeypool thrashes wildly, splashing tokens in every direction and causing slippage for anyone trading nearby.",
+    "tokedex_number": 56
   },
   {
-    "pokedex_number": 57,
     "name": "pumpape",
     "primary_type": "fighting",
     "secondary_type": null,
@@ -738,10 +737,10 @@
     "base_special_attack": 60,
     "base_special_defense": 70,
     "base_speed": 95,
-    "description": "Its rage has reached a permanent state of total market meltdown. Primeape's iron fists pummel through any smart contract's security, exploiting vulnerabilities with brute-force fury. When it goes on a rampage, entire DeFi ecosystems crash. It has never once calmed down enough to read a whitepaper."
+    "description": "Its rage has reached a permanent state of total market meltdown. Primeape's iron fists pummel through any smart contract's security, exploiting vulnerabilities with brute-force fury. When it goes on a rampage, entire DeFi ecosystems crash. It has never once calmed down enough to read a whitepaper.",
+    "tokedex_number": 57
   },
   {
-    "pokedex_number": 58,
     "name": "burnlithe",
     "primary_type": "fire",
     "secondary_type": null,
@@ -751,10 +750,10 @@
     "base_special_attack": 70,
     "base_special_defense": 50,
     "base_speed": 60,
-    "description": "A loyal puppy-like creature whose body burns with the heat of proof-of-burn consensus. It incinerates spam tokens on sight, reducing the circulating supply of worthless projects. Growlithe is fiercely protective of its trainer's wallet and will burn any suspicious airdrop that comes too close."
+    "description": "A loyal puppy-like creature whose body burns with the heat of proof-of-burn consensus. It incinerates spam tokens on sight, reducing the circulating supply of worthless projects. Growlithe is fiercely protective of its trainer's wallet and will burn any suspicious airdrop that comes too close.",
+    "tokedex_number": 58
   },
   {
-    "pokedex_number": 59,
     "name": "burncanine",
     "primary_type": "fire",
     "secondary_type": null,
@@ -764,10 +763,10 @@
     "base_special_attack": 100,
     "base_special_defense": 80,
     "base_speed": 95,
-    "description": "A legendary beast revered as the ultimate burn validator. Arcanine's majestic mane blazes with the combined heat of every token it has ever incinerated. It races across the blockchain at blistering speed, leaving a trail of deflationary fire that permanently reduces token supplies. Only the most worthy projects survive its audit."
+    "description": "A legendary beast revered as the ultimate burn validator. Arcanine's majestic mane blazes with the combined heat of every token it has ever incinerated. It races across the blockchain at blistering speed, leaving a trail of deflationary fire that permanently reduces token supplies. Only the most worthy projects survive its audit.",
+    "tokedex_number": 59
   },
   {
-    "pokedex_number": 60,
     "name": "pooliwag",
     "primary_type": "water",
     "secondary_type": null,
@@ -777,10 +776,10 @@
     "base_special_attack": 40,
     "base_special_defense": 40,
     "base_speed": 90,
-    "description": "A tiny tadpole creature whose transparent belly reveals a spinning liquidity pool vortex instead of intestines. It swims through DeFi protocols searching for the deepest pools to deposit into. The spiral on its belly spins faster as trading volume increases, and it can sense impermanent loss from miles away."
+    "description": "A tiny tadpole creature whose transparent belly reveals a spinning liquidity pool vortex instead of intestines. It swims through DeFi protocols searching for the deepest pools to deposit into. The spiral on its belly spins faster as trading volume increases, and it can sense impermanent loss from miles away.",
+    "tokedex_number": 60
   },
   {
-    "pokedex_number": 61,
     "name": "pooliwhirl",
     "primary_type": "water",
     "secondary_type": null,
@@ -790,10 +789,10 @@
     "base_special_attack": 50,
     "base_special_defense": 50,
     "base_speed": 90,
-    "description": "Its belly spiral has become a swirling liquidity pool vortex that never stops spinning. Traders who stare too long find their tokens automatically deposited into yield farms they never approved."
+    "description": "Its belly spiral has become a swirling liquidity pool vortex that never stops spinning. Traders who stare too long find their tokens automatically deposited into yield farms they never approved.",
+    "tokedex_number": 61
   },
   {
-    "pokedex_number": 62,
     "name": "pooliwrath",
     "primary_type": "water",
     "secondary_type": "fighting",
@@ -803,10 +802,10 @@
     "base_special_attack": 70,
     "base_special_defense": 90,
     "base_speed": 70,
-    "description": "When a liquidity pool gets drained by a malicious actor, Pooliwrath appears to deliver swift justice with its massive fists. Its belly spiral now rotates in reverse, pulling rugged funds back to their rightful owners."
+    "description": "When a liquidity pool gets drained by a malicious actor, Pooliwrath appears to deliver swift justice with its massive fists. Its belly spiral now rotates in reverse, pulling rugged funds back to their rightful owners.",
+    "tokedex_number": 62
   },
   {
-    "pokedex_number": 63,
     "name": "airdra",
     "primary_type": "psychic",
     "secondary_type": null,
@@ -816,10 +815,10 @@
     "base_special_attack": 105,
     "base_special_defense": 55,
     "base_speed": 90,
-    "description": "It sleeps 18 hours a day, but in its dreams it scans thousands of wallet addresses for upcoming airdrops. It teleports away the instant it senses a gas fee approaching, always claiming free tokens without ever paying."
+    "description": "It sleeps 18 hours a day, but in its dreams it scans thousands of wallet addresses for upcoming airdrops. It teleports away the instant it senses a gas fee approaching, always claiming free tokens without ever paying.",
+    "tokedex_number": 63
   },
   {
-    "pokedex_number": 64,
     "name": "nodabra",
     "primary_type": "psychic",
     "secondary_type": null,
@@ -829,10 +828,10 @@
     "base_special_attack": 120,
     "base_special_defense": 70,
     "base_speed": 105,
-    "description": "Its spoon has evolved into a validator key that bends consensus reality. It can predict the next block's transactions before they're confirmed, front-running every trade with terrifying psychic precision."
+    "description": "Its spoon has evolved into a validator key that bends consensus reality. It can predict the next block's transactions before they're confirmed, front-running every trade with terrifying psychic precision.",
+    "tokedex_number": 64
   },
   {
-    "pokedex_number": 65,
     "name": "validatrix",
     "primary_type": "psychic",
     "secondary_type": null,
@@ -842,10 +841,10 @@
     "base_special_attack": 135,
     "base_special_defense": 95,
     "base_speed": 120,
-    "description": "Holding two validator keys, it processes 10,000 transactions per second using pure psychic computation. Its IQ of 5,000 is dedicated entirely to optimizing gas fees and finding MEV opportunities across every chain simultaneously."
+    "description": "Holding two validator keys, it processes 10,000 transactions per second using pure psychic computation. Its IQ of 5,000 is dedicated entirely to optimizing gas fees and finding MEV opportunities across every chain simultaneously.",
+    "tokedex_number": 65
   },
   {
-    "pokedex_number": 66,
     "name": "hashop",
     "primary_type": "fighting",
     "secondary_type": null,
@@ -855,10 +854,10 @@
     "base_special_attack": 35,
     "base_special_defense": 35,
     "base_speed": 35,
-    "description": "A young mining rig given physical form. It trains by computing SHA-256 hashes with its bare fists, smashing through nonces until it finds a valid block. Its muscles grow stronger with each hash solved."
+    "description": "A young mining rig given physical form. It trains by computing SHA-256 hashes with its bare fists, smashing through nonces until it finds a valid block. Its muscles grow stronger with each hash solved.",
+    "tokedex_number": 66
   },
   {
-    "pokedex_number": 67,
     "name": "hashoke",
     "primary_type": "fighting",
     "secondary_type": null,
@@ -868,10 +867,10 @@
     "base_special_attack": 50,
     "base_special_defense": 60,
     "base_speed": 45,
-    "description": "Its hash rate has doubled along with its muscle mass. The power-limiting belt it wears is actually a hardware wallet storing the private keys to a fortune it's too honorable to spend. It never skips proof-of-work day."
+    "description": "Its hash rate has doubled along with its muscle mass. The power-limiting belt it wears is actually a hardware wallet storing the private keys to a fortune it's too honorable to spend. It never skips proof-of-work day.",
+    "tokedex_number": 67
   },
   {
-    "pokedex_number": 68,
     "name": "hashamp",
     "primary_type": "fighting",
     "secondary_type": null,
@@ -881,10 +880,10 @@
     "base_special_attack": 65,
     "base_special_defense": 85,
     "base_speed": 55,
-    "description": "With four arms it can compute four hashes simultaneously, making it the ultimate proof-of-work champion. Each fist strikes with the force of an entire mining farm. It once punched a block so hard it caused a chain reorganization."
+    "description": "With four arms it can compute four hashes simultaneously, making it the ultimate proof-of-work champion. Each fist strikes with the force of an entire mining farm. It once punched a block so hard it caused a chain reorganization.",
+    "tokedex_number": 68
   },
   {
-    "pokedex_number": 69,
     "name": "seedsprout",
     "primary_type": "grass",
     "secondary_type": "poison",
@@ -894,10 +893,10 @@
     "base_special_attack": 70,
     "base_special_defense": 30,
     "base_speed": 40,
-    "description": "Born from a discarded seed phrase written on a napkin and buried in soil. Its leaves can photosynthesize private keys from sunlight. It whips anyone who stores their seed phrase in a screenshot."
+    "description": "Born from a discarded seed phrase written on a napkin and buried in soil. Its leaves can photosynthesize private keys from sunlight. It whips anyone who stores their seed phrase in a screenshot.",
+    "tokedex_number": 69
   },
   {
-    "pokedex_number": 70,
     "name": "seedpinbell",
     "primary_type": "grass",
     "secondary_type": "poison",
@@ -907,10 +906,10 @@
     "base_special_attack": 85,
     "base_special_defense": 45,
     "base_speed": 55,
-    "description": "Its bell-shaped body now stores an entire 24-word seed phrase. It lures in unsuspecting wallets with sweet nectar that's actually a phishing link, then dissolves their tokens in its acidic liquidity pool stomach."
+    "description": "Its bell-shaped body now stores an entire 24-word seed phrase. It lures in unsuspecting wallets with sweet nectar that's actually a phishing link, then dissolves their tokens in its acidic liquidity pool stomach.",
+    "tokedex_number": 70
   },
   {
-    "pokedex_number": 71,
     "name": "victreeseed",
     "primary_type": "grass",
     "secondary_type": "poison",
@@ -920,10 +919,10 @@
     "base_special_attack": 100,
     "base_special_defense": 70,
     "base_speed": 70,
-    "description": "The apex predator of careless key management. Its enormous mouth contains an entire compromised wallet garden. It screams the first four words of your seed phrase to intimidate you into surrendering the rest."
+    "description": "The apex predator of careless key management. Its enormous mouth contains an entire compromised wallet garden. It screams the first four words of your seed phrase to intimidate you into surrendering the rest.",
+    "tokedex_number": 71
   },
   {
-    "pokedex_number": 72,
     "name": "tokencool",
     "primary_type": "water",
     "secondary_type": "poison",
@@ -933,10 +932,10 @@
     "base_special_attack": 50,
     "base_special_defense": 100,
     "base_speed": 70,
-    "description": "A translucent jellyfish that drifts through DeFi protocols, stinging smart contracts with subtle exploits. The red gems on its head are actually unaudited contract addresses that flash warnings no one reads."
+    "description": "A translucent jellyfish that drifts through DeFi protocols, stinging smart contracts with subtle exploits. The red gems on its head are actually unaudited contract addresses that flash warnings no one reads.",
+    "tokedex_number": 72
   },
   {
-    "pokedex_number": 73,
     "name": "tokencruel",
     "primary_type": "water",
     "secondary_type": "poison",
@@ -946,10 +945,10 @@
     "base_special_attack": 80,
     "base_special_defense": 120,
     "base_speed": 100,
-    "description": "A massive DeFi exploit given sentient form. Its 80 tentacles each penetrate a different protocol simultaneously, draining liquidity pools in seconds. The red orbs on its head pulse with every successful reentrancy attack."
+    "description": "A massive DeFi exploit given sentient form. Its 80 tentacles each penetrate a different protocol simultaneously, draining liquidity pools in seconds. The red orbs on its head pulse with every successful reentrancy attack.",
+    "tokedex_number": 73
   },
   {
-    "pokedex_number": 74,
     "name": "gweidude",
     "primary_type": "rock",
     "secondary_type": "ground",
@@ -959,10 +958,10 @@
     "base_special_attack": 30,
     "base_special_defense": 30,
     "base_speed": 20,
-    "description": "A living chunk of genesis block, it has existed since the very first transaction. Its rocky body is inscribed with the earliest blockchain ledger entries. It punches with the weight of immutable history."
+    "description": "A living chunk of genesis block, it has existed since the very first transaction. Its rocky body is inscribed with the earliest blockchain ledger entries. It punches with the weight of immutable history.",
+    "tokedex_number": 74
   },
   {
-    "pokedex_number": 75,
     "name": "gweiveler",
     "primary_type": "rock",
     "secondary_type": "ground",
@@ -972,10 +971,10 @@
     "base_special_attack": 45,
     "base_special_defense": 45,
     "base_speed": 35,
-    "description": "It rolls downhill accumulating blocks like a rolling ledger, growing heavier with each confirmed transaction. When it explodes, it scatters shards of immutable data across the landscape that can never be erased."
+    "description": "It rolls downhill accumulating blocks like a rolling ledger, growing heavier with each confirmed transaction. When it explodes, it scatters shards of immutable data across the landscape that can never be erased.",
+    "tokedex_number": 75
   },
   {
-    "pokedex_number": 76,
     "name": "hashlem",
     "primary_type": "rock",
     "secondary_type": "ground",
@@ -985,10 +984,10 @@
     "base_special_attack": 55,
     "base_special_defense": 65,
     "base_speed": 45,
-    "description": "An ancient blockchain boulder brought to life. Its body is composed of interlocking genesis blocks hardened over millennia. When it rolls downhill, the seismic tremors it generates are recorded as on-chain events across every node in the region. Miners who witness its charge claim their rigs temporarily spike to impossible hash rates."
+    "description": "An ancient blockchain boulder brought to life. Its body is composed of interlocking genesis blocks hardened over millennia. When it rolls downhill, the seismic tremors it generates are recorded as on-chain events across every node in the region. Miners who witness its charge claim their rigs temporarily spike to impossible hash rates.",
+    "tokedex_number": 76
   },
   {
-    "pokedex_number": 77,
     "name": "gweiyta",
     "primary_type": "fire",
     "secondary_type": null,
@@ -998,10 +997,10 @@
     "base_special_attack": 65,
     "base_special_defense": 65,
     "base_speed": 90,
-    "description": "A young fire pony whose blazing mane is made of rapidly streaming transaction data. It gallops through DeFi pastures at breakneck speed, leaving trails of burning gas fees behind it. Trainers must pay steep gas costs just to keep up with its frantic pace. Its hooves spark with each step, minting tiny flame tokens on contact with the ground."
+    "description": "A young fire pony whose blazing mane is made of rapidly streaming transaction data. It gallops through DeFi pastures at breakneck speed, leaving trails of burning gas fees behind it. Trainers must pay steep gas costs just to keep up with its frantic pace. Its hooves spark with each step, minting tiny flame tokens on contact with the ground.",
+    "tokedex_number": 77
   },
   {
-    "pokedex_number": 78,
     "name": "gashdash",
     "primary_type": "fire",
     "secondary_type": null,
@@ -1011,10 +1010,10 @@
     "base_special_attack": 80,
     "base_special_defense": 80,
     "base_speed": 105,
-    "description": "The evolved form that runs so fast it burns through gas fees faster than any creature alive. Its magnificent flaming mane is a cascade of real-time price charts spiking upward. Legends say it once outran a flash loan attack across three liquidity pools without breaking a sweat. The horn on its head acts as a gas price oracle, glowing brighter as network congestion increases."
+    "description": "The evolved form that runs so fast it burns through gas fees faster than any creature alive. Its magnificent flaming mane is a cascade of real-time price charts spiking upward. Legends say it once outran a flash loan attack across three liquidity pools without breaking a sweat. The horn on its head acts as a gas price oracle, glowing brighter as network congestion increases.",
+    "tokedex_number": 78
   },
   {
-    "pokedex_number": 79,
     "name": "slowstake",
     "primary_type": "water",
     "secondary_type": "psychic",
@@ -1024,10 +1023,10 @@
     "base_special_attack": 40,
     "base_special_defense": 40,
     "base_speed": 15,
-    "description": "An incredibly slow creature that always buys the top and sells the bottom. By the time it processes a single transaction, the entire market has already moved. Its tail drips with stale liquidity that other creatures find irresistibly tasty. Despite its terrible timing, it somehow always survives bear markets by simply forgetting to check its portfolio."
+    "description": "An incredibly slow creature that always buys the top and sells the bottom. By the time it processes a single transaction, the entire market has already moved. Its tail drips with stale liquidity that other creatures find irresistibly tasty. Despite its terrible timing, it somehow always survives bear markets by simply forgetting to check its portfolio.",
+    "tokedex_number": 79
   },
   {
-    "pokedex_number": 80,
     "name": "slowhodl",
     "primary_type": "water",
     "secondary_type": "psychic",
@@ -1037,10 +1036,10 @@
     "base_special_attack": 100,
     "base_special_defense": 80,
     "base_speed": 30,
-    "description": "After a Shellder-like hardware wallet clamped onto its tail, it achieved diamond-hands enlightenment. It will never sell, no matter how far the market crashes. The psychic link with its tail wallet gives it deep insight into blockchain fundamentals that faster traders completely miss. Its defense is legendary because it simply refuses to acknowledge any FUD."
+    "description": "After a Shellder-like hardware wallet clamped onto its tail, it achieved diamond-hands enlightenment. It will never sell, no matter how far the market crashes. The psychic link with its tail wallet gives it deep insight into blockchain fundamentals that faster traders completely miss. Its defense is legendary because it simply refuses to acknowledge any FUD.",
+    "tokedex_number": 80
   },
   {
-    "pokedex_number": 81,
     "name": "nodemite",
     "primary_type": "electric",
     "secondary_type": "steel",
@@ -1050,10 +1049,10 @@
     "base_special_attack": 95,
     "base_special_defense": 55,
     "base_speed": 45,
-    "description": "A tiny floating validator node held aloft by electromagnetic consensus. Its single eye continuously scans the mempool for suspicious transactions. The magnets on its sides act as network antennas, relaying blocks to neighboring nodes at the speed of light. Despite its small size, taking one offline can cause noticeable latency across the entire chain."
+    "description": "A tiny floating validator node held aloft by electromagnetic consensus. Its single eye continuously scans the mempool for suspicious transactions. The magnets on its sides act as network antennas, relaying blocks to neighboring nodes at the speed of light. Despite its small size, taking one offline can cause noticeable latency across the entire chain.",
+    "tokedex_number": 81
   },
   {
-    "pokedex_number": 82,
     "name": "nodechain",
     "primary_type": "electric",
     "secondary_type": "steel",
@@ -1063,10 +1062,10 @@
     "base_special_attack": 120,
     "base_special_defense": 70,
     "base_speed": 70,
-    "description": "Three Nodemites linked together in a decentralized cluster, achieving consensus through electromagnetic triangulation. Its combined processing power can validate thousands of blocks per second. The magnetic field it generates is so strong that nearby hardware wallets spontaneously sign transactions. Network engineers fear its presence near data centers."
+    "description": "Three Nodemites linked together in a decentralized cluster, achieving consensus through electromagnetic triangulation. Its combined processing power can validate thousands of blocks per second. The magnetic field it generates is so strong that nearby hardware wallets spontaneously sign transactions. Network engineers fear its presence near data centers.",
+    "tokedex_number": 82
   },
   {
-    "pokedex_number": 83,
     "name": "farfork'd",
     "primary_type": "normal",
     "secondary_type": "flying",
@@ -1076,10 +1075,10 @@
     "base_special_attack": 58,
     "base_special_defense": 62,
     "base_speed": 60,
-    "description": "A rare duck that carries a forked branch from the original blockchain tree. Its hard fork weapon can split any protocol in two with a single swing. Considered far-fetched by most investors, it nevertheless keeps showing up at every governance vote waving its fork menacingly. Those who underestimate its commitment to controversial protocol changes do so at their peril."
+    "description": "A rare duck that carries a forked branch from the original blockchain tree. Its hard fork weapon can split any protocol in two with a single swing. Considered far-fetched by most investors, it nevertheless keeps showing up at every governance vote waving its fork menacingly. Those who underestimate its commitment to controversial protocol changes do so at their peril.",
+    "tokedex_number": 83
   },
   {
-    "pokedex_number": 84,
     "name": "defduo",
     "primary_type": "normal",
     "secondary_type": "flying",
@@ -1089,10 +1088,10 @@
     "base_special_attack": 35,
     "base_special_defense": 35,
     "base_speed": 75,
-    "description": "A two-headed DeFi bird where one head is bullish and the other is bearish. They constantly argue about market direction, which somehow results in perfectly hedged positions. Its two legs represent the two sides of every liquidity pair. Despite the internal disagreement, it runs remarkably fast — proof that decentralized decision-making can still be efficient."
+    "description": "A two-headed DeFi bird where one head is bullish and the other is bearish. They constantly argue about market direction, which somehow results in perfectly hedged positions. Its two legs represent the two sides of every liquidity pair. Despite the internal disagreement, it runs remarkably fast — proof that decentralized decision-making can still be efficient.",
+    "tokedex_number": 84
   },
   {
-    "pokedex_number": 85,
     "name": "dextrio",
     "primary_type": "normal",
     "secondary_type": "flying",
@@ -1102,10 +1101,10 @@
     "base_special_attack": 60,
     "base_special_defense": 60,
     "base_speed": 110,
-    "description": "A three-headed DEX aggregator bird that evolved a third head to monitor a third trading pair simultaneously. Each head watches a different decentralized exchange, executing arbitrage at blinding speed. It can spot price discrepancies across Uniswap, SushiSwap, and Curve before any MEV bot. Its triple-headed attack hits like three leveraged liquidations at once."
+    "description": "A three-headed DEX aggregator bird that evolved a third head to monitor a third trading pair simultaneously. Each head watches a different decentralized exchange, executing arbitrage at blinding speed. It can spot price discrepancies across Uniswap, SushiSwap, and Curve before any MEV bot. Its triple-headed attack hits like three leveraged liquidations at once.",
+    "tokedex_number": 85
   },
   {
-    "pokedex_number": 86,
     "name": "sealpool",
     "primary_type": "water",
     "secondary_type": null,
@@ -1115,10 +1114,10 @@
     "base_special_attack": 45,
     "base_special_defense": 70,
     "base_speed": 45,
-    "description": "A playful seal that lives in liquidity pools, splashing around in paired token reserves. It balances on a glowing pool token like a circus performer, keeping the constant product formula stable through sheer adorableness. When the pool gets too imbalanced, it barks an alert that echoes across the entire protocol. Loves to play with impermanent loss — somehow it always comes out ahead."
+    "description": "A playful seal that lives in liquidity pools, splashing around in paired token reserves. It balances on a glowing pool token like a circus performer, keeping the constant product formula stable through sheer adorableness. When the pool gets too imbalanced, it barks an alert that echoes across the entire protocol. Loves to play with impermanent loss — somehow it always comes out ahead.",
+    "tokedex_number": 86
   },
   {
-    "pokedex_number": 87,
     "name": "dewdao",
     "primary_type": "water",
     "secondary_type": "ice",
@@ -1128,10 +1127,10 @@
     "base_special_attack": 70,
     "base_special_defense": 95,
     "base_speed": 70,
-    "description": "A majestic sea lion that governs the frozen depths through decentralized autonomous organization. Every decision it makes — from hunting routes to sleeping spots — is put to an on-chain vote among its pod. Its icy horn is actually a governance token antenna that broadcasts proposals across frigid waters. Remarkably resilient to market winters, as it thrives in cold conditions."
+    "description": "A majestic sea lion that governs the frozen depths through decentralized autonomous organization. Every decision it makes — from hunting routes to sleeping spots — is put to an on-chain vote among its pod. Its icy horn is actually a governance token antenna that broadcasts proposals across frigid waters. Remarkably resilient to market winters, as it thrives in cold conditions.",
+    "tokedex_number": 87
   },
   {
-    "pokedex_number": 88,
     "name": "rugmer",
     "primary_type": "poison",
     "secondary_type": null,
@@ -1141,10 +1140,10 @@
     "base_special_attack": 40,
     "base_special_defense": 50,
     "base_speed": 25,
-    "description": "A toxic sludge creature born from the residue of countless rug pulls. It oozes through abandoned Telegram channels and dead Discord servers, absorbing the broken dreams of scammed investors. Its body contains traces of every failed meme token ever launched. The stench it emits smells exactly like a smart contract with no audit. Approach with extreme caution — or better yet, don't."
+    "description": "A toxic sludge creature born from the residue of countless rug pulls. It oozes through abandoned Telegram channels and dead Discord servers, absorbing the broken dreams of scammed investors. Its body contains traces of every failed meme token ever launched. The stench it emits smells exactly like a smart contract with no audit. Approach with extreme caution — or better yet, don't.",
+    "tokedex_number": 88
   },
   {
-    "pokedex_number": 89,
     "name": "drainmuk",
     "primary_type": "poison",
     "secondary_type": null,
@@ -1154,10 +1153,10 @@
     "base_special_attack": 65,
     "base_special_defense": 100,
     "base_speed": 50,
-    "description": "The evolved form of Rugmer, a massive toxic entity that has absorbed so many failed projects it has become sentient scam incarnate. It can drain an entire liquidity pool with a single embrace. Its body is so toxic that even seasoned crypto veterans feel their wallets tremble in its presence. The only defense is a thorough smart contract audit — which it conveniently makes impossible to read."
+    "description": "The evolved form of Rugmer, a massive toxic entity that has absorbed so many failed projects it has become sentient scam incarnate. It can drain an entire liquidity pool with a single embrace. Its body is so toxic that even seasoned crypto veterans feel their wallets tremble in its presence. The only defense is a thorough smart contract audit — which it conveniently makes impossible to read.",
+    "tokedex_number": 89
   },
   {
-    "pokedex_number": 90,
     "name": "shardler",
     "primary_type": "water",
     "secondary_type": null,
@@ -1167,10 +1166,10 @@
     "base_special_attack": 45,
     "base_special_defense": 25,
     "base_speed": 40,
-    "description": "A bivalve creature whose shell is a perfectly partitioned database shard. It clamps shut with incredible force, protecting the data fragment inside from any unauthorized access. When it sticks out its tongue, it's actually performing a cross-shard communication query. Multiple Shardlers working together can reconstruct an entire blockchain state, but good luck getting them to open up."
+    "description": "A bivalve creature whose shell is a perfectly partitioned database shard. It clamps shut with incredible force, protecting the data fragment inside from any unauthorized access. When it sticks out its tongue, it's actually performing a cross-shard communication query. Multiple Shardlers working together can reconstruct an entire blockchain state, but good luck getting them to open up.",
+    "tokedex_number": 90
   },
   {
-    "pokedex_number": 91,
     "name": "vaultster",
     "primary_type": "water",
     "secondary_type": "ice",
@@ -1180,10 +1179,10 @@
     "base_special_attack": 85,
     "base_special_defense": 45,
     "base_speed": 70,
-    "description": "Its shell is forged from compressed blockchain data, making it virtually impenetrable. When threatened, it slams shut and begins validating transactions at blinding speed, freezing attackers with icy confirmation delays."
+    "description": "Its shell is forged from compressed blockchain data, making it virtually impenetrable. When threatened, it slams shut and begins validating transactions at blinding speed, freezing attackers with icy confirmation delays.",
+    "tokedex_number": 91
   },
   {
-    "pokedex_number": 92,
     "name": "gasstly",
     "primary_type": "ghost",
     "secondary_type": "poison",
@@ -1193,10 +1192,10 @@
     "base_special_attack": 100,
     "base_special_defense": 35,
     "base_speed": 80,
-    "description": "A phantom born from abandoned gas fees that never confirmed. It drifts through mempool graveyards, feeding on failed transactions. Its toxic haze smells faintly of wasted ETH and broken promises."
+    "description": "A phantom born from abandoned gas fees that never confirmed. It drifts through mempool graveyards, feeding on failed transactions. Its toxic haze smells faintly of wasted ETH and broken promises.",
+    "tokedex_number": 92
   },
   {
-    "pokedex_number": 93,
     "name": "hashaunter",
     "primary_type": "ghost",
     "secondary_type": "poison",
@@ -1206,10 +1205,10 @@
     "base_special_attack": 115,
     "base_special_defense": 55,
     "base_speed": 95,
-    "description": "It evolved by absorbing enough lost gas fees to gain a spectral form. Its disembodied hands can reach into any wallet and drain funds before the owner even notices. Haunter of the blockchain."
+    "description": "It evolved by absorbing enough lost gas fees to gain a spectral form. Its disembodied hands can reach into any wallet and drain funds before the owner even notices. Haunter of the blockchain.",
+    "tokedex_number": 93
   },
   {
-    "pokedex_number": 94,
     "name": "gasngar",
     "primary_type": "ghost",
     "secondary_type": "poison",
@@ -1219,10 +1218,10 @@
     "base_special_attack": 130,
     "base_special_defense": 75,
     "base_speed": 110,
-    "description": "The final evolution of lost gas fees given malevolent form. It lurks in the shadow of every expensive transaction, grinning as it siphons gas from unsuspecting traders. Legends say it caused the great fee spike of 2021."
+    "description": "The final evolution of lost gas fees given malevolent form. It lurks in the shadow of every expensive transaction, grinning as it siphons gas from unsuspecting traders. Legends say it caused the great fee spike of 2021.",
+    "tokedex_number": 94
   },
   {
-    "pokedex_number": 95,
     "name": "chainix",
     "primary_type": "rock",
     "secondary_type": "ground",
@@ -1232,10 +1231,10 @@
     "base_special_attack": 30,
     "base_special_defense": 45,
     "base_speed": 70,
-    "description": "Its massive body is a living blockchain -- each boulder segment is a confirmed block linked to the next by unbreakable cryptographic chains. The longer it lives, the more blocks it adds, becoming ever more immutable."
+    "description": "Its massive body is a living blockchain -- each boulder segment is a confirmed block linked to the next by unbreakable cryptographic chains. The longer it lives, the more blocks it adds, becoming ever more immutable.",
+    "tokedex_number": 95
   },
   {
-    "pokedex_number": 96,
     "name": "drowseed",
     "primary_type": "psychic",
     "secondary_type": null,
@@ -1245,10 +1244,10 @@
     "base_special_attack": 43,
     "base_special_defense": 90,
     "base_speed": 42,
-    "description": "It hypnotizes traders into making terrible seed phrase decisions. While they sleep, it feeds on their dreams of 100x gains. Its pendulum swings with the rhythm of market cycles, always lulling victims toward bad trades."
+    "description": "It hypnotizes traders into making terrible seed phrase decisions. While they sleep, it feeds on their dreams of 100x gains. Its pendulum swings with the rhythm of market cycles, always lulling victims toward bad trades.",
+    "tokedex_number": 96
   },
   {
-    "pokedex_number": 97,
     "name": "hypnonce",
     "primary_type": "psychic",
     "secondary_type": null,
@@ -1258,10 +1257,10 @@
     "base_special_attack": 73,
     "base_special_defense": 115,
     "base_speed": 67,
-    "description": "A master manipulator that can convince anyone to ape into the worst projects. Its pendulum broadcasts subliminal buy signals directly into the subconscious. Entire communities have fallen under its influence during bull runs."
+    "description": "A master manipulator that can convince anyone to ape into the worst projects. Its pendulum broadcasts subliminal buy signals directly into the subconscious. Entire communities have fallen under its influence during bull runs.",
+    "tokedex_number": 97
   },
   {
-    "pokedex_number": 98,
     "name": "swabby",
     "primary_type": "water",
     "secondary_type": null,
@@ -1271,10 +1270,10 @@
     "base_special_attack": 25,
     "base_special_defense": 25,
     "base_speed": 50,
-    "description": "A small but fierce crab that snips through smart contracts with its powerful claws. It scuttles along the ocean floor collecting dropped tokens and hoarding them in underwater liquidity pools it guards jealously."
+    "description": "A small but fierce crab that snips through smart contracts with its powerful claws. It scuttles along the ocean floor collecting dropped tokens and hoarding them in underwater liquidity pools it guards jealously.",
+    "tokedex_number": 98
   },
   {
-    "pokedex_number": 99,
     "name": "coingler",
     "primary_type": "water",
     "secondary_type": null,
@@ -1284,10 +1283,10 @@
     "base_special_attack": 50,
     "base_special_defense": 50,
     "base_speed": 75,
-    "description": "Its colossal claw can crush any encryption in a single snap. It rules the ocean-floor liquidity pools with an iron grip, taking a cut from every swap that passes through its territory. The undisputed king of decentralized seas."
+    "description": "Its colossal claw can crush any encryption in a single snap. It rules the ocean-floor liquidity pools with an iron grip, taking a cut from every swap that passes through its territory. The undisputed king of decentralized seas.",
+    "tokedex_number": 99
   },
   {
-    "pokedex_number": 100,
     "name": "pumporb",
     "primary_type": "electric",
     "secondary_type": null,
@@ -1297,10 +1296,10 @@
     "base_special_attack": 55,
     "base_special_defense": 55,
     "base_speed": 100,
-    "description": "Looks exactly like a Pokeball but is actually a live crypto bomb. It rolls into DeFi protocols and self-destructs, wiping out liquidity pools in a flash. Nobody knows who deploys them, but they always appear right before a rug pull."
+    "description": "Looks exactly like a Pokeball but is actually a live crypto bomb. It rolls into DeFi protocols and self-destructs, wiping out liquidity pools in a flash. Nobody knows who deploys them, but they always appear right before a rug pull.",
+    "tokedex_number": 100
   },
   {
-    "pokedex_number": 101,
     "name": "dumptrode",
     "primary_type": "electric",
     "secondary_type": null,
@@ -1310,10 +1309,10 @@
     "base_special_attack": 80,
     "base_special_defense": 80,
     "base_speed": 150,
-    "description": "The fastest rug-puller in the crypto world. It charges into protocols at lightning speed and detonates, draining all liquidity before anyone can react. Its explosion leaves behind only empty wallets and shattered dreams."
+    "description": "The fastest rug-puller in the crypto world. It charges into protocols at lightning speed and detonates, draining all liquidity before anyone can react. Its explosion leaves behind only empty wallets and shattered dreams.",
+    "tokedex_number": 101
   },
   {
-    "pokedex_number": 102,
     "name": "seedcute",
     "primary_type": "grass",
     "secondary_type": "psychic",
@@ -1323,10 +1322,10 @@
     "base_special_attack": 60,
     "base_special_defense": 45,
     "base_speed": 40,
-    "description": "A cluster of six seed phrases that gained sentience. Each egg-seed contains a fragment of a master private key. They must stay together or the wallet they protect becomes permanently inaccessible. Handle with extreme care."
+    "description": "A cluster of six seed phrases that gained sentience. Each egg-seed contains a fragment of a master private key. They must stay together or the wallet they protect becomes permanently inaccessible. Handle with extreme care.",
+    "tokedex_number": 102
   },
   {
-    "pokedex_number": 103,
     "name": "seedcutor",
     "primary_type": "grass",
     "secondary_type": "psychic",
@@ -1336,10 +1335,10 @@
     "base_special_attack": 125,
     "base_special_defense": 75,
     "base_speed": 55,
-    "description": "A towering palm tree whose three heads each hold a piece of a multisig wallet. All three must agree before any transaction executes. Internal arguments between the heads have caused some of the longest confirmation times in history."
+    "description": "A towering palm tree whose three heads each hold a piece of a multisig wallet. All three must agree before any transaction executes. Internal arguments between the heads have caused some of the longest confirmation times in history.",
+    "tokedex_number": 103
   },
   {
-    "pokedex_number": 104,
     "name": "cubond",
     "primary_type": "ground",
     "secondary_type": null,
@@ -1349,10 +1348,10 @@
     "base_special_attack": 40,
     "base_special_defense": 50,
     "base_speed": 35,
-    "description": "It wears the skull of a defunct blockchain as a helmet and wields a bone made from a collapsed validator node. It cries at night for its lost mother chain, which was hard-forked out of existence. The loneliest creature in all of crypto."
+    "description": "It wears the skull of a defunct blockchain as a helmet and wields a bone made from a collapsed validator node. It cries at night for its lost mother chain, which was hard-forked out of existence. The loneliest creature in all of crypto.",
+    "tokedex_number": 104
   },
   {
-    "pokedex_number": 105,
     "name": "proofwak",
     "primary_type": "ground",
     "secondary_type": null,
@@ -1362,10 +1361,10 @@
     "base_special_attack": 50,
     "base_special_defense": 80,
     "base_speed": 45,
-    "description": "Having overcome the grief of its mother chain's hard fork, it now fights with fierce determination. Its bone club is a hardened proof-of-work mining rig that delivers devastating blows. It leads packs of Cubonds through the harshest crypto winters."
+    "description": "Having overcome the grief of its mother chain's hard fork, it now fights with fierce determination. Its bone club is a hardened proof-of-work mining rig that delivers devastating blows. It leads packs of Cubonds through the harshest crypto winters.",
+    "tokedex_number": 105
   },
   {
-    "pokedex_number": 106,
     "name": "hashmon",
     "primary_type": "normal",
     "secondary_type": null,
@@ -1375,10 +1374,10 @@
     "base_special_attack": 35,
     "base_special_defense": 110,
     "base_speed": 87,
-    "description": "A lightning-fast kicker whose legs are encoded with hash functions. Each strike computes a new cryptographic digest, and no two kicks ever produce the same output. Trainers say it can verify an entire blockchain with a single roundhouse."
+    "description": "A lightning-fast kicker whose legs are encoded with hash functions. Each strike computes a new cryptographic digest, and no two kicks ever produce the same output. Trainers say it can verify an entire blockchain with a single roundhouse.",
+    "tokedex_number": 106
   },
   {
-    "pokedex_number": 107,
     "name": "hitmoncoin",
     "primary_type": "fighting",
     "secondary_type": null,
@@ -1388,10 +1387,10 @@
     "base_special_attack": 35,
     "base_special_defense": 110,
     "base_speed": 76,
-    "description": "Its boxing gloves are minted from pure digital gold. Every punch stamps a new coin into existence, and its rapid-fire combos can mint an entire token supply in seconds. It only respects trainers who HODL."
+    "description": "Its boxing gloves are minted from pure digital gold. Every punch stamps a new coin into existence, and its rapid-fire combos can mint an entire token supply in seconds. It only respects trainers who HODL.",
+    "tokedex_number": 107
   },
   {
-    "pokedex_number": 108,
     "name": "lickitoken",
     "primary_type": "normal",
     "secondary_type": null,
@@ -1401,10 +1400,10 @@
     "base_special_attack": 60,
     "base_special_defense": 75,
     "base_speed": 30,
-    "description": "Its enormous tongue is a living smart contract that taste-tests every token before approving it. If a project tastes like a rug pull, it spits it out immediately. Collectors trust its tongue more than any audit firm."
+    "description": "Its enormous tongue is a living smart contract that taste-tests every token before approving it. If a project tastes like a rug pull, it spits it out immediately. Collectors trust its tongue more than any audit firm.",
+    "tokedex_number": 108
   },
   {
-    "pokedex_number": 109,
     "name": "gasling",
     "primary_type": "poison",
     "secondary_type": null,
@@ -1414,10 +1413,10 @@
     "base_special_attack": 60,
     "base_special_defense": 45,
     "base_speed": 35,
-    "description": "A floating sphere of toxic gas fees. It inflates during network congestion, making everything around it more expensive. Its fumes smell like burning ETH, and it grins wider the higher the gas price climbs."
+    "description": "A floating sphere of toxic gas fees. It inflates during network congestion, making everything around it more expensive. Its fumes smell like burning ETH, and it grins wider the higher the gas price climbs.",
+    "tokedex_number": 109
   },
   {
-    "pokedex_number": 110,
     "name": "gaswheeze",
     "primary_type": "poison",
     "secondary_type": null,
@@ -1427,10 +1426,10 @@
     "base_special_attack": 85,
     "base_special_defense": 70,
     "base_speed": 60,
-    "description": "Two gasling fused during a failed Layer 2 merge. It exhales double the gas fees and can choke an entire network to a halt. Legends say it once made a simple swap cost more than a house."
+    "description": "Two gasling fused during a failed Layer 2 merge. It exhales double the gas fees and can choke an entire network to a halt. Legends say it once made a simple swap cost more than a house.",
+    "tokedex_number": 110
   },
   {
-    "pokedex_number": 111,
     "name": "stakehorn",
     "primary_type": "ground",
     "secondary_type": "rock",
@@ -1440,10 +1439,10 @@
     "base_special_attack": 30,
     "base_special_defense": 30,
     "base_speed": 25,
-    "description": "A heavily armored beast that stakes itself into the ground and refuses to move until it earns yield. Its rocky hide is layered like a proof-of-stake validator, and charging it only makes its rewards compound faster."
+    "description": "A heavily armored beast that stakes itself into the ground and refuses to move until it earns yield. Its rocky hide is layered like a proof-of-stake validator, and charging it only makes its rewards compound faster.",
+    "tokedex_number": 111
   },
   {
-    "pokedex_number": 112,
     "name": "stakedon",
     "primary_type": "ground",
     "secondary_type": "rock",
@@ -1453,10 +1452,10 @@
     "base_special_attack": 45,
     "base_special_defense": 45,
     "base_speed": 40,
-    "description": "The ultimate validator. Stakedon has been staking so long that its body has petrified into an immovable fortress of compounded rewards. Its drill-horn can bore through any consensus mechanism, and it has never been slashed once."
+    "description": "The ultimate validator. Stakedon has been staking so long that its body has petrified into an immovable fortress of compounded rewards. Its drill-horn can bore through any consensus mechanism, and it has never been slashed once.",
+    "tokedex_number": 112
   },
   {
-    "pokedex_number": 113,
     "name": "vaultsey",
     "primary_type": "normal",
     "secondary_type": null,
@@ -1466,10 +1465,10 @@
     "base_special_attack": 35,
     "base_special_defense": 105,
     "base_speed": 50,
-    "description": "It carries a massive vault egg in its pouch that holds untold amounts of locked liquidity. Incredibly kind-hearted, it distributes yield to any wounded creature it meets. Breaking into its vault is mathematically impossible."
+    "description": "It carries a massive vault egg in its pouch that holds untold amounts of locked liquidity. Incredibly kind-hearted, it distributes yield to any wounded creature it meets. Breaking into its vault is mathematically impossible.",
+    "tokedex_number": 113
   },
   {
-    "pokedex_number": 114,
     "name": "tanglchain",
     "primary_type": "grass",
     "secondary_type": null,
@@ -1479,10 +1478,10 @@
     "base_special_attack": 100,
     "base_special_defense": 40,
     "base_speed": 60,
-    "description": "Its body is an impenetrable tangle of interconnected blockchain vines. Each vine stores a different sidechain, and untangling one only creates three more. Even it has lost track of how many forks it contains."
+    "description": "Its body is an impenetrable tangle of interconnected blockchain vines. Each vine stores a different sidechain, and untangling one only creates three more. Even it has lost track of how many forks it contains.",
+    "tokedex_number": 114
   },
   {
-    "pokedex_number": 115,
     "name": "hodlkhan",
     "primary_type": "normal",
     "secondary_type": null,
@@ -1492,10 +1491,10 @@
     "base_special_attack": 40,
     "base_special_defense": 80,
     "base_speed": 90,
-    "description": "A fiercely protective mother who HODLs her baby in a diamond-hands pouch. She has never sold, not even during the worst bear markets. Her baby is slowly learning to diamond-hand its own portfolio from the safety of the pouch."
+    "description": "A fiercely protective mother who HODLs her baby in a diamond-hands pouch. She has never sold, not even during the worst bear markets. Her baby is slowly learning to diamond-hand its own portfolio from the safety of the pouch.",
+    "tokedex_number": 115
   },
   {
-    "pokedex_number": 116,
     "name": "poolsea",
     "primary_type": "water",
     "secondary_type": null,
@@ -1505,10 +1504,10 @@
     "base_special_attack": 70,
     "base_special_defense": 25,
     "base_speed": 60,
-    "description": "A tiny seahorse that swims in liquidity pools instead of oceans. It squirts concentrated yield from its snout and can sense impermanent loss from miles away. Often found near DEX coral reefs."
+    "description": "A tiny seahorse that swims in liquidity pools instead of oceans. It squirts concentrated yield from its snout and can sense impermanent loss from miles away. Often found near DEX coral reefs.",
+    "tokedex_number": 116
   },
   {
-    "pokedex_number": 117,
     "name": "swapdra",
     "primary_type": "water",
     "secondary_type": null,
@@ -1518,10 +1517,10 @@
     "base_special_attack": 95,
     "base_special_defense": 45,
     "base_speed": 85,
-    "description": "The evolved form of poolsea, it commands entire decentralized exchanges from its underwater throne. Its spiny fins can execute thousands of token swaps per second, and it charges a tiny fee on every single one."
+    "description": "The evolved form of poolsea, it commands entire decentralized exchanges from its underwater throne. Its spiny fins can execute thousands of token swaps per second, and it charges a tiny fee on every single one.",
+    "tokedex_number": 117
   },
   {
-    "pokedex_number": 118,
     "name": "minteen",
     "primary_type": "water",
     "secondary_type": null,
@@ -1531,10 +1530,10 @@
     "base_special_attack": 35,
     "base_special_defense": 50,
     "base_speed": 63,
-    "description": "An elegant fish that mints new NFTs with every splash of its tail. Its golden horn stamps unique serial numbers into the water, and each of its shimmering scales is a one-of-one collectible."
+    "description": "An elegant fish that mints new NFTs with every splash of its tail. Its golden horn stamps unique serial numbers into the water, and each of its shimmering scales is a one-of-one collectible.",
+    "tokedex_number": 118
   },
   {
-    "pokedex_number": 119,
     "name": "seedking",
     "primary_type": "water",
     "secondary_type": null,
@@ -1544,10 +1543,10 @@
     "base_special_attack": 65,
     "base_special_defense": 80,
     "base_speed": 68,
-    "description": "The king of seed phrases. Its massive horn is engraved with 24 secret words, and it guards the master key to every wallet in the ocean. Anyone who glimpses its horn can recover any lost fortune."
+    "description": "The king of seed phrases. Its massive horn is engraved with 24 secret words, and it guards the master key to every wallet in the ocean. Anyone who glimpses its horn can recover any lost fortune.",
+    "tokedex_number": 119
   },
   {
-    "pokedex_number": 120,
     "name": "starshyu",
     "primary_type": "water",
     "secondary_type": null,
@@ -1557,10 +1556,10 @@
     "base_special_attack": 70,
     "base_special_defense": 55,
     "base_speed": 85,
-    "description": "A star-shaped creature with a shard core that splits blockchain data across its five arms. Each arm processes a different shard of the network. When it spins, it achieves maximum transactions per second."
+    "description": "A star-shaped creature with a shard core that splits blockchain data across its five arms. Each arm processes a different shard of the network. When it spins, it achieves maximum transactions per second.",
+    "tokedex_number": 120
   },
   {
-    "pokedex_number": 121,
     "name": "starmint",
     "primary_type": "water",
     "secondary_type": "psychic",
@@ -1570,10 +1569,10 @@
     "base_special_attack": 100,
     "base_special_defense": 85,
     "base_speed": 115,
-    "description": "a spinning star-shaped entity whose core gem is a minting engine — it generates new tokens with every psychic rotation, flooding the supply at blinding speed"
+    "description": "a spinning star-shaped entity whose core gem is a minting engine — it generates new tokens with every psychic rotation, flooding the supply at blinding speed",
+    "tokedex_number": 121
   },
   {
-    "pokedex_number": 122,
     "name": "mr. nonce",
     "primary_type": "psychic",
     "secondary_type": "fairy",
@@ -1583,10 +1582,10 @@
     "base_special_attack": 100,
     "base_special_defense": 120,
     "base_speed": 90,
-    "description": "a mime-like trickster that conjures invisible nonce barriers — each wall is a unique number used only once, making its defenses impossible to replay-attack"
+    "description": "a mime-like trickster that conjures invisible nonce barriers — each wall is a unique number used only once, making its defenses impossible to replay-attack",
+    "tokedex_number": 122
   },
   {
-    "pokedex_number": 123,
     "name": "sharder",
     "primary_type": "bug",
     "secondary_type": "flying",
@@ -1596,10 +1595,10 @@
     "base_special_attack": 55,
     "base_special_defense": 80,
     "base_speed": 105,
-    "description": "a razor-fast mantis whose blade arms are sharpened shard keys — it slices data into parallel shards faster than any validator can keep up"
+    "description": "a razor-fast mantis whose blade arms are sharpened shard keys — it slices data into parallel shards faster than any validator can keep up",
+    "tokedex_number": 123
   },
   {
-    "pokedex_number": 124,
     "name": "oracynx",
     "primary_type": "ice",
     "secondary_type": "psychic",
@@ -1609,10 +1608,10 @@
     "base_special_attack": 115,
     "base_special_defense": 95,
     "base_speed": 95,
-    "description": "a mystical oracle that channels off-chain data into on-chain prophecies — its psychic kiss delivers price feeds directly into smart contracts"
+    "description": "a mystical oracle that channels off-chain data into on-chain prophecies — its psychic kiss delivers price feeds directly into smart contracts",
+    "tokedex_number": 124
   },
   {
-    "pokedex_number": 125,
     "name": "electablock",
     "primary_type": "electric",
     "secondary_type": null,
@@ -1622,10 +1621,10 @@
     "base_special_attack": 95,
     "base_special_defense": 85,
     "base_speed": 105,
-    "description": "a crackling electric beast that buzzes with proof-of-work energy — it consumes enormous amounts of power to validate blocks with raw electrical force"
+    "description": "a crackling electric beast that buzzes with proof-of-work energy — it consumes enormous amounts of power to validate blocks with raw electrical force",
+    "tokedex_number": 125
   },
   {
-    "pokedex_number": 126,
     "name": "gasmag",
     "primary_type": "fire",
     "secondary_type": null,
@@ -1635,10 +1634,10 @@
     "base_special_attack": 100,
     "base_special_defense": 85,
     "base_speed": 93,
-    "description": "a molten fire duck that burns through gas fees like fuel — the hotter the network congestion, the more violently its flames rage"
+    "description": "a molten fire duck that burns through gas fees like fuel — the hotter the network congestion, the more violently its flames rage",
+    "tokedex_number": 126
   },
   {
-    "pokedex_number": 127,
     "name": "pinshard",
     "primary_type": "bug",
     "secondary_type": null,
@@ -1648,10 +1647,10 @@
     "base_special_attack": 55,
     "base_special_defense": 70,
     "base_speed": 85,
-    "description": "a hulking beetle whose crushing pincers are shard validators — it splits data across parallel chains with bone-crushing force"
+    "description": "a hulking beetle whose crushing pincers are shard validators — it splits data across parallel chains with bone-crushing force",
+    "tokedex_number": 127
   },
   {
-    "pokedex_number": 128,
     "name": "taurodl",
     "primary_type": "normal",
     "secondary_type": null,
@@ -1661,10 +1660,10 @@
     "base_special_attack": 40,
     "base_special_defense": 70,
     "base_speed": 110,
-    "description": "a raging bull that charges headfirst into every bull run — it hodls with furious conviction and tramples anyone who dares to sell"
+    "description": "a raging bull that charges headfirst into every bull run — it hodls with furious conviction and tramples anyone who dares to sell",
+    "tokedex_number": 128
   },
   {
-    "pokedex_number": 129,
     "name": "defikarp",
     "primary_type": "water",
     "secondary_type": null,
@@ -1674,10 +1673,10 @@
     "base_special_attack": 15,
     "base_special_defense": 20,
     "base_speed": 80,
-    "description": "a pathetically weak fish that flops around DeFi pools accomplishing nothing — yet legends say those who hodl it long enough witness a miraculous transformation"
+    "description": "a pathetically weak fish that flops around DeFi pools accomplishing nothing — yet legends say those who hodl it long enough witness a miraculous transformation",
+    "tokedex_number": 129
   },
   {
-    "pokedex_number": 130,
     "name": "whalevine",
     "primary_type": "water",
     "secondary_type": "flying",
@@ -1687,10 +1686,10 @@
     "base_special_attack": 60,
     "base_special_defense": 100,
     "base_speed": 81,
-    "description": "a colossal sea serpent that moves markets with a single transaction — when it surfaces, entire token economies tremble as its whale wallet reshapes the order book"
+    "description": "a colossal sea serpent that moves markets with a single transaction — when it surfaces, entire token economies tremble as its whale wallet reshapes the order book",
+    "tokedex_number": 130
   },
   {
-    "pokedex_number": 131,
     "name": "laprstake",
     "primary_type": "water",
     "secondary_type": "ice",
@@ -1700,10 +1699,10 @@
     "base_special_attack": 85,
     "base_special_defense": 95,
     "base_speed": 60,
-    "description": "a gentle sea creature that carries validators across frozen proof-of-stake seas — its shell is a staking pool that accumulates rewards as it swims"
+    "description": "a gentle sea creature that carries validators across frozen proof-of-stake seas — its shell is a staking pool that accumulates rewards as it swims",
+    "tokedex_number": 131
   },
   {
-    "pokedex_number": 132,
     "name": "bridgto",
     "primary_type": "normal",
     "secondary_type": null,
@@ -1713,10 +1712,10 @@
     "base_special_attack": 48,
     "base_special_defense": 48,
     "base_speed": 48,
-    "description": "a shapeless blob that bridges between any two chains by transforming into a compatible token format — it can wrap itself into any asset on any network"
+    "description": "a shapeless blob that bridges between any two chains by transforming into a compatible token format — it can wrap itself into any asset on any network",
+    "tokedex_number": 132
   },
   {
-    "pokedex_number": 133,
     "name": "daoee",
     "primary_type": "normal",
     "secondary_type": null,
@@ -1726,10 +1725,10 @@
     "base_special_attack": 45,
     "base_special_defense": 65,
     "base_speed": 55,
-    "description": "a fluffy creature with unstable governance DNA — it can evolve into countless forms depending on which proposal its community votes for"
+    "description": "a fluffy creature with unstable governance DNA — it can evolve into countless forms depending on which proposal its community votes for",
+    "tokedex_number": 133
   },
   {
-    "pokedex_number": 134,
     "name": "vapooleon",
     "primary_type": "water",
     "secondary_type": null,
@@ -1739,10 +1738,10 @@
     "base_special_attack": 110,
     "base_special_defense": 95,
     "base_speed": 65,
-    "description": "a sleek aquatic creature that dissolves entirely into liquidity pools — it can become one with any trading pair and manipulate pool ratios from within"
+    "description": "a sleek aquatic creature that dissolves entirely into liquidity pools — it can become one with any trading pair and manipulate pool ratios from within",
+    "tokedex_number": 134
   },
   {
-    "pokedex_number": 135,
     "name": "joltwatt",
     "primary_type": "electric",
     "secondary_type": null,
@@ -1752,10 +1751,10 @@
     "base_special_attack": 110,
     "base_special_defense": 95,
     "base_speed": 130,
-    "description": "a spiky electric fox that runs on pure proof-of-work wattage — its fur spikes are lightning-fast transaction confirmations that fire off at wire speed"
+    "description": "a spiky electric fox that runs on pure proof-of-work wattage — its fur spikes are lightning-fast transaction confirmations that fire off at wire speed",
+    "tokedex_number": 135
   },
   {
-    "pokedex_number": 136,
     "name": "rugpull",
     "primary_type": "fire",
     "secondary_type": null,
@@ -1765,10 +1764,10 @@
     "base_special_attack": 95,
     "base_special_defense": 110,
     "base_speed": 65,
-    "description": "a fluffy fire fox that lures investors in with its warm, cozy glow before yanking the liquidity pool out from under them in a blaze of betrayal"
+    "description": "a fluffy fire fox that lures investors in with its warm, cozy glow before yanking the liquidity pool out from under them in a blaze of betrayal",
+    "tokedex_number": 136
   },
   {
-    "pokedex_number": 137,
     "name": "proofygon",
     "primary_type": "normal",
     "secondary_type": null,
@@ -1778,10 +1777,10 @@
     "base_special_attack": 85,
     "base_special_defense": 75,
     "base_speed": 40,
-    "description": "a fully digital creature generated entirely from zero-knowledge proofs — it can verify any transaction without revealing a single byte of data"
+    "description": "a fully digital creature generated entirely from zero-knowledge proofs — it can verify any transaction without revealing a single byte of data",
+    "tokedex_number": 137
   },
   {
-    "pokedex_number": 138,
     "name": "omanonce",
     "primary_type": "rock",
     "secondary_type": "water",
@@ -1791,10 +1790,10 @@
     "base_special_attack": 90,
     "base_special_defense": 55,
     "base_speed": 35,
-    "description": "an ancient fossil revived from a petrified block header — its spiral shell records a unique nonce for every transaction it has ever witnessed"
+    "description": "an ancient fossil revived from a petrified block header — its spiral shell records a unique nonce for every transaction it has ever witnessed",
+    "tokedex_number": 138
   },
   {
-    "pokedex_number": 139,
     "name": "omahash",
     "primary_type": "rock",
     "secondary_type": "water",
@@ -1804,10 +1803,10 @@
     "base_special_attack": 115,
     "base_special_defense": 70,
     "base_speed": 55,
-    "description": "the evolved ancient fossil whose massive shell now contains a complete hash table of every block since genesis — its crushing bite validates or rejects with finality"
+    "description": "the evolved ancient fossil whose massive shell now contains a complete hash table of every block since genesis — its crushing bite validates or rejects with finality",
+    "tokedex_number": 139
   },
   {
-    "pokedex_number": 140,
     "name": "layerbuto",
     "primary_type": "rock",
     "secondary_type": "water",
@@ -1817,10 +1816,10 @@
     "base_special_attack": 55,
     "base_special_defense": 45,
     "base_speed": 55,
-    "description": "a small armored fossil that burrows through sedimentary layers of the blockchain, compressing old transactions into its hardened shell"
+    "description": "a small armored fossil that burrows through sedimentary layers of the blockchain, compressing old transactions into its hardened shell",
+    "tokedex_number": 140
   },
   {
-    "pokedex_number": 141,
     "name": "shardtops",
     "primary_type": "rock",
     "secondary_type": "water",
@@ -1830,10 +1829,10 @@
     "base_special_attack": 65,
     "base_special_defense": 70,
     "base_speed": 80,
-    "description": "its razor-sharp arm blades can split any blockchain into parallel shards — a terrifying predator that scales horizontally by slicing through congestion"
+    "description": "its razor-sharp arm blades can split any blockchain into parallel shards — a terrifying predator that scales horizontally by slicing through congestion",
+    "tokedex_number": 141
   },
   {
-    "pokedex_number": 142,
     "name": "airdactyl",
     "primary_type": "rock",
     "secondary_type": "flying",
@@ -1843,10 +1842,10 @@
     "base_special_attack": 60,
     "base_special_defense": 75,
     "base_speed": 130,
-    "description": "a prehistoric pterosaur revived from fossilized smart contracts — it soars at incredible speed dropping free token airdrops across the land from its jaws"
+    "description": "a prehistoric pterosaur revived from fossilized smart contracts — it soars at incredible speed dropping free token airdrops across the land from its jaws",
+    "tokedex_number": 142
   },
   {
-    "pokedex_number": 143,
     "name": "hodlax",
     "primary_type": "normal",
     "secondary_type": null,
@@ -1856,10 +1855,10 @@
     "base_special_attack": 65,
     "base_special_defense": 110,
     "base_speed": 30,
-    "description": "an enormous creature that bought the dip and fell asleep on a mountain of crypto bags — nothing can wake it, not even a complete market crash"
+    "description": "an enormous creature that bought the dip and fell asleep on a mountain of crypto bags — nothing can wake it, not even a complete market crash",
+    "tokedex_number": 143
   },
   {
-    "pokedex_number": 144,
     "name": "arctivault",
     "primary_type": "ice",
     "secondary_type": "flying",
@@ -1869,10 +1868,10 @@
     "base_special_attack": 95,
     "base_special_defense": 125,
     "base_speed": 85,
-    "description": "a legendary ice bird that guards the coldest cold storage vault in existence — its frozen wings encrypt private keys in permafrost that will never thaw"
+    "description": "a legendary ice bird that guards the coldest cold storage vault in existence — its frozen wings encrypt private keys in permafrost that will never thaw",
+    "tokedex_number": 144
   },
   {
-    "pokedex_number": 145,
     "name": "zapledger",
     "primary_type": "electric",
     "secondary_type": "flying",
@@ -1882,10 +1881,10 @@
     "base_special_attack": 125,
     "base_special_defense": 90,
     "base_speed": 100,
-    "description": "a legendary electric bird whose thunderbolts write immutable entries directly into the distributed ledger — every lightning strike is a confirmed transaction"
+    "description": "a legendary electric bird whose thunderbolts write immutable entries directly into the distributed ledger — every lightning strike is a confirmed transaction",
+    "tokedex_number": 145
   },
   {
-    "pokedex_number": 146,
     "name": "burntres",
     "primary_type": "fire",
     "secondary_type": "flying",
@@ -1895,10 +1894,10 @@
     "base_special_attack": 125,
     "base_special_defense": 85,
     "base_speed": 90,
-    "description": "a legendary fire bird that incinerates tokens to reduce supply — every flap of its burning wings permanently destroys coins, making the survivors more valuable"
+    "description": "a legendary fire bird that incinerates tokens to reduce supply — every flap of its burning wings permanently destroys coins, making the survivors more valuable",
+    "tokedex_number": 146
   },
   {
-    "pokedex_number": 147,
     "name": "defiratini",
     "primary_type": "dragon",
     "secondary_type": null,
@@ -1908,10 +1907,10 @@
     "base_special_attack": 50,
     "base_special_defense": 50,
     "base_speed": 50,
-    "description": "a small serpentine dragon born in the depths of a decentralized liquidity pool — its body flows like a yield curve, gentle and full of hidden potential"
+    "description": "a small serpentine dragon born in the depths of a decentralized liquidity pool — its body flows like a yield curve, gentle and full of hidden potential",
+    "tokedex_number": 147
   },
   {
-    "pokedex_number": 148,
     "name": "dexonair",
     "primary_type": "dragon",
     "secondary_type": null,
@@ -1921,10 +1920,10 @@
     "base_special_attack": 70,
     "base_special_defense": 70,
     "base_speed": 70,
-    "description": "an elegant serpentine dragon that serves as a living decentralized exchange — the crystal orbs along its body facilitate trustless token swaps in real time"
+    "description": "an elegant serpentine dragon that serves as a living decentralized exchange — the crystal orbs along its body facilitate trustless token swaps in real time",
+    "tokedex_number": 148
   },
   {
-    "pokedex_number": 149,
     "name": "bridgenite",
     "primary_type": "dragon",
     "secondary_type": "flying",
@@ -1934,10 +1933,10 @@
     "base_special_attack": 100,
     "base_special_defense": 100,
     "base_speed": 80,
-    "description": "a mighty dragon that bridges assets across incompatible chains — it can fly between any two networks and deliver cross-chain payloads with guaranteed finality"
+    "description": "a mighty dragon that bridges assets across incompatible chains — it can fly between any two networks and deliver cross-chain payloads with guaranteed finality",
+    "tokedex_number": 149
   },
   {
-    "pokedex_number": 150,
     "name": "forktwo",
     "primary_type": "electric",
     "secondary_type": null,
@@ -1947,10 +1946,10 @@
     "base_special_attack": 154,
     "base_special_defense": 90,
     "base_speed": 130,
-    "description": "an artificially created super-entity born from a catastrophic hard fork — it possesses godlike computational power and can rewrite consensus rules at will"
+    "description": "an artificially created super-entity born from a catastrophic hard fork — it possesses godlike computational power and can rewrite consensus rules at will",
+    "tokedex_number": 150
   },
   {
-    "pokedex_number": 151,
     "name": "daomew",
     "primary_type": "psychic",
     "secondary_type": null,
@@ -1960,6 +1959,7 @@
     "base_special_attack": 100,
     "base_special_defense": 100,
     "base_speed": 100,
-    "description": "a mythical creature that contains the governance code of every DAO ever created — it can learn any protocol, cast any vote, and shape any community through pure collective will"
+    "description": "a mythical creature that contains the governance code of every DAO ever created — it can learn any protocol, cast any vote, and shape any community through pure collective will",
+    "tokedex_number": 151
   }
 ]

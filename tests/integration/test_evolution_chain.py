@@ -15,13 +15,13 @@ async def _create_species(
     session: "AsyncSession",
     slug: str,
     name: str,
-    pokedex_number: int,
+    tokedex_number: int,
 ) -> CreatureSpecies:
     species = CreatureSpecies(
         id=uuid.uuid4(),
         slug=slug,
         name=name,
-        pokedex_number=pokedex_number,
+        tokedex_number=tokedex_number,
         description=None,
         base_hp=45,
         base_attack=49,

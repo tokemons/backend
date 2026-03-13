@@ -75,7 +75,8 @@ async def test_create_species_admin(api_client: AsyncClient, session: AsyncSessi
     data = response.json()
     assert data["slug"] == "bulbasaur"
     assert data["name"] == "Bulbasaur"
-    assert data["pokedex_number"] == 1
+    assert data["tokedex_number"] == 1
+    assert data["pokedex_number"] == 1  # backwards compat
     assert data["primary_type"] == "grass"
     assert "id" in data
 
@@ -89,15 +90,15 @@ async def test_create_species_duplicate_slug(api_client: AsyncClient, session: A
     )
     api_client.cookies = _auth_cookies(admin.id, perms)
 
-    await api_client.post("/v1/creatures/species", json=build_species_payload(slug="charmander", pokedex_number=4))
+    await api_client.post("/v1/creatures/species", json=build_species_payload(slug="charmander", tokedex_number=4))
     response = await api_client.post(
         "/v1/creatures/species",
-        json=build_species_payload(slug="charmander", pokedex_number=5),
+        json=build_species_payload(slug="charmander", tokedex_number=5),
     )
     assert response.status_code == status.HTTP_409_CONFLICT
 
 
-async def test_create_species_duplicate_pokedex_number(
+async def test_create_species_duplicate_tokedex_number(
     api_client: AsyncClient,
     session: AsyncSession,
 ) -> None:
@@ -111,11 +112,11 @@ async def test_create_species_duplicate_pokedex_number(
 
     await api_client.post(
         "/v1/creatures/species",
-        json=build_species_payload(slug="charmander-dup", pokedex_number=4),
+        json=build_species_payload(slug="charmander-dup", tokedex_number=4),
     )
     response = await api_client.post(
         "/v1/creatures/species",
-        json=build_species_payload(slug="squirtle-dup", pokedex_number=4),
+        json=build_species_payload(slug="squirtle-dup", tokedex_number=4),
     )
     assert response.status_code == status.HTTP_409_CONFLICT
 
@@ -156,7 +157,7 @@ async def test_list_species_public(api_client: AsyncClient, session: AsyncSessio
     api_client.cookies = _auth_cookies(admin.id, perms)
     await api_client.post(
         "/v1/creatures/species",
-        json=build_species_payload(slug="squirtle", pokedex_number=7),
+        json=build_species_payload(slug="squirtle", tokedex_number=7),
     )
 
     # List without auth
@@ -179,7 +180,7 @@ async def test_get_species_by_id(api_client: AsyncClient, session: AsyncSession)
     api_client.cookies = _auth_cookies(admin.id, perms)
     create_resp = await api_client.post(
         "/v1/creatures/species",
-        json=build_species_payload(slug="pikachu", pokedex_number=25),
+        json=build_species_payload(slug="pikachu", tokedex_number=25),
     )
     species_id = create_resp.json()["id"]
 
@@ -200,7 +201,7 @@ async def test_get_species_by_slug(api_client: AsyncClient, session: AsyncSessio
     api_client.cookies = _auth_cookies(admin.id, perms)
     await api_client.post(
         "/v1/creatures/species",
-        json=build_species_payload(slug="eevee", pokedex_number=133),
+        json=build_species_payload(slug="eevee", tokedex_number=133),
     )
 
     api_client.cookies = {}
@@ -219,7 +220,7 @@ async def test_update_species_admin(api_client: AsyncClient, session: AsyncSessi
     api_client.cookies = _auth_cookies(admin.id, perms)
     create_resp = await api_client.post(
         "/v1/creatures/species",
-        json=build_species_payload(slug="mewtwo", pokedex_number=150),
+        json=build_species_payload(slug="mewtwo", tokedex_number=150),
     )
     species_id = create_resp.json()["id"]
 
@@ -242,7 +243,7 @@ async def test_delete_species_admin(api_client: AsyncClient, session: AsyncSessi
     api_client.cookies = _auth_cookies(admin.id, perms)
     create_resp = await api_client.post(
         "/v1/creatures/species",
-        json=build_species_payload(slug="mew", pokedex_number=151),
+        json=build_species_payload(slug="mew", tokedex_number=151),
     )
     species_id = create_resp.json()["id"]
 
