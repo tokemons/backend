@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
     from src.core.events.bus import EventBus
     from src.core.types.repositories import PaginatedResult
-    from src.modules.battles.engine.state import TurnResult
+    from src.modules.battles.engine.state import TurnEvent, TurnResult
     from src.modules.battles.services.session_manager import BattleSessionManager
 
 # ── Battle Start ──
@@ -382,3 +382,94 @@ async def get_battle_turns(
 
     turn_repo = BattleTurnRepository(session)
     return await turn_repo.get_turns_for_battle(battle_id)
+
+
+# ── Battle State Payload (DRY: used by WS push, reconnect, REST) ──
+
+
+async def build_battle_state_payload(
+    session: AsyncSession,
+    battle_session: BattleSession,
+    character_id: uuid.UUID,
+    entry_events: list[TurnEvent] | None = None,
+) -> dict[str, object]:
+    """Build personalized battle state payload for a participant.
+
+    Includes moves with PP for 'your' creature, hides moves for opponent.
+    """
+    from src.modules.battles.dto import BattleStateDTO, CreatureBattleViewDTO, MoveSlotDTO
+    from src.modules.creature_species.repositories import MoveRepository
+    from src.modules.player_creatures.repositories import CreatureMoveRepository
+
+    # Determine which side is "yours"
+    if character_id == battle_session.initiator_id:
+        your_state = battle_session.initiator_state
+        opp_state = battle_session.opponent_state
+    else:
+        your_state = battle_session.opponent_state
+        opp_state = battle_session.initiator_state
+
+    if your_state is None or opp_state is None:
+        msg = "Invalid battle state"
+        raise ValidationError(msg)
+
+    # Load moves for your creature
+    move_repo = CreatureMoveRepository(session)
+    creature_moves = await move_repo.get_by_creature(your_state.creature_id)
+
+    move_slots: list[MoveSlotDTO] = []
+    if creature_moves:
+        move_ids = {cm.move_id for cm in creature_moves}
+        species_move_repo = MoveRepository(session)
+        moves = await species_move_repo.get_by_ids(move_ids)
+        move_map = {m.id: m for m in moves}
+
+        for cm in creature_moves:
+            move = move_map.get(cm.move_id)
+            if move is None:
+                continue
+            move_slots.append(
+                MoveSlotDTO(
+                    move_id=cm.move_id,
+                    name=move.name,
+                    move_type=move.move_type,
+                    category=move.category,
+                    power=move.power,
+                    current_pp=cm.current_pp,
+                    max_pp=cm.max_pp,
+                )
+            )
+
+    your_creature = CreatureBattleViewDTO(
+        creature_id=your_state.creature_id,
+        species_id=your_state.species_id,
+        level=your_state.level,
+        current_hp=your_state.current_hp,
+        max_hp=your_state.max_hp,
+        types=your_state.types,
+        status_effect=your_state.status_effect.value if your_state.status_effect else None,
+        moves=move_slots,
+    )
+
+    opponent_creature = CreatureBattleViewDTO(
+        creature_id=opp_state.creature_id,
+        species_id=opp_state.species_id,
+        level=opp_state.level,
+        current_hp=opp_state.current_hp,
+        max_hp=opp_state.max_hp,
+        types=opp_state.types,
+        status_effect=opp_state.status_effect.value if opp_state.status_effect else None,
+        moves=None,
+    )
+
+    state_dto = BattleStateDTO(
+        battle_id=battle_session.battle_id,
+        status=BattleStatus.ACTIVE,
+        battle_type=battle_session.battle_type,
+        weather=battle_session.weather.value,
+        turn_number=battle_session.turn_number,
+        your_creature=your_creature,
+        opponent_creature=opponent_creature,
+        entry_events=[e.to_dict() for e in entry_events] if entry_events else None,
+    )
+    return state_dto.model_dump(mode="json")

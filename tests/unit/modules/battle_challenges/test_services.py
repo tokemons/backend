@@ -231,10 +231,16 @@ class TestAcceptApplicant:
             patch(_PATCH_CHALLENGE_REPO, return_value=challenge_repo),
             patch(_PATCH_APPLICANT_REPO, return_value=applicant_repo),
         ):
-            _result_dto, declined = await accept_applicant(session, challenge_id, applicant_entry_id, challenger_id)
+            _result_dto, accepted_uid, declined = await accept_applicant(
+                session,
+                challenge_id,
+                applicant_entry_id,
+                challenger_id,
+            )
 
         assert challenge.status == ChallengeStatus.FIGHTING
         assert applicant.status == ApplicantStatus.ACCEPTED
+        assert accepted_uid == applicant_user_id
         assert len(declined) == 1
 
     async def test_non_challenger(self) -> None:

@@ -14,6 +14,7 @@ from src.modules.battles.dto import (
     BattleListDTO,
     BattleReadDTO,
     BattleStartRequestDTO,
+    BattleStateDTO,
     BattleTurnReadDTO,
     EscapeResultDTO,
     SubmitActionDTO,
@@ -114,6 +115,28 @@ async def attempt_run(
     if success:
         await session.commit()
     return EscapeResultDTO(success=success, escape_chance=escape_chance)
+
+
+@router.get("/{battle_id}/state")
+async def get_battle_state(
+    battle_id: uuid.UUID,
+    user: FromDishka[User],
+    session: FromDishka[AsyncSession],
+) -> BattleStateDTO:
+    from src.core.exceptions import NotFoundError  # noqa: PLC0415
+
+    character = await get_character_for_user(session, user)
+    battle_session = battle_session_manager.get_session(battle_id)
+    if battle_session is None:
+        msg = "No active battle session found"
+        raise NotFoundError(msg)
+
+    if character.id not in (battle_session.initiator_id, battle_session.opponent_id):
+        msg = "Battle not found"
+        raise NotFoundError(msg)
+
+    payload = await battle_service.build_battle_state_payload(session, battle_session, character.id)
+    return BattleStateDTO.model_validate(payload)
 
 
 @router.get("/{battle_id}")

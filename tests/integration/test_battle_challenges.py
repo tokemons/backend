@@ -7,6 +7,10 @@ from fastapi import status
 from src.modules.auth.models import User
 from src.modules.battle_challenges.constants import ChallengeStatus
 from src.modules.battle_challenges.models import BattleChallenge, BattleChallengeApplicant
+from src.modules.characters.models import PlayerCharacter
+from src.modules.creature_species.constants import CreatureType
+from src.modules.creature_species.models import CreatureSpecies
+from src.modules.player_creatures.models import PartySlot, PlayerCreature
 from tests.integration.conftest import create_jwt_service
 
 if TYPE_CHECKING:
@@ -25,6 +29,71 @@ async def _create_user(session: AsyncSession, *, telegram_id: int | None = None)
     session.add(user)
     await session.flush()
     return user
+
+
+async def _create_user_with_creature(
+    session: "AsyncSession",
+) -> tuple[User, PlayerCharacter, PlayerCreature]:
+    """Create a user with public_key, character, species, creature and party slot 0."""
+    public_key = uuid.uuid4().hex[:64]
+    user = User(id=uuid.uuid4(), public_key=public_key, wallet_addresses=[])
+    session.add(user)
+    await session.flush()
+
+    char = PlayerCharacter(
+        id=uuid.uuid4(),
+        user_id=public_key,
+        display_name=f"hero-{uuid.uuid4().hex[:8]}",
+    )
+    session.add(char)
+    await session.flush()
+
+    species = CreatureSpecies(
+        id=uuid.uuid4(),
+        slug=f"species-{uuid.uuid4().hex[:8]}",
+        name="TestSpecies",
+        tokedex_number=hash(uuid.uuid4()) % 9000 + 1000,
+        base_hp=45,
+        base_attack=49,
+        base_defense=49,
+        base_special_attack=65,
+        base_special_defense=65,
+        base_speed=45,
+        base_experience_yield=64,
+        primary_type=CreatureType.GRASS,
+    )
+    session.add(species)
+    await session.flush()
+
+    creature = PlayerCreature(
+        id=uuid.uuid4(),
+        owner_character_id=char.id,
+        species_id=species.id,
+        level=5,
+        experience=0,
+        nature="hardy",
+        iv_hp=15,
+        iv_attack=15,
+        iv_defense=15,
+        iv_special_attack=15,
+        iv_special_defense=15,
+        iv_speed=15,
+        current_hp=20,
+        max_hp=20,
+        attack=12,
+        defense=12,
+        special_attack=14,
+        special_defense=14,
+        speed=12,
+    )
+    session.add(creature)
+    await session.flush()
+
+    slot = PartySlot(id=uuid.uuid4(), character_id=char.id, creature_id=creature.id, slot=0)
+    session.add(slot)
+    await session.flush()
+
+    return user, char, creature
 
 
 async def _create_challenge(
@@ -110,8 +179,8 @@ class TestGetChallengeDetail:
 
 class TestAcceptApplicant:
     async def test_happy_path(self, api_client: AsyncClient, session: AsyncSession) -> None:
-        challenger = await _create_user(session)
-        applicant_user = await _create_user(session)
+        challenger, _, _ = await _create_user_with_creature(session)
+        applicant_user, _, _ = await _create_user_with_creature(session)
         challenge = await _create_challenge(session, challenger.id)
         applicant = await _create_applicant(session, challenge.id, applicant_user.id)
         cookies = _auth_cookies(challenger.id, [])
@@ -123,6 +192,7 @@ class TestAcceptApplicant:
         assert resp.status_code == status.HTTP_200_OK
         data = resp.json()
         assert data["status"] == ChallengeStatus.FIGHTING
+        assert data["battle_id"] is not None
 
     async def test_non_challenger(self, api_client: AsyncClient, session: AsyncSession) -> None:
         challenger = await _create_user(session)

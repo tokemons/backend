@@ -57,11 +57,31 @@ async def accept_challenge_applicant(
     session: FromDishka[AsyncSession],
     request: Request,
 ) -> BattleChallengeReadDTO:
-    challenge_dto, declined_user_ids = await accept_applicant(session, challenge_id, applicant_id, user.id)
+    from src.modules.battle_challenges.services import create_battle_from_challenge
+    from src.modules.battles.services.session_manager import battle_session_manager
+
+    challenge_dto, accepted_user_id, declined_user_ids = await accept_applicant(
+        session,
+        challenge_id,
+        applicant_id,
+        user.id,
+    )
+
+    # Create battle from challenge
+    battle_result, initiator_char_id, opponent_char_id = await create_battle_from_challenge(
+        session,
+        challenge_dto,
+        accepted_user_id,
+        user,
+        battle_session_manager,
+    )
+    challenge_dto.battle_id = battle_result.battle.id
+
     await session.commit()
 
-    # Fire-and-forget bot notifications
-    _send_accept_notifications(request, challenge_dto, applicant_id, declined_user_ids)
+    # Fire-and-forget: WS push battle.start + bot notifications
+    _send_battle_start_notification(session, battle_result, initiator_char_id, opponent_char_id)
+    _send_accept_notifications(request, challenge_dto, accepted_user_id, declined_user_ids)
 
     return challenge_dto
 
@@ -112,3 +132,28 @@ def _send_accept_notifications(
             logger.exception("Failed to send battle challenge notifications")
 
     asyncio.create_task(_notify())  # noqa: RUF006
+
+
+def _send_battle_start_notification(
+    session: AsyncSession,
+    battle_result: object,
+    initiator_char_id: uuid.UUID,
+    opponent_char_id: uuid.UUID,
+) -> None:
+    """Fire-and-forget: send battle.start WS push to both players."""
+    import asyncio
+
+    async def _push() -> None:
+        try:
+            from src.modules.battles import ws_handler as battle_ws_handler
+
+            await battle_ws_handler.send_battle_start(
+                battle_result,  # type: ignore[arg-type]
+                initiator_char_id,
+                opponent_char_id,
+                session,
+            )
+        except Exception:
+            logger.exception("Failed to send battle.start WS notification")
+
+    asyncio.create_task(_push())  # noqa: RUF006

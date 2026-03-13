@@ -38,6 +38,11 @@ sequenceDiagram
         CM->>CM: Close old connection (4009)
     end
 
+    alt Character in active battle (reconnect)
+        WS->>WS: build_battle_state_payload()
+        WS-->>C: battle.start (current state)
+    end
+
     loop Message Loop
         C->>WS: {"type": "battle.action", "payload": {...}}
         WS->>WS: Parse message envelope
@@ -140,6 +145,19 @@ class ConnectionManager:
 }
 ```
 
+## Reconnect
+
+On WS connect, the server checks if the authenticated character has an active battle in `BattleSessionManager`. If so, it immediately sends the current `battle.start` payload — same structure as the initial push. This handles page refreshes, network drops, and app restarts.
+
+```
+connect → authenticate → connection_manager.connect()
+  → if battle_session_manager.is_in_battle(character_id):
+      → build_battle_state_payload(session, battle_session, character_id)
+      → send WSResponse(type="battle.start", payload=...)
+```
+
+REST fallback: `GET /v1/battles/{battle_id}/state` returns the same payload for clients that lost WS state entirely.
+
 ## Message Type Catalog
 
 ### Battle Messages
@@ -156,11 +174,103 @@ class ConnectionManager:
 
 | Type | Payload | Description |
 |------|---------|-------------|
-| `battle.start` | `{battle_id, opponent, your_creature, opponent_creature, weather}` | Battle initiated |
-| `battle.turn_result` | `{turn_number, events[], your_creature_state, opponent_creature_state}` | Turn resolved |
-| `battle.end` | `{winner_id, rewards, exp_gained}` | Battle finished |
-| `battle.waiting` | `{waiting_for}` | Waiting for opponent action |
+| `battle.start` | See payload below | Battle initiated or reconnect state |
+| `battle.turn_result` | `{turn_number, events[], battle_ended, winner_character_id?, initiator_creature, opponent_creature}` | Turn resolved |
+| `battle.end` | `{winner_character_id?, reason?}` | Battle finished |
+| `battle.waiting` | `{message}` | Waiting for opponent action |
+| `battle.opponent_ready` | `{}` | Opponent submitted their action |
+| `battle.forfeit_result` | `{battle_id, status, winner_character_id?}` | You forfeited |
+| `battle.opponent_forfeit` | `{battle_id, status, winner_character_id?}` | Opponent forfeited |
 | `battle.escape_result` | `{success, escape_chance}` | Run attempt result |
+
+### `battle.start` Payload
+
+Personalized per player — includes moves with PP for "your" creature, hides moves for opponent.
+
+```json
+{
+  "battle_id": "uuid",
+  "status": "active",
+  "battle_type": "pvp",
+  "weather": "clear",
+  "turn_number": 0,
+  "your_creature": {
+    "creature_id": "uuid",
+    "species_id": "uuid",
+    "level": 25,
+    "current_hp": 80,
+    "max_hp": 80,
+    "types": ["grass", "poison"],
+    "status_effect": null,
+    "moves": [
+      {
+        "move_id": "uuid",
+        "name": "Vine Whip",
+        "move_type": "grass",
+        "category": "physical",
+        "power": 45,
+        "current_pp": 25,
+        "max_pp": 25
+      }
+    ]
+  },
+  "opponent_creature": {
+    "creature_id": "uuid",
+    "species_id": "uuid",
+    "level": 23,
+    "current_hp": 70,
+    "max_hp": 70,
+    "types": ["fire"],
+    "status_effect": null,
+    "moves": null
+  },
+  "entry_events": [{"event_type": "ability_trigger", "...": "..."}]
+}
+```
+
+Built by `build_battle_state_payload()` in `battle_service.py` — single source of truth used in three places:
+1. WS push after challenge accept (initial `battle.start`)
+2. WS reconnect on connect
+3. REST `GET /battles/{id}/state`
+
+### `battle.turn_result` Payload
+
+Includes creature HP and status after resolution:
+
+```json
+{
+  "turn_number": 3,
+  "events": [{"event_type": "damage", "...": "..."}],
+  "battle_ended": false,
+  "winner_character_id": null,
+  "initiator_creature": {
+    "current_hp": 45,
+    "max_hp": 80,
+    "status_effect": "poison"
+  },
+  "opponent_creature": {
+    "current_hp": 30,
+    "max_hp": 70,
+    "status_effect": null
+  }
+}
+```
+
+Both players receive the same payload — the client maps initiator/opponent using info from the initial `battle.start`.
+
+## Turn Timer
+
+60-second `asyncio.Task` per active battle. Managed by `TurnTimerManager` (initialized in app lifespan).
+
+| Trigger | Action |
+|---------|--------|
+| Battle created | `timer.start(battle_id)` |
+| Turn resolved (not ended) | `timer.start(battle_id)` (restart) |
+| Battle ended / forfeit | `timer.cancel(battle_id)` |
+| Timeout fires | Auto-forfeit the player who didn't submit → `battle.end` to both |
+| App shutdown | `timer.cancel_all()` |
+
+The timeout callback runs in its own DI scope (closed over container + event_bus at lifespan init) and commits independently.
 
 ### Trade Messages
 

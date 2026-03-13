@@ -70,6 +70,27 @@ async def _route_message(
             await websocket.send_text(error_msg.model_dump_json())
 
 
+async def _send_reconnect_battle_state(
+    character_id: UUID,
+    websocket: WebSocket,
+    container: AsyncContainer,
+) -> None:
+    """Send current battle state on WS reconnect."""
+    try:
+        battle_session = battle_session_manager.get_session_for_character(character_id)
+        if battle_session is None:
+            return
+        async with container() as scope:
+            from src.modules.battles.services import battle_service  # noqa: PLC0415
+
+            session = await scope.get(AsyncSession)
+            payload = await battle_service.build_battle_state_payload(session, battle_session, character_id)
+        msg = WSResponse(type="battle.start", payload=payload)
+        await websocket.send_text(msg.model_dump_json())
+    except Exception:
+        logger.opt(exception=True).warning("Failed to send reconnect battle state to {}", character_id)
+
+
 async def _cleanup_on_disconnect(
     character_id: UUID,
     websocket: WebSocket,
@@ -111,6 +132,10 @@ async def websocket_handler(
 
     await connection_manager.connect(character_id, websocket)
     logger.info("WS connected: character {}", character_id)
+
+    # Reconnect: if player is already in a battle, send current state
+    if battle_session_manager.is_in_battle(character_id):
+        await _send_reconnect_battle_state(character_id, websocket, container)
 
     try:
         while True:

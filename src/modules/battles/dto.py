@@ -101,3 +101,38 @@ class BattleActionResponseDTO(BaseDTO):
 class EscapeResultDTO(BaseDTO):
     success: bool
     escape_chance: float
+
+
+# ── Battle State (WS push + REST fallback) ──
+
+
+class MoveSlotDTO(BaseDTO):
+    move_id: uuid.UUID
+    name: str
+    move_type: str
+    category: str
+    power: int | None
+    current_pp: int
+    max_pp: int
+
+
+class CreatureBattleViewDTO(BaseDTO):
+    creature_id: uuid.UUID
+    species_id: uuid.UUID
+    level: int
+    current_hp: int
+    max_hp: int
+    types: list[str]
+    status_effect: str | None = None
+    moves: list[MoveSlotDTO] | None = None  # None = hidden (opponent view)
+
+
+class BattleStateDTO(BaseDTO):
+    battle_id: uuid.UUID
+    status: BattleStatus
+    battle_type: BattleType
+    weather: str
+    turn_number: int
+    your_creature: CreatureBattleViewDTO
+    opponent_creature: CreatureBattleViewDTO
+    entry_events: list[dict[str, object]] | None = None

@@ -29,7 +29,8 @@ from src.core.middleware import (
 from src.modules.auth.providers import AuthProvider, RequestProvider
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Awaitable, Callable
+    from uuid import UUID
 
 
 def _get_request_id(request: Request) -> str | None:
@@ -93,16 +94,82 @@ async def generic_exception_handler(request: Request, exc: Exception) -> JSONRes
     )
 
 
+def _make_turn_timeout_handler(
+    container: object,
+    event_bus: object,
+) -> "Callable[[UUID], Awaitable[None]]":
+    """Create turn-timeout callback closed over container & event_bus."""
+
+    async def handle(battle_id: UUID) -> None:
+        from src.modules.battles.services import battle_service
+        from src.modules.battles.services.session_manager import battle_session_manager
+
+        battle_session = battle_session_manager.get_session(battle_id)
+        if battle_session is None:
+            return
+
+        # Determine who didn't submit an action
+        timed_out_id: UUID | None
+        if battle_session.initiator_action is None and battle_session.opponent_action is not None:
+            timed_out_id = battle_session.initiator_id
+        elif battle_session.opponent_action is None and battle_session.initiator_action is not None:
+            timed_out_id = battle_session.opponent_id
+        else:
+            timed_out_id = battle_session.initiator_id
+
+        if timed_out_id is None:
+            return
+
+        from src.core.ws.connection_manager import connection_manager
+        from src.core.ws.models import WSResponse
+
+        try:
+            async with container() as scope:  # type: ignore[operator]
+                from sqlalchemy.ext.asyncio import AsyncSession
+
+                session = await scope.get(AsyncSession)
+                result = await battle_service.forfeit_battle(
+                    session,
+                    battle_session_manager,
+                    event_bus,  # type: ignore[arg-type]
+                    timed_out_id,
+                )
+                await session.commit()
+
+            winner_id = result.winner_character_id
+            end_payload: dict[str, object] = {
+                "winner_character_id": str(winner_id) if winner_id else None,
+                "reason": "timeout",
+            }
+            end_msg = WSResponse(type="battle.end", payload=end_payload)
+            for char_id in (battle_session.initiator_id, battle_session.opponent_id):
+                if char_id is not None:
+                    await connection_manager.send_to(char_id, end_msg)
+        except Exception:
+            import logging
+
+            logging.getLogger(__name__).exception("Turn timeout handler failed for battle %s", battle_id)
+
+    return handle
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     import asyncio
     import contextlib
+
+    from src.modules.battles.services.turn_timer import TurnTimerManager
 
     bot = getattr(app.state, "bot", None)
     if bot is not None:
         from src.modules.bot.setup import on_startup
 
         await on_startup(bot)
+
+    # Setup turn timer
+    on_timeout = _make_turn_timeout_handler(app.state.dishka_container, app.state.event_bus)
+    turn_timer = TurnTimerManager(on_timeout=on_timeout)
+    app.state.turn_timer = turn_timer
 
     # Start background tasks
     from src.modules.battle_challenges.tasks import expire_challenges_loop
@@ -112,6 +179,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
     # Cancel background tasks
+    turn_timer.cancel_all()
     task.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await task

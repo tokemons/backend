@@ -28,6 +28,8 @@ if TYPE_CHECKING:
 
     from src.core.types.repositories import PaginatedResult
     from src.modules.auth.models import User
+    from src.modules.battles.engine.state import BattleStartResult
+    from src.modules.battles.services.session_manager import BattleSessionManager
 
 
 async def create_challenge(
@@ -114,7 +116,8 @@ async def accept_applicant(
     challenge_id: uuid.UUID,
     applicant_entry_id: uuid.UUID,
     challenger_id: uuid.UUID,
-) -> tuple[BattleChallengeReadDTO, list[uuid.UUID]]:
+) -> tuple[BattleChallengeReadDTO, uuid.UUID, list[uuid.UUID]]:
+    """Accept an applicant. Returns (challenge_dto, accepted_user_id, declined_user_ids)."""
     repo = BattleChallengeRepository(session)
     challenge = await repo.get_for_update(challenge_id)
 
@@ -147,7 +150,7 @@ async def accept_applicant(
     declined_user_ids = await applicant_repo.decline_all_except(challenge_id, applicant_entry_id)
 
     challenge_dto = BattleChallengeReadDTO.model_validate(challenge)
-    return challenge_dto, declined_user_ids
+    return challenge_dto, applicant.applicant_id, declined_user_ids
 
 
 async def cancel_challenge(
@@ -232,3 +235,58 @@ async def resolve_user_by_telegram_id(session: AsyncSession, telegram_id: int) -
     query = select(UserModel).where(UserModel.telegram_id == telegram_id)
     result = await session.execute(query)
     return result.scalar_one_or_none()
+
+
+async def create_battle_from_challenge(
+    session: AsyncSession,
+    challenge: BattleChallengeReadDTO,
+    applicant_user_id: uuid.UUID,
+    challenger_user: User,
+    battle_session_manager: BattleSessionManager,
+) -> tuple[BattleStartResult, uuid.UUID, uuid.UUID]:
+    """Create a Battle from an accepted challenge. Returns (result, initiator_char_id, opponent_char_id)."""
+    from src.modules.battles.constants import BattleType  # noqa: PLC0415
+    from src.modules.battles.services import battle_service  # noqa: PLC0415
+    from src.modules.characters.services import get_character_for_user  # noqa: PLC0415
+    from src.modules.player_creatures.repositories import PartySlotRepository  # noqa: PLC0415
+
+    # Resolve challenger → character → lead creature
+    challenger_character = await get_character_for_user(session, challenger_user)
+    party_repo = PartySlotRepository(session)
+    challenger_slot = await party_repo.get_by_slot(challenger_character.id, 0)
+    if challenger_slot is None:
+        msg = "Challenger has no creature in party"
+        raise ValidationError(msg)
+
+    # Resolve opponent → user → character → lead creature
+    opponent_user_query = select(UserModel).where(UserModel.id == applicant_user_id)
+    result = await session.execute(opponent_user_query)
+    opponent_user = result.scalar_one_or_none()
+    if opponent_user is None:
+        msg = "Opponent user not found"
+        raise NotFoundError(msg)
+
+    opponent_character = await get_character_for_user(session, opponent_user)
+    opponent_slot = await party_repo.get_by_slot(opponent_character.id, 0)
+    if opponent_slot is None:
+        msg = "Opponent has no creature in party"
+        raise ValidationError(msg)
+
+    # Start battle
+    battle_result = await battle_service.start_battle(
+        session,
+        battle_session_manager,
+        initiator_character_id=challenger_character.id,
+        initiator_creature_id=challenger_slot.creature_id,
+        opponent_creature_id=opponent_slot.creature_id,
+        battle_type=BattleType.PVP,
+        opponent_character_id=opponent_character.id,
+    )
+
+    # Link battle to challenge
+    challenge_repo = BattleChallengeRepository(session)
+    challenge_model = await challenge_repo.get_by_id(challenge.id)
+    if challenge_model is not None:
+        challenge_model.battle_id = battle_result.battle.id
+
+    return battle_result, challenger_character.id, opponent_character.id

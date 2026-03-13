@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from starlette.websockets import WebSocket
 
     from src.core.ws.models import WSMessage
+    from src.modules.battles.engine.state import BattleStartResult
 
 
 async def handle(
@@ -68,6 +69,13 @@ async def _handle_action(
         await _send_waiting(character_id, battle_session, websocket, message.request_id)
     else:
         await _send_turn_result(character_id, battle_session, result, websocket, message.request_id)
+        # Restart turn timer if battle continues, cancel if ended
+        turn_timer = getattr(websocket.app.state, "turn_timer", None)
+        if turn_timer is not None and isinstance(battle_session, BattleSession):
+            if result.battle_ended:
+                turn_timer.cancel(battle_session.battle_id)
+            else:
+                turn_timer.start(battle_session.battle_id)
 
 
 async def _handle_forfeit(
@@ -87,6 +95,11 @@ async def _handle_forfeit(
         except Exception as exc:
             await _send_error(websocket, "FORFEIT_FAILED", str(exc), message.request_id)
             return
+
+    # Cancel turn timer
+    turn_timer = getattr(websocket.app.state, "turn_timer", None)
+    if turn_timer is not None and battle_session is not None:
+        turn_timer.cancel(battle_session.battle_id)
 
     forfeit_payload: dict[str, object] = {
         "battle_id": str(result.id),
@@ -190,6 +203,27 @@ async def _send_turn_result(
         "winner_character_id": str(result.winner_character_id) if result.winner_character_id else None,
     }
 
+    # Include creature HP in turn results
+    if isinstance(battle_session, BattleSession):
+        result_payload["initiator_creature"] = {
+            "current_hp": battle_session.initiator_state.current_hp if battle_session.initiator_state else 0,
+            "max_hp": battle_session.initiator_state.max_hp if battle_session.initiator_state else 0,
+            "status_effect": (
+                battle_session.initiator_state.status_effect.value
+                if battle_session.initiator_state and battle_session.initiator_state.status_effect
+                else None
+            ),
+        }
+        result_payload["opponent_creature"] = {
+            "current_hp": battle_session.opponent_state.current_hp if battle_session.opponent_state else 0,
+            "max_hp": battle_session.opponent_state.max_hp if battle_session.opponent_state else 0,
+            "status_effect": (
+                battle_session.opponent_state.status_effect.value
+                if battle_session.opponent_state and battle_session.opponent_state.status_effect
+                else None
+            ),
+        }
+
     turn_msg = WSResponse(
         type="battle.turn_result",
         payload=result_payload,
@@ -231,3 +265,30 @@ async def _send_error(
         await websocket.send_text(msg.model_dump_json())
     except Exception:
         logger.opt(exception=True).debug("Failed to send WS error message")
+
+
+async def send_battle_start(
+    battle_result: BattleStartResult,
+    initiator_char_id: UUID,
+    opponent_char_id: UUID,
+    session: AsyncSession,
+) -> None:
+    """Send personalized battle.start WS messages to both participants."""
+
+    bs = battle_session_manager.get_session(battle_result.battle.id)
+    if bs is None:
+        return
+
+    for char_id in (initiator_char_id, opponent_char_id):
+        if not connection_manager.is_connected(char_id):
+            continue
+        payload = await battle_service.build_battle_state_payload(
+            session,
+            bs,
+            char_id,
+            entry_events=battle_result.entry_events,
+        )
+        await connection_manager.send_to(
+            char_id,
+            WSResponse(type="battle.start", payload=payload),
+        )

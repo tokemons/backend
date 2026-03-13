@@ -107,6 +107,75 @@ escape_chance = clamp(escape_chance, 0.1, 1.0)
 | US-BTL-006 | As a player, I want to attempt to run from battle with a Speed-based chance | Escape chance calculated from Speed ratio; fails if RNG check fails |
 | US-BTL-007 | As a player, I want to view my battle history | Paginated history |
 
+## PVP Challenge → Battle Flow
+
+PVP battles start through the challenge system. When a challenger accepts an applicant, a Battle is automatically created with both players' lead creatures (party slot 0).
+
+### Sequence
+
+```mermaid
+sequenceDiagram
+    participant Ch as Challenger
+    participant API as REST API
+    participant DB as PostgreSQL
+    participant SM as BattleSessionManager
+    participant WS as WebSocket
+    participant Op as Opponent
+
+    Ch->>API: POST /battle-challenges/{id}/accept/{applicant_id}
+    API->>DB: Set challenge.status = FIGHTING
+    API->>DB: Resolve both users → characters → party slot 0 → creatures
+    API->>DB: Create Battle record
+    API->>SM: Create in-memory BattleSession
+    API->>DB: Set challenge.battle_id
+    API->>DB: COMMIT
+    API-->>Ch: BattleChallengeReadDTO (with battle_id)
+
+    par Fire-and-forget notifications
+        API-->>WS: battle.start → Challenger (if connected)
+        API-->>WS: battle.start → Opponent (if connected)
+        API-->>API: Bot notifications (inline message, accepted/declined)
+    end
+
+    Note over Ch,Op: Turn timer starts (60s)
+```
+
+### Lead Creature Resolution
+
+1. `accept_applicant()` returns `(challenge_dto, accepted_user_id, declined_user_ids)`
+2. `create_battle_from_challenge()` resolves both players:
+   - User → `get_character_for_user(session, user)` → `PlayerCharacter`
+   - `PartySlotRepository.get_by_slot(character_id, 0)` → lead creature
+3. Validates both have a creature with HP > 0
+4. Calls `battle_service.start_battle()` with `BattleType.PVP`
+
+### Turn Timer
+
+60-second timer per turn. If a player doesn't submit an action in time, they auto-forfeit.
+
+| Event | Timer Action |
+|-------|-------------|
+| Battle created (accept endpoint) | `turn_timer.start(battle_id)` |
+| Turn resolved (`battle.turn_result`) | `turn_timer.start(battle_id)` (restart) |
+| Battle ended / forfeit | `turn_timer.cancel(battle_id)` |
+| App shutdown | `turn_timer.cancel_all()` |
+
+The timer callback determines who didn't submit (checks `initiator_action` / `opponent_action` on `BattleSession`), calls `forfeit_battle()`, and sends `battle.end` with `reason: "timeout"` to both players via WS.
+
+Implementation: `TurnTimerManager` in `battles/services/turn_timer.py` — uses `asyncio.Task` per battle, callback pattern (closed over DI container + event bus at lifespan init).
+
+### WS Reconnect
+
+On WebSocket connect, the server checks if the player is already in an active battle:
+
+```
+WS Connect → authenticate → connection_manager.connect()
+  → if battle_session_manager.is_in_battle(character_id):
+      → build_battle_state_payload() → send battle.start
+```
+
+This ensures a player who refreshes the page or loses connection gets the full current battle state.
+
 ## API Endpoints
 
 ### WebSocket
@@ -120,6 +189,7 @@ escape_chance = clamp(escape_chance, 0.1, 1.0)
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | GET | `/v1/battles/{battle_id}` | Required | Get battle details |
+| GET | `/v1/battles/{battle_id}/state` | Required | Get current battle state (active battles only, reconnect fallback) |
 | GET | `/v1/battles/history` | Required | Get battle history (paginated) |
 | GET | `/v1/battles/{battle_id}/turns` | Required | Get all turns for a battle |
 
