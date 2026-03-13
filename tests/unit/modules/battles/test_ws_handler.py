@@ -32,7 +32,7 @@ class TestHandleRouting:
         char_id = uuid.uuid4()
         message = WSMessage(
             type="battle.action",
-            payload={"action": "attack", "move_power": 80, "move_type": "fire", "move_category": "physical"},
+            payload={"action": "attack"},
         )
         ws = AsyncMock()
         container = _make_container_mock(AsyncMock())
@@ -78,7 +78,7 @@ class TestHandleAction:
         char_id = uuid.uuid4()
         message = WSMessage(
             type="battle.action",
-            payload={"action": "attack", "move_power": 80, "move_type": "fire", "move_category": "physical"},
+            payload={"action": "attack"},
             request_id="req-1",
         )
         ws = AsyncMock()
@@ -108,7 +108,7 @@ class TestHandleAction:
         char_id = uuid.uuid4()
         message = WSMessage(
             type="battle.action",
-            payload={"action": "attack", "move_power": 80, "move_type": "fire", "move_category": "physical"},
+            payload={"action": "attack"},
         )
         ws = AsyncMock()
         session = AsyncMock()

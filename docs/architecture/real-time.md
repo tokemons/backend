@@ -166,7 +166,7 @@ REST fallback: `GET /v1/battles/{battle_id}/state` returns the same payload for 
 
 | Type | Payload | Description |
 |------|---------|-------------|
-| `battle.action` | `{action, move_id?, switch_to_creature_id?, item_id?}` | Submit turn action |
+| `battle.action` | `{action, move_id?, switch_to_creature_id?, item_id?}` | Submit turn action. Server resolves move power/type/category from DB, validates creature knows the move, and decrements PP |
 | `battle.forfeit` | `{}` | Forfeit the battle |
 | `battle.run` | `{}` | Attempt to run from wild battle |
 
@@ -352,11 +352,15 @@ sequenceDiagram
     participant P2 as Player 2
     participant DB as PostgreSQL
 
-    P1->>S: battle.action (attack)
-    S->>S: Store action in BattleSession
-    S-->>P2: battle.waiting (waiting for P2)
+    P1->>S: battle.action {action, move_id}
+    S->>DB: Validate creature knows move + PP > 0
+    S->>DB: Decrement PP (flush, not commit)
+    S->>S: Resolve move data (power, type, category) from DB
+    S->>S: Store TurnAction in BattleSession
+    S-->>P2: battle.opponent_ready
 
-    P2->>S: battle.action (attack)
+    P2->>S: battle.action {action, move_id}
+    S->>DB: Validate + resolve move (same as above)
     S->>S: Both actions received
 
     S->>S: Determine turn order (Speed)
@@ -415,11 +419,13 @@ Each WebSocket message that requires DB access creates a new `AsyncSession`. See
 ```python
 async def handle_battle_action(character_id: UUID, message: WSMessage) -> None:
     async with db_session_maker() as session:
-        battle_service = BattleService(session)
-        result = await battle_service.submit_action(character_id, message.payload)
+        # submit_action resolves move from DB (validates creature knows move, checks PP,
+        # decrements PP via flush). Returns None if waiting for opponent.
+        result = await battle_service.submit_action(session, session_manager, character_id, action_dto)
 
-        if result.turn_resolved:
-            await session.commit()
+        if result is not None:
+            await session.commit()  # PP decrement + turn persistence committed together
+        # If result is None (waiting for opponent), session closes without commit → PP flush rolled back
 
     # Send results via WebSocket (outside transaction)
     await send_turn_result(result)

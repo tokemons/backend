@@ -187,7 +187,7 @@ Tracks each unlock event for a creature's moves. When a move is learned (equippe
 | ID | Rule |
 |----|------|
 | BR-ABL-026 | On evolution: equipped moves are preserved; the new species' learnset determines future unlocks |
-| BR-ABL-027 | In battle: creature_moves are loaded for TurnAction (power, type, category) |
+| BR-ABL-027 | In battle: server resolves move data from DB on action submit — `CreatureMoveRepository` validates creature knows the move + PP > 0, `MoveRepository` loads power/type/category for TurnAction. Client sends only `move_id` |
 | BR-ABL-028 | Breeding: offspring gets egg-moves as unlocked if the move is in the offspring species' learnset (learn_method=egg) and at least one parent has the move equipped |
 | BR-ABL-029 | Available moves endpoint returns creature_unlocked_moves records where status=unlocked |
 

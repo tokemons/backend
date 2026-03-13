@@ -19,6 +19,8 @@ from src.modules.battles.engine.state import BattleSession, BattleStartResult, T
 from src.modules.battles.engine.turn_resolver import calculate_escape_chance, resolve_turn
 from src.modules.battles.repositories import BattleRepository, BattleTurnRepository
 from src.modules.battles.services.creature_loader import load_player_creature_state, load_wild_creature_state
+from src.modules.creature_species.repositories import MoveRepository
+from src.modules.player_creatures.repositories import CreatureMoveRepository
 
 if TYPE_CHECKING:
     import uuid
@@ -116,6 +118,67 @@ def _generate_wild_action() -> TurnAction:
     )
 
 
+async def _resolve_move_action(
+    session: AsyncSession,
+    creature_id: uuid.UUID,
+    action_dto: SubmitActionDTO,
+) -> TurnAction:
+    """Resolve a player action into a TurnAction, loading move data from DB."""
+    if action_dto.action != "attack" or action_dto.move_id is None:
+        return TurnAction(action=BattleAction(action_dto.action))
+
+    move_id = action_dto.move_id
+
+    # Verify creature knows this move and has PP
+    creature_move_repo = CreatureMoveRepository(session)
+    creature_move = await creature_move_repo.get_by_creature_and_move(creature_id, move_id)
+    if creature_move is None:
+        msg = "Creature does not know this move"
+        raise ValidationError(msg)
+
+    if creature_move.current_pp <= 0:
+        msg = "Move has no PP remaining"
+        raise ValidationError(msg)
+
+    # Decrement PP (flushed in transaction; rolled back if turn doesn't complete)
+    creature_move.current_pp -= 1
+    await session.flush()
+
+    # Load move template for power/type/category
+    move_repo = MoveRepository(session)
+    move = await move_repo.get_by_id(move_id)
+    if move is None:
+        msg = "Move not found"
+        raise ValidationError(msg)
+
+    return TurnAction(
+        action=BattleAction.ATTACK,
+        move_id=move.id,
+        move_power=move.power,
+        move_type=move.move_type.value,
+        move_category=move.category.value,
+    )
+
+
+def _get_creature_id_for_participant(
+    battle_session: BattleSession,
+    character_id: uuid.UUID,
+) -> uuid.UUID:
+    """Get the creature_id for a battle participant."""
+    if character_id == battle_session.initiator_id:
+        if battle_session.initiator_state is None:
+            msg = "Invalid battle state"
+            raise ValidationError(msg)
+        return battle_session.initiator_state.creature_id
+    if character_id == battle_session.opponent_id:
+        if battle_session.opponent_state is None:
+            msg = "Invalid battle state"
+            raise ValidationError(msg)
+        return battle_session.opponent_state.creature_id
+    msg = "Character is not a participant in this battle"
+    raise NotFoundError(msg)
+
+
 async def submit_action(
     session: AsyncSession,
     session_manager: BattleSessionManager,
@@ -128,22 +191,14 @@ async def submit_action(
         msg = "No active battle found"
         raise NotFoundError(msg)
 
-    turn_action = TurnAction(
-        action=BattleAction(action_dto.action),
-        move_id=action_dto.move_id,
-        move_power=action_dto.move_power,
-        move_type=action_dto.move_type,
-        move_category=action_dto.move_category,
-    )
+    creature_id = _get_creature_id_for_participant(battle_session, character_id)
+    turn_action = await _resolve_move_action(session, creature_id, action_dto)
 
     # Store action for the correct side
     if character_id == battle_session.initiator_id:
         battle_session.initiator_action = turn_action
-    elif character_id == battle_session.opponent_id:
-        battle_session.opponent_action = turn_action
     else:
-        msg = "Character is not a participant in this battle"
-        raise NotFoundError(msg)
+        battle_session.opponent_action = turn_action
 
     # Auto-generate opponent action for wild/pve
     if battle_session.battle_type in (BattleType.WILD, BattleType.PVE) and battle_session.opponent_action is None:
@@ -398,8 +453,6 @@ async def build_battle_state_payload(
     Includes moves with PP for 'your' creature, hides moves for opponent.
     """
     from src.modules.battles.dto import BattleStateDTO, CreatureBattleViewDTO, MoveSlotDTO
-    from src.modules.creature_species.repositories import MoveRepository
-    from src.modules.player_creatures.repositories import CreatureMoveRepository
 
     # Determine which side is "yours"
     if character_id == battle_session.initiator_id:

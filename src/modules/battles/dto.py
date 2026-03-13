@@ -68,9 +68,6 @@ class BattleTurnReadDTO(BaseDTO):
 class SubmitActionDTO(BaseDTO):
     action: str
     move_id: uuid.UUID | None = None
-    move_power: int | None = None
-    move_type: str | None = None
-    move_category: str | None = None
 
 
 class BattleStartRequestDTO(BaseDTO):

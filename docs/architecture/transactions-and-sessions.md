@@ -146,11 +146,13 @@ WebSocket connections are long-lived. Each message that touches the database get
 ```python
 async def handle_battle_action(character_id: UUID, message: WSMessage) -> None:
     async with db_session_maker() as session:
-        battle_service = BattleService(session)
-        result = await battle_service.submit_action(character_id, message.payload)
+        # submit_action resolves move from DB (validates creature knows move, checks PP > 0,
+        # decrements PP via flush). Returns None if waiting for opponent.
+        result = await battle_service.submit_action(session, session_manager, character_id, action_dto)
 
-        if result.turn_resolved:
-            await session.commit()
+        if result is not None:
+            await session.commit()  # PP decrement + turn persistence committed together
+        # If result is None, session closes without commit → PP flush rolled back
 
     # Send results via WebSocket (outside transaction)
     await connection_manager.send_to(character_id, result.to_dict())

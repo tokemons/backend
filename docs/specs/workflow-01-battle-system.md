@@ -80,6 +80,9 @@ Turn-based PVP/PVE combat with type effectiveness, weather, status effects, held
 | BR-BTL-019 | Escape chance based on Speed: `escape_chance = (player_speed * 128 / opponent_speed + 30 * escape_attempts) / 256`; clamped to [0.1, 1.0]; each failed attempt increases chance; runner loses 10% XP on successful escape, counts as loss |
 | BR-BTL-020 | Weather speed abilities: Swift Swim (rain 2x), Chlorophyll (sun 2x), Sand Rush (sandstorm 2x), Slush Rush (hail 2x) |
 | BR-BTL-021 | Stat stages: -6 to +6, multipliers from 2/8 to 8/2 |
+| BR-BTL-022 | Server-side move resolution: client sends only `action` + `move_id`; server loads move `power`, `type`, `category` from DB via `MoveRepository` |
+| BR-BTL-023 | Server validates creature knows the submitted move via `CreatureMoveRepository.get_by_creature_and_move()` before resolving |
+| BR-BTL-024 | PP is decremented (`current_pp -= 1`) on move submission; a move with `current_pp == 0` cannot be used (→ ValidationError). PP flush is rolled back if the turn doesn't complete (e.g. waiting for opponent) |
 
 ### Escape Formula
 

@@ -135,7 +135,8 @@ class TestGetMyChallenge:
         user = await _create_user(session)
         cookies = _auth_cookies(user.id, [])
 
-        resp = await api_client.get("/v1/battle-challenges/my", cookies=cookies)
+        api_client.cookies.update(cookies)
+        resp = await api_client.get("/v1/battle-challenges/my")
         assert resp.status_code == status.HTTP_200_OK
         data = resp.json()
         assert data["items"] == []
@@ -146,7 +147,8 @@ class TestGetMyChallenge:
         await _create_challenge(session, user.id)
         cookies = _auth_cookies(user.id, [])
 
-        resp = await api_client.get("/v1/battle-challenges/my", cookies=cookies)
+        api_client.cookies.update(cookies)
+        resp = await api_client.get("/v1/battle-challenges/my")
         assert resp.status_code == status.HTTP_200_OK
         data = resp.json()
         assert data["total"] == 1
@@ -161,7 +163,8 @@ class TestGetChallengeDetail:
         await _create_applicant(session, challenge.id, applicant_user.id)
         cookies = _auth_cookies(user.id, [])
 
-        resp = await api_client.get(f"/v1/battle-challenges/{challenge.id}", cookies=cookies)
+        api_client.cookies.update(cookies)
+        resp = await api_client.get(f"/v1/battle-challenges/{challenge.id}")
         assert resp.status_code == status.HTTP_200_OK
         data = resp.json()
         assert data["id"] == str(challenge.id)
@@ -173,7 +176,8 @@ class TestGetChallengeDetail:
         challenge = await _create_challenge(session, owner.id)
         cookies = _auth_cookies(other.id, [])
 
-        resp = await api_client.get(f"/v1/battle-challenges/{challenge.id}", cookies=cookies)
+        api_client.cookies.update(cookies)
+        resp = await api_client.get(f"/v1/battle-challenges/{challenge.id}")
         assert resp.status_code == status.HTTP_404_NOT_FOUND
 
 
@@ -185,9 +189,9 @@ class TestAcceptApplicant:
         applicant = await _create_applicant(session, challenge.id, applicant_user.id)
         cookies = _auth_cookies(challenger.id, [])
 
+        api_client.cookies.update(cookies)
         resp = await api_client.post(
             f"/v1/battle-challenges/{challenge.id}/accept/{applicant.id}",
-            cookies=cookies,
         )
         assert resp.status_code == status.HTTP_200_OK
         data = resp.json()
@@ -201,9 +205,9 @@ class TestAcceptApplicant:
         applicant = await _create_applicant(session, challenge.id, other.id)
         cookies = _auth_cookies(other.id, [])
 
+        api_client.cookies.update(cookies)
         resp = await api_client.post(
             f"/v1/battle-challenges/{challenge.id}/accept/{applicant.id}",
-            cookies=cookies,
         )
         assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
@@ -214,7 +218,8 @@ class TestCancelChallenge:
         challenge = await _create_challenge(session, user.id)
         cookies = _auth_cookies(user.id, [])
 
-        resp = await api_client.post(f"/v1/battle-challenges/{challenge.id}/cancel", cookies=cookies)
+        api_client.cookies.update(cookies)
+        resp = await api_client.post(f"/v1/battle-challenges/{challenge.id}/cancel")
         assert resp.status_code == status.HTTP_200_OK
         assert resp.json()["detail"] == "Challenge cancelled"
 
@@ -224,5 +229,6 @@ class TestCancelChallenge:
         challenge = await _create_challenge(session, owner.id)
         cookies = _auth_cookies(other.id, [])
 
-        resp = await api_client.post(f"/v1/battle-challenges/{challenge.id}/cancel", cookies=cookies)
+        api_client.cookies.update(cookies)
+        resp = await api_client.post(f"/v1/battle-challenges/{challenge.id}/cancel")
         assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY

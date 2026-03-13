@@ -24,6 +24,7 @@ _PATCH_RESOLVE_TURN = "src.modules.battles.services.battle_service.resolve_turn"
 _PATCH_APPLY_ENTRY = "src.modules.battles.services.battle_service.apply_on_entry_ability"
 _PATCH_END_BATTLE = "src.modules.battles.services.battle_service._end_battle"
 _PATCH_GET_DETAILS = "src.modules.battles.services.battle_service.get_battle_details"
+_PATCH_RESOLVE_MOVE = "src.modules.battles.services.battle_service._resolve_move_action"
 
 
 def _make_battle_read_dto(**kwargs: Any) -> BattleReadDTO:
@@ -218,7 +219,7 @@ class TestSubmitAction:
         session = AsyncMock()
         manager = BattleSessionManager()
 
-        dto = SubmitActionDTO(action="attack", move_power=80, move_type="fire", move_category="physical")
+        dto = SubmitActionDTO(action="attack", move_id=uuid.uuid4())
 
         with pytest.raises(NotFoundError, match="No active battle found"):
             await battle_service.submit_action(session, manager, uuid.uuid4(), dto)
@@ -236,8 +237,11 @@ class TestSubmitAction:
         )
         manager.create_session(bs)
 
-        dto = SubmitActionDTO(action="attack", move_power=80, move_type="fire", move_category="physical")
-        result = await battle_service.submit_action(session, manager, initiator_id, dto)
+        dto = SubmitActionDTO(action="attack", move_id=uuid.uuid4())
+        resolved_action = build_turn_action()
+
+        with patch(_PATCH_RESOLVE_MOVE, return_value=resolved_action):
+            result = await battle_service.submit_action(session, manager, initiator_id, dto)
 
         assert result is None
         assert bs.initiator_action is not None
@@ -256,8 +260,11 @@ class TestSubmitAction:
         )
         manager.create_session(bs)
 
-        dto = SubmitActionDTO(action="attack", move_power=60, move_type="water", move_category="special")
-        result = await battle_service.submit_action(session, manager, opponent_id, dto)
+        dto = SubmitActionDTO(action="attack", move_id=uuid.uuid4())
+        resolved_action = build_turn_action()
+
+        with patch(_PATCH_RESOLVE_MOVE, return_value=resolved_action):
+            result = await battle_service.submit_action(session, manager, opponent_id, dto)
 
         assert result is None
         assert bs.opponent_action is not None
@@ -276,14 +283,16 @@ class TestSubmitAction:
         )
         manager.create_session(bs)
 
-        dto = SubmitActionDTO(action="attack", move_power=80, move_type="fire", move_category="physical")
+        dto = SubmitActionDTO(action="attack", move_id=uuid.uuid4())
         turn_result = TurnResult(events=[], battle_ended=False)
+        resolved_action = build_turn_action()
 
         battle_repo = AsyncMock()
         battle_repo.get_by_id.return_value = _make_battle_model(id=battle_id)
         turn_repo = AsyncMock()
 
         with (
+            patch(_PATCH_RESOLVE_MOVE, return_value=resolved_action),
             patch(_PATCH_BATTLE_REPO, return_value=battle_repo),
             patch(_PATCH_TURN_REPO, return_value=turn_repo),
             patch(_PATCH_RESOLVE_TURN, return_value=turn_result),
@@ -310,14 +319,16 @@ class TestSubmitAction:
         bs.opponent_action = build_turn_action()
         manager.create_session(bs)
 
-        dto = SubmitActionDTO(action="attack", move_power=80, move_type="fire", move_category="physical")
+        dto = SubmitActionDTO(action="attack", move_id=uuid.uuid4())
         turn_result = TurnResult(events=[], battle_ended=False)
+        resolved_action = build_turn_action()
 
         battle_repo = AsyncMock()
         battle_repo.get_by_id.return_value = _make_battle_model(id=battle_id)
         turn_repo = AsyncMock()
 
         with (
+            patch(_PATCH_RESOLVE_MOVE, return_value=resolved_action),
             patch(_PATCH_BATTLE_REPO, return_value=battle_repo),
             patch(_PATCH_TURN_REPO, return_value=turn_repo),
             patch(_PATCH_RESOLVE_TURN, return_value=turn_result),
@@ -340,14 +351,16 @@ class TestSubmitAction:
         )
         manager.create_session(bs)
 
-        dto = SubmitActionDTO(action="attack", move_power=200, move_type="fire", move_category="physical")
+        dto = SubmitActionDTO(action="attack", move_id=uuid.uuid4())
         turn_result = TurnResult(events=[], battle_ended=True, winner_character_id=initiator_id)
+        resolved_action = build_turn_action()
 
         battle_repo = AsyncMock()
         battle_repo.get_by_id.return_value = _make_battle_model(id=battle_id)
         turn_repo = AsyncMock()
 
         with (
+            patch(_PATCH_RESOLVE_MOVE, return_value=resolved_action),
             patch(_PATCH_BATTLE_REPO, return_value=battle_repo),
             patch(_PATCH_TURN_REPO, return_value=turn_repo),
             patch(_PATCH_RESOLVE_TURN, return_value=turn_result),
@@ -358,6 +371,134 @@ class TestSubmitAction:
         assert result is not None
         assert result.battle_ended is True
         mock_end.assert_awaited_once()
+
+    async def test_non_participant_raises(self) -> None:
+        session = AsyncMock()
+        manager = BattleSessionManager()
+
+        initiator_id = uuid.uuid4()
+        opponent_id = uuid.uuid4()
+        outsider_id = uuid.uuid4()
+        bs = build_battle_session(
+            initiator_id=initiator_id,
+            opponent_id=opponent_id,
+            battle_type=BattleType.PVP,
+        )
+        manager.create_session(bs)
+
+        dto = SubmitActionDTO(action="attack", move_id=uuid.uuid4())
+
+        with pytest.raises(NotFoundError, match="No active battle found"):
+            await battle_service.submit_action(session, manager, outsider_id, dto)
+
+
+class TestResolveMoveAction:
+    async def test_attack_resolves_move_from_db(self) -> None:
+        session = AsyncMock()
+        creature_id = uuid.uuid4()
+        move_id = uuid.uuid4()
+
+        creature_move = MagicMock()
+        creature_move.current_pp = 5
+
+        move = MagicMock()
+        move.id = move_id
+        move.power = 90
+        move.move_type.value = "fire"
+        move.category.value = "physical"
+
+        creature_move_repo = AsyncMock()
+        creature_move_repo.get_by_creature_and_move.return_value = creature_move
+        move_repo = AsyncMock()
+        move_repo.get_by_id.return_value = move
+
+        with (
+            patch(
+                "src.modules.battles.services.battle_service.CreatureMoveRepository", return_value=creature_move_repo
+            ),
+            patch("src.modules.battles.services.battle_service.MoveRepository", return_value=move_repo),
+        ):
+            dto = SubmitActionDTO(action="attack", move_id=move_id)
+            result = await battle_service._resolve_move_action(session, creature_id, dto)
+
+        assert result.action == BattleAction.ATTACK
+        assert result.move_id == move_id
+        assert result.move_power == 90
+        assert result.move_type == "fire"
+        assert result.move_category == "physical"
+        assert creature_move.current_pp == 4
+        session.flush.assert_awaited_once()
+
+    async def test_attack_creature_doesnt_know_move(self) -> None:
+        session = AsyncMock()
+        creature_id = uuid.uuid4()
+        move_id = uuid.uuid4()
+        dto = SubmitActionDTO(action="attack", move_id=move_id)
+
+        creature_move_repo = AsyncMock()
+        creature_move_repo.get_by_creature_and_move.return_value = None
+
+        with (
+            patch(
+                "src.modules.battles.services.battle_service.CreatureMoveRepository", return_value=creature_move_repo
+            ),
+            pytest.raises(ValidationError, match="Creature does not know this move"),
+        ):
+            await battle_service._resolve_move_action(session, creature_id, dto)
+
+    async def test_attack_move_no_pp(self) -> None:
+        session = AsyncMock()
+        creature_id = uuid.uuid4()
+        move_id = uuid.uuid4()
+        dto = SubmitActionDTO(action="attack", move_id=move_id)
+
+        creature_move = MagicMock()
+        creature_move.current_pp = 0
+
+        creature_move_repo = AsyncMock()
+        creature_move_repo.get_by_creature_and_move.return_value = creature_move
+
+        with (
+            patch(
+                "src.modules.battles.services.battle_service.CreatureMoveRepository", return_value=creature_move_repo
+            ),
+            pytest.raises(ValidationError, match="Move has no PP remaining"),
+        ):
+            await battle_service._resolve_move_action(session, creature_id, dto)
+
+    async def test_attack_move_not_found(self) -> None:
+        session = AsyncMock()
+        creature_id = uuid.uuid4()
+        move_id = uuid.uuid4()
+        dto = SubmitActionDTO(action="attack", move_id=move_id)
+
+        creature_move = MagicMock()
+        creature_move.current_pp = 5
+
+        creature_move_repo = AsyncMock()
+        creature_move_repo.get_by_creature_and_move.return_value = creature_move
+        move_repo = AsyncMock()
+        move_repo.get_by_id.return_value = None
+
+        with (
+            patch(
+                "src.modules.battles.services.battle_service.CreatureMoveRepository", return_value=creature_move_repo
+            ),
+            patch("src.modules.battles.services.battle_service.MoveRepository", return_value=move_repo),
+            pytest.raises(ValidationError, match="Move not found"),
+        ):
+            await battle_service._resolve_move_action(session, creature_id, dto)
+
+    async def test_non_attack_action_skips_move_resolution(self) -> None:
+        session = AsyncMock()
+        creature_id = uuid.uuid4()
+
+        dto = SubmitActionDTO(action="run")
+        result = await battle_service._resolve_move_action(session, creature_id, dto)
+
+        assert result.action == BattleAction.RUN
+        assert result.move_id is None
+        assert result.move_power is None
 
 
 # ── Forfeit Battle ──
