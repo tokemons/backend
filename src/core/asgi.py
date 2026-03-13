@@ -117,10 +117,9 @@ def _setup_bot(app: FastAPI) -> None:
     app.state.bot_dispatcher = create_dispatcher() if bot else None
 
     if bot is not None:
-        from src.core.api.routers import v1_router
         from src.modules.bot.webhook import bot_webhook_router
 
-        v1_router.include_router(bot_webhook_router)
+        app.include_router(bot_webhook_router, prefix="/v1")
 
 
 def get_app() -> FastAPI:
