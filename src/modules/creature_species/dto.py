@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import AliasChoices, Field, computed_field
+from pydantic import Field
 
 from src.core.types.dto import BaseDTO
 from src.modules.creature_species.constants import (
@@ -17,7 +17,7 @@ from src.modules.creature_species.constants import (
 class CreatureSpeciesCreateDTO(BaseDTO):
     slug: str = Field(max_length=100)
     name: str = Field(max_length=100)
-    tokedex_number: int = Field(gt=0, validation_alias=AliasChoices("tokedex_number", "pokedex_number"))
+    tokedex_number: int = Field(gt=0)
     description: str | None = None
 
     base_hp: int = Field(gt=0)
@@ -55,11 +55,6 @@ class CreatureSpeciesReadDTO(BaseDTO):
     name: str
     tokedex_number: int
     description: str | None
-
-    @computed_field  # type: ignore[prop-decorator]
-    @property
-    def pokedex_number(self) -> int:
-        return self.tokedex_number
 
     base_hp: int
     base_attack: int
@@ -292,11 +287,6 @@ class EvolutionChainNodeDTO(BaseDTO):
     is_queried: bool
     trigger: EvolutionTriggerInfoDTO | None
     evolutions: list["EvolutionChainNodeDTO"]
-
-    @computed_field  # type: ignore[prop-decorator]
-    @property
-    def pokedex_number(self) -> int:
-        return self.tokedex_number
 
 
 EvolutionChainNodeDTO.model_rebuild()

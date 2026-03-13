@@ -76,7 +76,6 @@ async def test_create_species_admin(api_client: AsyncClient, session: AsyncSessi
     assert data["slug"] == "bulbasaur"
     assert data["name"] == "Bulbasaur"
     assert data["tokedex_number"] == 1
-    assert data["pokedex_number"] == 1  # backwards compat
     assert data["primary_type"] == "grass"
     assert "id" in data
 
