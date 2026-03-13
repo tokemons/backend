@@ -46,6 +46,13 @@ class CreatureSpeciesRepository(
         result = await self._session.execute(query)
         return result.scalar_one_or_none()
 
+    async def get_by_ids(self, ids: "set[uuid.UUID]") -> list[CreatureSpecies]:
+        if not ids:
+            return []
+        query = select(CreatureSpecies).where(CreatureSpecies.id.in_(ids))
+        result = await self._session.execute(query)
+        return list(result.scalars().all())
+
 
 class AbilityRepository(
     BaseRepository[Ability, AbilityCreateDTO, AbilityReadDTO],

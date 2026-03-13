@@ -34,3 +34,13 @@ class EvolutionTriggerRepository(
         )
         result = await self._session.execute(query)
         return result.scalar_one_or_none()
+
+    async def get_triggers_to_species(self, species_id: "uuid.UUID") -> list[EvolutionTrigger]:
+        query = select(EvolutionTrigger).where(EvolutionTrigger.to_species_id == species_id)
+        result = await self._session.execute(query)
+        return list(result.scalars().all())
+
+    async def get_triggers_by_species_ids(self, species_ids: "set[uuid.UUID]") -> list[EvolutionTrigger]:
+        query = select(EvolutionTrigger).where(EvolutionTrigger.from_species_id.in_(species_ids))
+        result = await self._session.execute(query)
+        return list(result.scalars().all())

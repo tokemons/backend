@@ -258,3 +258,31 @@ class SpeciesLearnsetReadDTO(BaseDTO):
     move_id: uuid.UUID
     learn_method: str
     level_required: int | None
+
+
+# ── Evolution Chain DTOs ────────────────────────────────
+
+
+class EvolutionTriggerInfoDTO(BaseDTO):
+    trigger_type: str
+    trigger_value: int | None
+    trigger_item_slug: str | None
+    time_period: str | None
+
+
+class EvolutionChainNodeDTO(BaseDTO):
+    species_id: uuid.UUID
+    name: str
+    slug: str
+    pokedex_number: int
+    sprite_front: str | None
+    is_queried: bool
+    trigger: EvolutionTriggerInfoDTO | None
+    evolutions: list["EvolutionChainNodeDTO"]
+
+
+EvolutionChainNodeDTO.model_rebuild()
+
+
+class EvolutionChainDTO(BaseDTO):
+    root: EvolutionChainNodeDTO

@@ -1,3 +1,4 @@
+from collections import defaultdict
 from math import floor
 from typing import TYPE_CHECKING
 
@@ -12,6 +13,9 @@ from src.modules.creature_species.dto import (
     CreatureSpeciesCreateDTO,
     CreatureSpeciesReadDTO,
     CreatureSpeciesUpdateDTO,
+    EvolutionChainDTO,
+    EvolutionChainNodeDTO,
+    EvolutionTriggerInfoDTO,
     MoveCreateDTO,
     MoveReadDTO,
     MoveUpdateDTO,
@@ -34,6 +38,9 @@ if TYPE_CHECKING:
     import uuid
 
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from src.modules.creature_species.models import CreatureSpecies
+    from src.modules.evolution.models import EvolutionTrigger
 
 
 class StatCalculator:
@@ -378,3 +385,91 @@ async def remove_learnset_entry(
         msg = "Learnset entry not found"
         raise NotFoundError(msg)
     await learnset_repo.delete(instance)
+
+
+# ── Evolution Chain ─────────────────────────────────────
+
+MAX_CHAIN_DEPTH = 10
+
+
+def _build_chain_node(
+    sid: "uuid.UUID",
+    trigger: "EvolutionTrigger | None",
+    forward_map: "dict[uuid.UUID, list[tuple[uuid.UUID, EvolutionTrigger]]]",
+    species_map: "dict[uuid.UUID, CreatureSpecies]",
+    queried_id: "uuid.UUID",
+) -> EvolutionChainNodeDTO:
+    sp = species_map[sid]
+    trigger_info: EvolutionTriggerInfoDTO | None = None
+    if trigger is not None:
+        trigger_info = EvolutionTriggerInfoDTO(
+            trigger_type=str(trigger.trigger_type),
+            trigger_value=trigger.trigger_value,
+            trigger_item_slug=trigger.trigger_item_slug,
+            time_period=str(trigger.time_period) if trigger.time_period else None,
+        )
+    children = [
+        _build_chain_node(child_id, child_trigger, forward_map, species_map, queried_id)
+        for child_id, child_trigger in forward_map.get(sid, [])
+    ]
+    return EvolutionChainNodeDTO(
+        species_id=sp.id,
+        name=sp.name,
+        slug=sp.slug,
+        pokedex_number=sp.pokedex_number,
+        sprite_front=sp.sprite_front,
+        is_queried=(sid == queried_id),
+        trigger=trigger_info,
+        evolutions=children,
+    )
+
+
+async def get_evolution_chain(session: "AsyncSession", species_id: "uuid.UUID") -> EvolutionChainDTO:
+    from src.modules.evolution.repositories import EvolutionTriggerRepository  # noqa: PLC0415
+
+    species_repo = CreatureSpeciesRepository(session)
+    await species_repo.get_by_id_or_raise(species_id, "Species not found")
+
+    trigger_repo = EvolutionTriggerRepository(session)
+
+    # 1. Walk backwards to find the base form
+    current_id = species_id
+    visited: set[uuid.UUID] = {current_id}
+    for _ in range(MAX_CHAIN_DEPTH):
+        predecessors = await trigger_repo.get_triggers_to_species(current_id)
+        if not predecessors:
+            break
+        prev_id = predecessors[0].from_species_id
+        if prev_id in visited:
+            break
+        visited.add(prev_id)
+        current_id = prev_id
+
+    root_id = current_id
+
+    # 2. BFS forward to collect the full tree
+    forward_map: dict[uuid.UUID, list[tuple[uuid.UUID, "EvolutionTrigger"]]] = defaultdict(list)
+    all_species_ids: set[uuid.UUID] = {root_id}
+    current_level_ids: set[uuid.UUID] = {root_id}
+
+    for _ in range(MAX_CHAIN_DEPTH):
+        if not current_level_ids:
+            break
+        triggers = await trigger_repo.get_triggers_by_species_ids(current_level_ids)
+        if not triggers:
+            break
+        next_level_ids: set[uuid.UUID] = set()
+        for t in triggers:
+            if t.to_species_id not in all_species_ids:
+                forward_map[t.from_species_id].append((t.to_species_id, t))
+                all_species_ids.add(t.to_species_id)
+                next_level_ids.add(t.to_species_id)
+        current_level_ids = next_level_ids
+
+    # 3. Batch-load all species
+    species_list = await species_repo.get_by_ids(all_species_ids)
+    species_map: dict[uuid.UUID, "CreatureSpecies"] = {s.id: s for s in species_list}
+
+    # 4. Build tree
+    root = _build_chain_node(root_id, None, forward_map, species_map, species_id)
+    return EvolutionChainDTO(root=root)
