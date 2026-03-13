@@ -6,10 +6,15 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from aiogram import Router
 
 from src.core.exceptions import ConflictError, NotFoundError, ValidationError
-from src.modules.bot.handlers.callback_query import _process_accept, register_callback_handlers
+from src.modules.bot.handlers.callback_query import (
+    _process_accept,
+    _process_accept_by_telegram_id,
+    register_callback_handlers,
+)
 
 _PATCH_RESOLVE_USER = "src.modules.bot.handlers.callback_query.resolve_user_by_telegram_id"
 _PATCH_APPLY = "src.modules.bot.handlers.callback_query.apply_to_challenge"
+_PATCH_FIND_OR_CREATE = "src.modules.bot.handlers.callback_query.find_or_create_challenge"
 _PATCH_SESSION_MAKER = "src.modules.bot.handlers.callback_query.AsyncSessionMaker"
 
 
@@ -107,3 +112,65 @@ class TestProcessAccept:
             result = await _process_accept(cb, uuid.uuid4())
 
         assert "Cannot apply" in result
+
+
+class TestProcessAcceptByTelegramId:
+    async def test_self_apply(self) -> None:
+        cb = _make_callback(telegram_id=111)
+        result = await _process_accept_by_telegram_id(cb, challenger_telegram_id=111)
+        assert "own challenge" in result.lower()
+
+    async def test_unregistered_applicant(self) -> None:
+        cb = _make_callback(telegram_id=222)
+        session = AsyncMock()
+
+        with (
+            patch(_PATCH_SESSION_MAKER, return_value=_make_session_ctx(session)),
+            patch(_PATCH_RESOLVE_USER, return_value=None),
+        ):
+            result = await _process_accept_by_telegram_id(cb, challenger_telegram_id=111)
+
+        assert "register" in result.lower()
+
+    async def test_unregistered_challenger(self) -> None:
+        cb = _make_callback(telegram_id=222)
+        session = AsyncMock()
+        applicant_user = MagicMock()
+        applicant_user.id = uuid.uuid4()
+
+        def resolve_side_effect(_session: MagicMock, tg_id: int) -> MagicMock | None:
+            if tg_id == 222:
+                return applicant_user
+            return None
+
+        with (
+            patch(_PATCH_SESSION_MAKER, return_value=_make_session_ctx(session)),
+            patch(_PATCH_RESOLVE_USER, side_effect=resolve_side_effect),
+        ):
+            result = await _process_accept_by_telegram_id(cb, challenger_telegram_id=111)
+
+        assert "not registered" in result.lower()
+
+    async def test_happy_path(self) -> None:
+        cb = _make_callback(telegram_id=222)
+        session = AsyncMock()
+        applicant_user = MagicMock()
+        applicant_user.id = uuid.uuid4()
+        challenger_user = MagicMock()
+        challenger_user.id = uuid.uuid4()
+        challenge = MagicMock()
+        challenge.id = uuid.uuid4()
+
+        def resolve_side_effect(_session: MagicMock, tg_id: int) -> MagicMock:
+            return applicant_user if tg_id == 222 else challenger_user
+
+        with (
+            patch(_PATCH_SESSION_MAKER, return_value=_make_session_ctx(session)),
+            patch(_PATCH_RESOLVE_USER, side_effect=resolve_side_effect),
+            patch(_PATCH_FIND_OR_CREATE, return_value=challenge),
+            patch(_PATCH_APPLY, return_value=MagicMock()),
+        ):
+            result = await _process_accept_by_telegram_id(cb, challenger_telegram_id=111)
+
+        assert "Request sent" in result
+        session.commit.assert_awaited_once()

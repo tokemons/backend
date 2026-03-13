@@ -10,4 +10,3 @@ class TestRegisterInlineHandlers:
         router = Router(name="test")
         register_inline_handlers(router)
         assert len(router.inline_query.handlers) >= 1
-        assert len(router.chosen_inline_result.handlers) >= 1

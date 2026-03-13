@@ -1,4 +1,5 @@
 CALLBACK_ACCEPT_BATTLE = "accept_battle:"
+CALLBACK_ACCEPT_BATTLE_TG = "accept_battle:tg:"
 INLINE_BATTLE_RESULT_ID = "battle_challenge"
 BUTTON_ACCEPT_TEXT = "Accept Battle"
 BUTTON_FIGHTING_TEXT = "Fighting"

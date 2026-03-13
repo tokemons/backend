@@ -4,7 +4,12 @@ from typing import TYPE_CHECKING
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from src.modules.bot.constants import BUTTON_ACCEPT_TEXT, BUTTON_FIGHTING_TEXT, CALLBACK_ACCEPT_BATTLE
+from src.modules.bot.constants import (
+    BUTTON_ACCEPT_TEXT,
+    BUTTON_FIGHTING_TEXT,
+    CALLBACK_ACCEPT_BATTLE,
+    CALLBACK_ACCEPT_BATTLE_TG,
+)
 
 if TYPE_CHECKING:
     import uuid
@@ -17,6 +22,19 @@ def accept_battle_keyboard(challenge_id: uuid.UUID) -> InlineKeyboardMarkup:
                 InlineKeyboardButton(
                     text=BUTTON_ACCEPT_TEXT,
                     callback_data=f"{CALLBACK_ACCEPT_BATTLE}{challenge_id}",
+                ),
+            ],
+        ],
+    )
+
+
+def accept_battle_keyboard_by_telegram_id(telegram_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=BUTTON_ACCEPT_TEXT,
+                    callback_data=f"{CALLBACK_ACCEPT_BATTLE_TG}{telegram_id}",
                 ),
             ],
         ],

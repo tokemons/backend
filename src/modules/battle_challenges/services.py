@@ -50,6 +50,26 @@ async def create_challenge(
     return await repo.save(dto)
 
 
+async def find_or_create_challenge(
+    session: AsyncSession,
+    challenger_id: uuid.UUID,
+    ttl_minutes: int,
+) -> BattleChallengeReadDTO:
+    """Find existing open challenge for user, or create a new one."""
+    repo = BattleChallengeRepository(session)
+
+    existing = await repo.get_active_for_user(challenger_id)
+    if existing is not None:
+        return BattleChallengeReadDTO.model_validate(existing)
+
+    now = datetime.now(tz=UTC)
+    dto = BattleChallengeCreateDTO(
+        challenger_id=challenger_id,
+        expires_at=now + timedelta(minutes=ttl_minutes),
+    )
+    return await repo.save(dto)
+
+
 async def apply_to_challenge(
     session: AsyncSession,
     challenge_id: uuid.UUID,
