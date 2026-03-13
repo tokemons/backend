@@ -144,6 +144,15 @@ class AbilityReadDTO(BaseDTO):
     updated_at: datetime
 
 
+class AbilityUpdateDTO(BaseDTO):
+    name: str | None = Field(default=None, max_length=100)
+    description: str | None = None
+    effect_type: AbilityEffectType | None = None
+    effect_value: int | None = None
+    effect_metadata: dict[str, Any] | None = None
+    is_hidden: bool | None = None
+
+
 class StarterInfoDTO(BaseDTO):
     species_id: uuid.UUID
     slug: str

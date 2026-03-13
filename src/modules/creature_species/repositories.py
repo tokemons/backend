@@ -53,6 +53,7 @@ class AbilityRepository(
     _model = Ability
     _create_dto = AbilityCreateDTO
     _read_dto = AbilityReadDTO
+    _default_order_by: tuple[Any, ...] = (Ability.name.asc(),)
 
     async def get_by_slug(self, slug: str) -> Ability | None:
         query = select(Ability).where(Ability.slug == slug)

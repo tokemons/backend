@@ -6,6 +6,9 @@ from src.core.exceptions import ValidationError as AppValidationError
 from src.core.types.repositories import PaginatedResult, apply_update
 from src.modules.creature_species.constants import HIDDEN_ABILITY_SLOT, NATURE_MODIFIERS, LearnMethod
 from src.modules.creature_species.dto import (
+    AbilityCreateDTO,
+    AbilityReadDTO,
+    AbilityUpdateDTO,
     CreatureSpeciesCreateDTO,
     CreatureSpeciesReadDTO,
     CreatureSpeciesUpdateDTO,
@@ -175,6 +178,59 @@ async def update_move(
 async def delete_move(session: "AsyncSession", move_id: "uuid.UUID") -> None:
     repo = MoveRepository(session)
     instance = await repo.get_by_id_or_raise(move_id, "Move not found")
+    await repo.delete(instance)
+
+
+# ── Ability CRUD ─────────────────────────────────────────
+
+
+async def create_ability(session: "AsyncSession", data: AbilityCreateDTO) -> AbilityReadDTO:
+    repo = AbilityRepository(session)
+    existing = await repo.get_by_slug(data.slug)
+    if existing is not None:
+        msg = f"Ability with slug '{data.slug}' already exists"
+        raise ConflictError(msg)
+    return await repo.save(data)
+
+
+async def get_ability_by_id(session: "AsyncSession", ability_id: "uuid.UUID") -> AbilityReadDTO:
+    repo = AbilityRepository(session)
+    instance = await repo.get_by_id_or_raise(ability_id, "Ability not found")
+    return AbilityReadDTO.model_validate(instance)
+
+
+async def get_ability_by_slug(session: "AsyncSession", slug: str) -> AbilityReadDTO:
+    repo = AbilityRepository(session)
+    instance = await repo.get_by_slug(slug)
+    if instance is None:
+        msg = f"Ability with slug '{slug}' not found"
+        raise NotFoundError(msg)
+    return AbilityReadDTO.model_validate(instance)
+
+
+async def get_abilities_paginated(
+    session: "AsyncSession",
+    limit: int = 20,
+    offset: int = 0,
+) -> PaginatedResult[AbilityReadDTO]:
+    repo = AbilityRepository(session)
+    return await repo.get_paginated(limit=limit, offset=offset)
+
+
+async def update_ability(
+    session: "AsyncSession",
+    ability_id: "uuid.UUID",
+    data: AbilityUpdateDTO,
+) -> AbilityReadDTO:
+    repo = AbilityRepository(session)
+    instance = await repo.get_by_id_or_raise(ability_id, "Ability not found")
+    apply_update(instance, data)
+    return await repo.save(instance)
+
+
+async def delete_ability(session: "AsyncSession", ability_id: "uuid.UUID") -> None:
+    repo = AbilityRepository(session)
+    instance = await repo.get_by_id_or_raise(ability_id, "Ability not found")
     await repo.delete(instance)
 
 
