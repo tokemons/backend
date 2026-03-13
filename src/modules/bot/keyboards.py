@@ -6,6 +6,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from src.modules.bot.constants import (
     BUTTON_ACCEPT_TEXT,
+    BUTTON_EXPIRED_TEXT,
     BUTTON_FIGHTING_TEXT,
     CALLBACK_ACCEPT_BATTLE,
     CALLBACK_ACCEPT_BATTLE_TG,
@@ -13,6 +14,19 @@ from src.modules.bot.constants import (
 
 if TYPE_CHECKING:
     import uuid
+
+
+def expired_keyboard(bot_username: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=BUTTON_EXPIRED_TEXT,
+                    url=f"https://t.me/{bot_username}/game",
+                ),
+            ],
+        ],
+    )
 
 
 def accept_battle_keyboard(challenge_id: uuid.UUID) -> InlineKeyboardMarkup:

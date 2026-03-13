@@ -51,7 +51,8 @@ class BattleChallengeRepository(BaseRepository[BattleChallenge, BattleChallengeC
         result = await self._session.execute(query)
         return result.scalar_one_or_none()
 
-    async def expire_stale(self, now: datetime) -> int:
+    async def expire_stale(self, now: datetime) -> tuple[int, list[str]]:
+        """Expire stale challenges. Return (count, inline_message_ids)."""
         stmt = (
             update(BattleChallenge)
             .where(
@@ -59,9 +60,12 @@ class BattleChallengeRepository(BaseRepository[BattleChallenge, BattleChallengeC
                 BattleChallenge.expires_at <= now,
             )
             .values(status=ChallengeStatus.EXPIRED)
+            .returning(BattleChallenge.inline_message_id)
         )
-        cursor = await self._session.execute(stmt)
-        return cursor.rowcount  # type: ignore[attr-defined, no-any-return]
+        result = await self._session.execute(stmt)
+        rows = result.all()
+        inline_ids = [row[0] for row in rows if row[0] is not None]
+        return len(rows), inline_ids
 
     async def get_paginated_for_user(
         self,

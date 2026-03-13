@@ -95,12 +95,27 @@ async def generic_exception_handler(request: Request, exc: Exception) -> JSONRes
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    import asyncio
+    import contextlib
+
     bot = getattr(app.state, "bot", None)
     if bot is not None:
         from src.modules.bot.setup import on_startup
 
         await on_startup(bot)
+
+    # Start background tasks
+    from src.modules.battle_challenges.tasks import expire_challenges_loop
+
+    task = asyncio.create_task(expire_challenges_loop(bot), name="expire_challenges")
+
     yield
+
+    # Cancel background tasks
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+
     if bot is not None:
         from src.modules.bot.setup import on_shutdown
 

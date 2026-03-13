@@ -4,12 +4,22 @@ from typing import TYPE_CHECKING
 
 from loguru import logger
 
-from src.modules.bot.keyboards import fighting_keyboard
+from src.modules.bot.keyboards import expired_keyboard, fighting_keyboard
 
 if TYPE_CHECKING:
     import uuid
 
     from aiogram import Bot
+
+
+async def update_challenge_to_expired(bot: Bot, inline_message_id: str, bot_username: str) -> None:
+    try:
+        await bot.edit_message_reply_markup(
+            inline_message_id=inline_message_id,
+            reply_markup=expired_keyboard(bot_username),
+        )
+    except Exception:
+        logger.exception("Failed to update inline message to expired state")
 
 
 async def update_challenge_to_fighting(bot: Bot, inline_message_id: str, deep_link_url: str) -> None:
