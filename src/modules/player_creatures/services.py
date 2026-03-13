@@ -13,7 +13,13 @@ from src.modules.creature_species.repositories import (
     SpeciesLearnsetRepository,
 )
 from src.modules.creature_species.services import StatCalculator
-from src.modules.player_creatures.constants import MAX_IV_VALUE, MAX_PARTY_SIZE, SHINY_RATE_BASE, UnlockedMoveStatus
+from src.modules.player_creatures.constants import (
+    MAX_IV_VALUE,
+    MAX_MOVE_SLOTS,
+    MAX_PARTY_SIZE,
+    SHINY_RATE_BASE,
+    UnlockedMoveStatus,
+)
 from src.modules.player_creatures.dto import (
     CreatureMoveReadDTO,
     CreatureUnlockedMoveReadDTO,
@@ -350,7 +356,45 @@ async def choose_starter(
     party_dto = PartySlotCreateDTO(character_id=character_id, creature_id=result.id, slot=0)
     await party_repo.save(party_dto)
 
+    # Unlock level-up moves and auto-equip initial moveset
+    await _init_starter_moves(session, result.id, data.species_id, level)
+
     return result
+
+
+async def _init_starter_moves(
+    session: "AsyncSession",
+    creature_id: "uuid.UUID",
+    species_id: "uuid.UUID",
+    level: int,
+) -> None:
+    """Unlock all level-up moves for the starter's level and equip up to MAX_MOVE_SLOTS."""
+    await unlock_moves_for_level(session, creature_id, species_id, level)
+
+    unlock_repo = CreatureUnlockedMoveRepository(session)
+    unlocked = await unlock_repo.get_available(creature_id)
+    if not unlocked:
+        return
+
+    move_repo = MoveRepository(session)
+    cmove_repo = CreatureMoveRepository(session)
+
+    for slot, record in enumerate(unlocked[:MAX_MOVE_SLOTS]):
+        move = await move_repo.get_by_id(record.move_id)
+        pp = move.pp if move else 5
+        creature_move = CreatureMove(
+            creature_id=creature_id,
+            move_id=record.move_id,
+            slot=slot,
+            current_pp=pp,
+            max_pp=pp,
+        )
+        await cmove_repo.save(creature_move)
+
+        record_obj = await unlock_repo.get_unlocked_by_move(creature_id, record.move_id)
+        if record_obj:
+            record_obj.status = UnlockedMoveStatus.LEARNED
+    await session.flush()
 
 
 # ── Party ────────────────────────────────────────────────

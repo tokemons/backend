@@ -21,6 +21,7 @@ _PATCH_CHAR = "src.modules.player_creatures.services.PlayerCharacterRepository"
 _PATCH_POOL = "src.modules.player_creatures.services.SpeciesAbilityPoolRepository"
 _PATCH_STARTER = "src.modules.player_creatures.services.StarterSpeciesRepository"
 _PATCH_PARTY = "src.modules.player_creatures.services.PartySlotRepository"
+_PATCH_INIT_MOVES = "src.modules.player_creatures.services._init_starter_moves"
 
 
 def _make_species(**kwargs: object) -> object:
@@ -200,6 +201,7 @@ class TestCreatureAbilityValidation:
             patch(_PATCH_SPECIES, return_value=self.species_repo),
             patch(_PATCH_POOL, return_value=self.pool_repo),
             patch(_PATCH_PARTY, return_value=self.party_repo),
+            patch(_PATCH_INIT_MOVES, return_value=None),
         ):
             await services.choose_starter(self.session, character_id, data)
 

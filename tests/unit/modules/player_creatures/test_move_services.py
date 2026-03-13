@@ -341,3 +341,93 @@ class TestCreatureMoveServices:
 
         # Should not call bulk_save since move already unlocked
         self.cunlock_repo.bulk_save.assert_not_awaited()
+
+    # ── _init_starter_moves ──────────────────────────────
+
+    async def test_init_starter_moves_equips_unlocked(self) -> None:
+        """Starter gets unlocked moves auto-equipped into slots."""
+        creature_id = uuid.uuid4()
+        species_id = uuid.uuid4()
+        move_id_1 = uuid.uuid4()
+        move_id_2 = uuid.uuid4()
+
+        unlocked = [
+            CreatureUnlockedMoveReadDTO(
+                id=uuid.uuid4(),
+                creature_id=creature_id,
+                move_id=move_id_1,
+                status="unlocked",
+                unlocked_at_level=1,
+                created_at=AsyncMock(),
+            ),
+            CreatureUnlockedMoveReadDTO(
+                id=uuid.uuid4(),
+                creature_id=creature_id,
+                move_id=move_id_2,
+                status="unlocked",
+                unlocked_at_level=4,
+                created_at=AsyncMock(),
+            ),
+        ]
+        self.cunlock_repo.get_available.return_value = unlocked
+
+        unlock_record_1 = CreatureUnlockedMove(
+            creature_id=creature_id,
+            move_id=move_id_1,
+            unlocked_at_level=1,
+            status="unlocked",
+        )
+        unlock_record_2 = CreatureUnlockedMove(
+            creature_id=creature_id,
+            move_id=move_id_2,
+            unlocked_at_level=4,
+            status="unlocked",
+        )
+        self.cunlock_repo.get_unlocked_by_move.side_effect = [unlock_record_1, unlock_record_2]
+
+        fake_move = AsyncMock()
+        fake_move.pp = 35
+        self.move_repo.get_by_id.return_value = fake_move
+
+        self.cmove_repo.save.return_value = CreatureMoveReadDTO(
+            id=uuid.uuid4(),
+            creature_id=creature_id,
+            move_id=move_id_1,
+            slot=0,
+            current_pp=35,
+            max_pp=35,
+        )
+
+        with (
+            patch(
+                "src.modules.player_creatures.services.unlock_moves_for_level",
+                new_callable=AsyncMock,
+            ) as mock_unlock,
+            patch(_PATCH_CUNLOCK, return_value=self.cunlock_repo),
+            patch(_PATCH_CMOVE, return_value=self.cmove_repo),
+            patch(_PATCH_MOVE, return_value=self.move_repo),
+        ):
+            await services._init_starter_moves(self.session, creature_id, species_id, 5)
+
+        mock_unlock.assert_awaited_once_with(self.session, creature_id, species_id, 5)
+        assert self.cmove_repo.save.await_count == 2
+        assert unlock_record_1.status == "learned"
+        assert unlock_record_2.status == "learned"
+
+    async def test_init_starter_moves_no_learnset(self) -> None:
+        """No moves available — nothing equipped."""
+        creature_id = uuid.uuid4()
+        species_id = uuid.uuid4()
+
+        self.cunlock_repo.get_available.return_value = []
+
+        with (
+            patch(
+                "src.modules.player_creatures.services.unlock_moves_for_level",
+                new_callable=AsyncMock,
+            ),
+            patch(_PATCH_CUNLOCK, return_value=self.cunlock_repo),
+        ):
+            await services._init_starter_moves(self.session, creature_id, species_id, 5)
+
+        self.cmove_repo.save.assert_not_awaited()

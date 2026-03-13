@@ -29,6 +29,7 @@ _PATCH_STARTER = "src.modules.player_creatures.services.StarterSpeciesRepository
 _PATCH_SPECIES = "src.modules.player_creatures.services.CreatureSpeciesRepository"
 _PATCH_CHAR = "src.modules.player_creatures.services.PlayerCharacterRepository"
 _PATCH_POOL = "src.modules.player_creatures.services.SpeciesAbilityPoolRepository"
+_PATCH_INIT_MOVES = "src.modules.player_creatures.services._init_starter_moves"
 
 
 def _make_species(**kwargs: object) -> Any:
@@ -254,11 +255,13 @@ class TestPlayerCreatureServices:
             patch(_PATCH_SPECIES, return_value=self.species_repo),
             patch(_PATCH_PARTY, return_value=self.party_repo),
             patch(_PATCH_POOL, return_value=self.pool_repo),
+            patch(_PATCH_INIT_MOVES, return_value=None) as mock_init,
         ):
             result = await services.choose_starter(self.session, character_id, data)
 
         assert result.level == 5
         self.party_repo.save.assert_awaited_once()
+        mock_init.assert_awaited_once()
 
     async def test_choose_starter_already_has_creatures(self) -> None:
         character_id = uuid.uuid4()
