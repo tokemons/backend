@@ -29,12 +29,20 @@ import src.modules.maps.models as _map_models  # noqa: F401
 import src.modules.npcs.models as _npc_models  # noqa: F401
 from src.db.session import AsyncSessionMaker
 from src.modules.auth.models import Role
-from src.modules.creature_species.constants import AbilityEffectType, CreatureType
-from src.modules.creature_species.models import Ability, CreatureSpecies
+from src.modules.creature_species.constants import (
+    AbilityEffectType,
+    CreatureType,
+    LearnMethod,
+    MoveCategory,
+    MoveEffectType,
+)
+from src.modules.creature_species.models import Ability, CreatureSpecies, Move, SpeciesAbilityPool, SpeciesLearnset
 from src.modules.items.models import ItemTemplate
 from src.modules.player_creatures.models import StarterSpecies
 
 if TYPE_CHECKING:
+    import uuid
+
     from sqlalchemy.ext.asyncio import AsyncSession
 
 # ---------------------------------------------------------------------------
@@ -54,6 +62,7 @@ class PokeAPIClient:
             timeout=30.0,
             follow_redirects=True,
         )
+        self._pokemon_cache: dict[int, dict[str, Any]] = {}
 
     async def close(self) -> None:
         await self._client.aclose()
@@ -76,13 +85,20 @@ class PokeAPIClient:
         raise RuntimeError(msg)  # pragma: no cover
 
     async def fetch_pokemon(self, id_: int) -> dict[str, Any]:
-        return await self._get(f"pokemon/{id_}")
+        if id_ in self._pokemon_cache:
+            return self._pokemon_cache[id_]
+        data = await self._get(f"pokemon/{id_}")
+        self._pokemon_cache[id_] = data
+        return data
 
     async def fetch_species(self, id_: int) -> dict[str, Any]:
         return await self._get(f"pokemon-species/{id_}")
 
     async def fetch_ability(self, name: str) -> dict[str, Any]:
         return await self._get(f"ability/{name}")
+
+    async def fetch_move(self, name: str) -> dict[str, Any]:
+        return await self._get(f"move/{name}")
 
     async def fetch_item(self, name: str) -> dict[str, Any]:
         return await self._get(f"item/{name}")
@@ -252,6 +268,26 @@ STAT_NAME_MAP: dict[str, str] = {
 
 TOKEMON_DATA_PATH = Path(__file__).parent / "data" / "tokemons.json"
 
+# ---------------------------------------------------------------------------
+# Move & learnset constants
+# ---------------------------------------------------------------------------
+
+TARGET_VERSION_GROUP = "firered-leafgreen"
+
+POKEAPI_LEARN_METHOD_MAP: dict[str, LearnMethod] = {
+    "level-up": LearnMethod.LEVEL_UP,
+    "egg": LearnMethod.EGG,
+    "tutor": LearnMethod.TUTOR,
+    "machine": LearnMethod.TM,
+}
+
+WEATHER_MOVE_SLUGS: dict[str, str] = {
+    "rain-dance": "rain",
+    "sunny-day": "sun",
+    "sandstorm": "sandstorm",
+    "hail": "hail",
+}
+
 
 def load_tokemon_names() -> dict[int, dict[str, str]]:
     """Load crypto-themed name overrides keyed by pokedex_number."""
@@ -410,6 +446,86 @@ def transform_item(data: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+def _get_move_effect_type(slug: str, meta: dict[str, Any] | None) -> MoveEffectType | None:
+    if slug in WEATHER_MOVE_SLUGS:
+        return MoveEffectType.WEATHER_SET
+    if meta is None:
+        return None
+    ailment = meta.get("ailment", {})
+    has_ailment = isinstance(ailment, dict) and ailment.get("name", "none") != "none"
+    checks: list[tuple[bool, MoveEffectType]] = [
+        (has_ailment, MoveEffectType.STATUS_INFLICT),
+        ((meta.get("healing") or 0) > 0, MoveEffectType.HEAL),
+        ((meta.get("drain") or 0) < 0, MoveEffectType.RECOIL),
+        ((meta.get("flinch_chance") or 0) > 0, MoveEffectType.FLINCH),
+        (meta.get("min_hits") is not None, MoveEffectType.MULTI_HIT),
+    ]
+    return next((effect for condition, effect in checks if condition), None)
+
+
+def _build_effect_metadata(slug: str, data: dict[str, Any]) -> dict[str, Any] | None:
+    meta = data.get("meta")
+    stat_changes = data.get("stat_changes", [])
+
+    parts: dict[str, Any] = {}
+
+    if slug in WEATHER_MOVE_SLUGS:
+        parts["weather"] = WEATHER_MOVE_SLUGS[slug]
+
+    if meta:
+        ailment = meta.get("ailment", {})
+        if isinstance(ailment, dict) and ailment.get("name", "none") != "none":
+            parts["ailment"] = ailment["name"]
+        if meta.get("drain"):
+            parts["drain"] = meta["drain"]
+        if meta.get("healing"):
+            parts["healing"] = meta["healing"]
+        if meta.get("min_hits") is not None:
+            parts["min_hits"] = meta["min_hits"]
+            parts["max_hits"] = meta.get("max_hits")
+        if meta.get("flinch_chance"):
+            parts["flinch_chance"] = meta["flinch_chance"]
+        if meta.get("crit_rate"):
+            parts["crit_rate"] = meta["crit_rate"]
+
+    if stat_changes:
+        parts["stat_changes"] = [{"stat": sc["stat"]["name"], "change": sc["change"]} for sc in stat_changes]
+
+    return parts or None
+
+
+def transform_move(data: dict[str, Any]) -> dict[str, Any]:
+    slug: str = data["name"]
+    name = slug.replace("-", " ").title()
+
+    description = _first_english_effect(data.get("effect_entries", []))
+    if not description:
+        for entry in data.get("flavor_text_entries", []):
+            if entry.get("language", {}).get("name") == "en":
+                description = entry["text"].replace("\n", " ").strip()
+                break
+
+    meta = data.get("meta")
+    effect_type = _get_move_effect_type(slug, meta)
+    if effect_type is None and data.get("stat_changes"):
+        effect_type = MoveEffectType.STAT_CHANGE
+
+    return {
+        "slug": slug,
+        "name": name,
+        "description": description or f"Move: {name}",
+        "move_type": CreatureType(data["type"]["name"]),
+        "category": MoveCategory(data["damage_class"]["name"]),
+        "power": data.get("power"),
+        "accuracy": data.get("accuracy") or 100,
+        "pp": data.get("pp") or 5,
+        "priority": data.get("priority") or 0,
+        "effect_type": effect_type,
+        "effect_chance": data.get("effect_chance"),
+        "effect_metadata": _build_effect_metadata(slug, data),
+    }
+
+
 # ---------------------------------------------------------------------------
 # Upsert utility
 # ---------------------------------------------------------------------------
@@ -438,7 +554,7 @@ DEFAULT_ROLES: list[dict[str, str]] = [
 
 
 async def seed_roles(session: AsyncSession) -> int:
-    logger.info("[0/4] Seeding default roles...")
+    logger.info("[0/7] Seeding default roles...")
 
     count = 0
     for role_data in DEFAULT_ROLES:
@@ -451,12 +567,12 @@ async def seed_roles(session: AsyncSession) -> int:
         count += 1
 
     await session.commit()
-    logger.info("[0/4] Seeding roles... {}/{} done", count, len(DEFAULT_ROLES))
+    logger.info("[0/7] Seeding roles... {}/{} done", count, len(DEFAULT_ROLES))
     return count
 
 
 async def seed_abilities(client: PokeAPIClient, session: AsyncSession, start: int, end: int) -> int:
-    logger.info("[1/4] Collecting abilities from pokemon {}-{}...", start, end)
+    logger.info("[1/7] Collecting abilities from pokemon {}-{}...", start, end)
 
     # Fetch all pokemon to collect ability slugs
     pokemon_list = await asyncio.gather(*(client.fetch_pokemon(i) for i in range(start, end + 1)))
@@ -469,7 +585,7 @@ async def seed_abilities(client: PokeAPIClient, session: AsyncSession, start: in
             if slug not in ability_map:
                 ability_map[slug] = is_hidden
 
-    logger.info("[1/4] Fetching {} unique abilities...", len(ability_map))
+    logger.info("[1/7] Fetching {} unique abilities...", len(ability_map))
 
     ability_data_list = await asyncio.gather(
         *(client.fetch_ability(slug) for slug in ability_map),
@@ -491,16 +607,16 @@ async def seed_abilities(client: PokeAPIClient, session: AsyncSession, start: in
             logger.exception("Failed to transform ability {}", slug)
 
     await session.commit()
-    logger.info("[1/4] Seeding abilities... {}/{} done", count, len(ability_map))
+    logger.info("[1/7] Seeding abilities... {}/{} done", count, len(ability_map))
     return count
 
 
 async def seed_creature_species(client: PokeAPIClient, session: AsyncSession, start: int, end: int) -> int:
-    logger.info("[2/4] Fetching pokemon and species data for {}-{}...", start, end)
+    logger.info("[2/7] Fetching pokemon and species data for {}-{}...", start, end)
 
     overrides = load_tokemon_names()
     if overrides:
-        logger.info("[2/4] Loaded {} name overrides from tokemon data", len(overrides))
+        logger.info("[2/7] Loaded {} name overrides from tokemon data", len(overrides))
 
     ids = list(range(start, end + 1))
     pokemon_results, species_results = await asyncio.gather(
@@ -523,12 +639,12 @@ async def seed_creature_species(client: PokeAPIClient, session: AsyncSession, st
             logger.exception("Failed to transform species #{}", pid)
 
     await session.commit()
-    logger.info("[2/4] Seeding species... {}/{} done", count, len(ids))
+    logger.info("[2/7] Seeding species... {}/{} done", count, len(ids))
     return count
 
 
 async def seed_items(client: PokeAPIClient, session: AsyncSession) -> int:
-    logger.info("[3/4] Fetching item categories...")
+    logger.info("[3/7] Fetching item categories...")
 
     all_item_slugs: set[str] = set()
     for cat_name in ITEM_CATEGORIES:
@@ -544,7 +660,7 @@ async def seed_items(client: PokeAPIClient, session: AsyncSession) -> int:
     # Also add any items from our mapping that might not be in these categories
     known_slugs |= ITEM_EFFECT_VALUES.keys()
 
-    logger.info("[3/4] Fetching {} items...", len(known_slugs))
+    logger.info("[3/7] Fetching {} items...", len(known_slugs))
 
     item_results = await asyncio.gather(
         *(client.fetch_item(slug) for slug in known_slugs),
@@ -568,12 +684,12 @@ async def seed_items(client: PokeAPIClient, session: AsyncSession) -> int:
             logger.exception("Failed to transform item {}", slug)
 
     await session.commit()
-    logger.info("[3/4] Seeding items... {}/{} done", count, len(known_slugs))
+    logger.info("[3/7] Seeding items... {}/{} done", count, len(known_slugs))
     return count
 
 
 async def seed_starters(session: AsyncSession) -> int:
-    logger.info("[4/4] Setting up starter species...")
+    logger.info("[4/7] Setting up starter species...")
 
     count = 0
     for pokedex_number, display_order in STARTER_POKEDEX:
@@ -598,7 +714,150 @@ async def seed_starters(session: AsyncSession) -> int:
         count += 1
 
     await session.commit()
-    logger.info("[4/4] Seeding starters... {}/{} done", count, len(STARTER_POKEDEX))
+    logger.info("[4/7] Seeding starters... {}/{} done", count, len(STARTER_POKEDEX))
+    return count
+
+
+async def seed_moves(client: PokeAPIClient, session: AsyncSession, start: int, end: int) -> int:
+    logger.info("[5/7] Collecting moves from pokemon {}-{}...", start, end)
+
+    # Collect unique move slugs from all pokemon, filtered by TARGET_VERSION_GROUP
+    move_slugs: set[str] = set()
+    for pid in range(start, end + 1):
+        pkmn = await client.fetch_pokemon(pid)
+        for move_entry in pkmn.get("moves", []):
+            for vgd in move_entry.get("version_group_details", []):
+                if vgd.get("version_group", {}).get("name") == TARGET_VERSION_GROUP:
+                    move_slugs.add(move_entry["move"]["name"])
+                    break
+
+    logger.info("[5/7] Fetching {} unique moves...", len(move_slugs))
+
+    slug_list = sorted(move_slugs)
+    move_results = await asyncio.gather(
+        *(client.fetch_move(slug) for slug in slug_list),
+        return_exceptions=True,
+    )
+
+    count = 0
+    for i, result in enumerate(move_results):
+        slug = slug_list[i]
+        if isinstance(result, BaseException):
+            logger.warning("Failed to fetch move {}: {}", slug, result)
+            continue
+        try:
+            data = transform_move(result)
+            await upsert(session, Move, data)
+            count += 1
+        except Exception:
+            logger.exception("Failed to transform move {}", slug)
+
+    await session.commit()
+    logger.info("[5/7] Seeding moves... {}/{} done", count, len(slug_list))
+    return count
+
+
+async def seed_ability_pool(client: PokeAPIClient, session: AsyncSession, start: int, end: int) -> int:
+    logger.info("[6/7] Seeding species ability pool for pokemon {}-{}...", start, end)
+
+    # Pre-load maps from DB
+    species_rows = await session.execute(select(CreatureSpecies.pokedex_number, CreatureSpecies.id))
+    species_map: dict[int, uuid.UUID] = {row[0]: row[1] for row in species_rows}
+
+    ability_rows = await session.execute(select(Ability.slug, Ability.id))
+    ability_map: dict[str, uuid.UUID] = {row[0]: row[1] for row in ability_rows}
+
+    count = 0
+    for pid in range(start, end + 1):
+        sid = species_map.get(pid)
+        if sid is None:
+            continue
+
+        pkmn = await client.fetch_pokemon(pid)
+        for ab in pkmn.get("abilities", []):
+            ability_slug = ab["ability"]["name"]
+            ability_id = ability_map.get(ability_slug)
+            if ability_id is None:
+                logger.warning("Ability {} not found in DB, skipping for pokemon #{}", ability_slug, pid)
+                continue
+
+            is_hidden: bool = ab.get("is_hidden", False)
+            slot: int = ab["slot"] - 1
+            if is_hidden:
+                slot = 2
+
+            values = {
+                "species_id": sid,
+                "ability_id": ability_id,
+                "slot": slot,
+                "is_hidden": is_hidden,
+            }
+            stmt = pg_insert(SpeciesAbilityPool).values(**values)
+            stmt = stmt.on_conflict_do_update(
+                constraint="species_ability_pool_species_id_slot_key",
+                set_={"ability_id": ability_id, "is_hidden": is_hidden},
+            )
+            await session.execute(stmt)
+            count += 1
+
+    await session.commit()
+    logger.info("[6/7] Seeding ability pool... {} entries done", count)
+    return count
+
+
+async def seed_learnsets(client: PokeAPIClient, session: AsyncSession, start: int, end: int) -> int:
+    logger.info("[7/7] Seeding species learnsets for pokemon {}-{}...", start, end)
+
+    # Pre-load maps from DB
+    species_rows = await session.execute(select(CreatureSpecies.pokedex_number, CreatureSpecies.id))
+    species_map: dict[int, uuid.UUID] = {row[0]: row[1] for row in species_rows}
+
+    move_rows = await session.execute(select(Move.slug, Move.id))
+    move_map: dict[str, uuid.UUID] = {row[0]: row[1] for row in move_rows}
+
+    count = 0
+    for pid in range(start, end + 1):
+        sid = species_map.get(pid)
+        if sid is None:
+            continue
+
+        pkmn = await client.fetch_pokemon(pid)
+        for move_entry in pkmn.get("moves", []):
+            move_slug = move_entry["move"]["name"]
+            move_id = move_map.get(move_slug)
+            if move_id is None:
+                continue
+
+            for vgd in move_entry.get("version_group_details", []):
+                if vgd.get("version_group", {}).get("name") != TARGET_VERSION_GROUP:
+                    continue
+
+                method_name = vgd.get("move_learn_method", {}).get("name", "")
+                learn_method = POKEAPI_LEARN_METHOD_MAP.get(method_name)
+                if learn_method is None:
+                    continue
+
+                level_learned = vgd.get("level_learned_at", 0)
+                level_required: int | None = None
+                if learn_method == LearnMethod.LEVEL_UP:
+                    level_required = max(level_learned, 1)
+
+                values = {
+                    "species_id": sid,
+                    "move_id": move_id,
+                    "learn_method": learn_method,
+                    "level_required": level_required,
+                }
+                stmt = pg_insert(SpeciesLearnset).values(**values)
+                stmt = stmt.on_conflict_do_update(
+                    constraint="species_learnset_species_id_move_id_learn_method_key",
+                    set_={"level_required": level_required},
+                )
+                await session.execute(stmt)
+                count += 1
+
+    await session.commit()
+    logger.info("[7/7] Seeding learnsets... {} entries done", count)
     return count
 
 
@@ -612,6 +871,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--range", default="1-151", help="Pokemon ID range, e.g. 1-151 (default: 1-151)")
     parser.add_argument("--skip-abilities", action="store_true", help="Skip seeding abilities")
     parser.add_argument("--skip-items", action="store_true", help="Skip seeding items")
+    parser.add_argument("--skip-moves", action="store_true", help="Skip seeding moves")
+    parser.add_argument("--skip-ability-pool", action="store_true", help="Skip seeding ability pool")
+    parser.add_argument("--skip-learnsets", action="store_true", help="Skip seeding learnsets")
     parser.add_argument("--dry-run", action="store_true", help="Fetch data but don't write to DB")
     return parser.parse_args()
 
@@ -623,11 +885,15 @@ async def main() -> None:
     start, end = int(start_str), int(end_str)
 
     logger.info(
-        "Seed started: range={}-{}, skip_abilities={}, skip_items={}, dry_run={}",
+        "Seed started: range={}-{}, skip_abilities={}, skip_items={}, skip_moves={}, "
+        "skip_ability_pool={}, skip_learnsets={}, dry_run={}",
         start,
         end,
         args.skip_abilities,
         args.skip_items,
+        args.skip_moves,
+        args.skip_ability_pool,
+        args.skip_learnsets,
         args.dry_run,
     )
 
@@ -645,6 +911,15 @@ async def main() -> None:
                 await seed_items(client, session)
 
             await seed_starters(session)
+
+            if not args.skip_moves:
+                await seed_moves(client, session, start, end)
+
+            if not args.skip_ability_pool:
+                await seed_ability_pool(client, session, start, end)
+
+            if not args.skip_learnsets:
+                await seed_learnsets(client, session, start, end)
 
             if args.dry_run:
                 await session.rollback()
