@@ -32,6 +32,27 @@ if TYPE_CHECKING:
     from src.modules.battles.services.session_manager import BattleSessionManager
 
 
+async def _assert_battle_ready(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Verify: character exists, has a creature in party slot 0, and creature is alive."""
+    from src.modules.characters.repositories import PlayerCharacterRepository  # noqa: PLC0415
+    from src.modules.player_creatures.repositories import PartySlotRepository, PlayerCreatureRepository  # noqa: PLC0415
+
+    character = await PlayerCharacterRepository(session).get_by_user_id(user_id)
+    if character is None:
+        msg = "You need a character to participate in battles"
+        raise ValidationError(msg)
+
+    slot = await PartySlotRepository(session).get_by_slot(character.id, 0)
+    if slot is None:
+        msg = "You need a creature in your party to battle"
+        raise ValidationError(msg)
+
+    creature = await PlayerCreatureRepository(session).get_by_id(slot.creature_id)
+    if creature is None or creature.current_hp <= 0:
+        msg = "Your lead creature must be alive to battle"
+        raise ValidationError(msg)
+
+
 async def set_inline_message_id(session: AsyncSession, challenge_id: uuid.UUID, inline_message_id: str) -> None:
     repo = BattleChallengeRepository(session)
     challenge = await repo.get_by_id(challenge_id)
@@ -50,6 +71,8 @@ async def create_challenge(
     if existing is not None:
         msg = "User already has an open challenge"
         raise ConflictError(msg)
+
+    await _assert_battle_ready(session, challenger_id)
 
     now = datetime.now(tz=UTC)
     dto = BattleChallengeCreateDTO(
@@ -70,6 +93,8 @@ async def find_or_create_challenge(
     existing = await repo.get_active_for_user(challenger_id)
     if existing is not None:
         return BattleChallengeReadDTO.model_validate(existing)
+
+    await _assert_battle_ready(session, challenger_id)
 
     now = datetime.now(tz=UTC)
     dto = BattleChallengeCreateDTO(
@@ -105,6 +130,8 @@ async def apply_to_challenge(
     if existing is not None:
         msg = "Already applied to this challenge"
         raise ConflictError(msg)
+
+    await _assert_battle_ready(session, applicant_id)
 
     dto = ApplicantCreateDTO(challenge_id=challenge_id, applicant_id=applicant_id)
     applicant = await applicant_repo.save(dto)

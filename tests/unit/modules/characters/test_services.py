@@ -1,3 +1,4 @@
+import uuid
 from typing import TYPE_CHECKING
 
 import pytest
@@ -16,15 +17,13 @@ from src.modules.characters.models import PlayerCharacter
 from src.modules.maps.models import Map
 
 if TYPE_CHECKING:
-    import uuid
-
     from sqlalchemy.ext.asyncio import AsyncSession
 
 # ── Helpers ───────────────────────────────────────────────
 
 
-async def _seed_user(session: AsyncSession, public_key: str) -> User:
-    user = User(public_key=public_key, wallet_addresses=[])
+async def _seed_user(session: AsyncSession, public_key: str | None = None) -> User:
+    user = User(id=uuid.uuid4(), public_key=public_key, wallet_addresses=[])
     session.add(user)
     await session.flush()
     return user
@@ -48,14 +47,18 @@ async def _seed_default_map(session: AsyncSession) -> Map:
 
 async def _seed_character(
     session: AsyncSession,
-    user_id: str,
+    user_id: uuid.UUID | None = None,
     display_name: str = "ExistingHero",
     map_id: uuid.UUID | None = None,
     *,
     create_user: bool = True,
 ) -> PlayerCharacter:
+    if user_id is None:
+        user_id = uuid.uuid4()
     if create_user:
-        await _seed_user(session, user_id)
+        user = User(id=user_id, wallet_addresses=[])
+        session.add(user)
+        await session.flush()
     char = PlayerCharacter(
         user_id=user_id,
         display_name=display_name,
@@ -74,15 +77,14 @@ async def _seed_character(
 async def test_create_character_happy_path(session: AsyncSession) -> None:
     """Creates character with default map spawn position."""
     default_map = await _seed_default_map(session)
-    user_id = "a" * 64
-    await _seed_user(session, user_id)
+    user = await _seed_user(session)
 
     data = PlayerCharacterCreateDTO(display_name="Hero")
-    result = await services.create_character(session, user_id, data)
+    result = await services.create_character(session, user.id, data)
 
     assert isinstance(result, PlayerCharacterReadDTO)
     assert result.display_name == "Hero"
-    assert result.user_id == user_id
+    assert result.user_id == user.id
     assert result.current_map_id == default_map.id
     assert result.x == 10
     assert result.y == 10
@@ -95,7 +97,7 @@ async def test_create_character_happy_path(session: AsyncSession) -> None:
 async def test_create_character_one_per_user(session: AsyncSession) -> None:
     """ConflictError when user already has a character."""
     await _seed_default_map(session)
-    user_id = "b" * 64
+    user_id = uuid.uuid4()
     await _seed_character(session, user_id=user_id)
 
     data = PlayerCharacterCreateDTO(display_name="AnotherHero")
@@ -110,28 +112,26 @@ async def test_create_character_one_per_user(session: AsyncSession) -> None:
 async def test_create_character_unique_name(session: AsyncSession) -> None:
     """ConflictError when display_name already taken by another character."""
     await _seed_default_map(session)
-    await _seed_character(session, user_id="c" * 64, display_name="TakenName")
+    await _seed_character(session, display_name="TakenName")
 
-    new_user_id = "d" * 64
-    await _seed_user(session, new_user_id)
+    user = await _seed_user(session)
     data = PlayerCharacterCreateDTO(display_name="TakenName")
 
     with pytest.raises(ConflictError, match="Display name already taken"):
-        await services.create_character(session, new_user_id, data)
+        await services.create_character(session, user.id, data)
 
 
 # ── Test 4: Auto-Generated Name ─────────────────────────
 
 
 async def test_auto_generated_name(session: AsyncSession) -> None:
-    """When display_name is empty, auto-generate Player_{user_id[:8]}."""
+    """When display_name is empty, auto-generate Player_{str(uuid)[:8]}."""
     await _seed_default_map(session)
-    user_id = "abc12345def67890" + "0" * 48
-    await _seed_user(session, user_id)
+    user = await _seed_user(session)
     data = PlayerCharacterCreateDTO(display_name="")
-    result = await services.create_character(session, user_id, data)
+    result = await services.create_character(session, user.id, data)
 
-    assert result.display_name == "Player_abc12345"
+    assert result.display_name == f"Player_{str(user.id)[:8]}"
 
 
 # ── Test 5: Get My Character ────────────────────────────
@@ -139,7 +139,7 @@ async def test_auto_generated_name(session: AsyncSession) -> None:
 
 async def test_get_my_character(session: AsyncSession) -> None:
     """Returns character DTO by user_id."""
-    user_id = "e" * 64
+    user_id = uuid.uuid4()
     await _seed_character(session, user_id=user_id, display_name="MyHero")
 
     result = await services.get_my_character(session, user_id)
@@ -155,7 +155,7 @@ async def test_get_my_character(session: AsyncSession) -> None:
 async def test_get_my_character_not_found(session: AsyncSession) -> None:
     """Raises NotFoundError when no character for user."""
     with pytest.raises(NotFoundError, match="Character not found"):
-        await services.get_my_character(session, "f" * 64)
+        await services.get_my_character(session, uuid.uuid4())
 
 
 # ── Test 7: Update Character ────────────────────────────
@@ -163,7 +163,7 @@ async def test_get_my_character_not_found(session: AsyncSession) -> None:
 
 async def test_update_character(session: AsyncSession) -> None:
     """Updates display_name."""
-    user_id = "g" * 64
+    user_id = uuid.uuid4()
     await _seed_character(session, user_id=user_id, display_name="OldName")
 
     data = PlayerCharacterUpdateDTO(display_name="NewName")
@@ -177,9 +177,9 @@ async def test_update_character(session: AsyncSession) -> None:
 
 async def test_update_display_name_uniqueness(session: AsyncSession) -> None:
     """Validates display_name uniqueness on update."""
-    await _seed_character(session, user_id="h" * 64, display_name="TakenUpdate")
+    await _seed_character(session, display_name="TakenUpdate")
 
-    user_id = "i" * 64
+    user_id = uuid.uuid4()
     await _seed_character(session, user_id=user_id, display_name="MyName")
 
     data = PlayerCharacterUpdateDTO(display_name="TakenUpdate")
@@ -196,7 +196,7 @@ async def test_update_character_not_found(session: AsyncSession) -> None:
     data = PlayerCharacterUpdateDTO(display_name="Whatever")
 
     with pytest.raises(NotFoundError, match="Character not found"):
-        await services.update_character(session, "j" * 64, data)
+        await services.update_character(session, uuid.uuid4(), data)
 
 
 # ── Test 10: Get By ID ──────────────────────────────────
@@ -204,8 +204,7 @@ async def test_update_character_not_found(session: AsyncSession) -> None:
 
 async def test_get_by_id(session: AsyncSession) -> None:
     """Returns character by UUID."""
-    user_id = "k" * 64
-    char = await _seed_character(session, user_id=user_id, display_name="ByIdHero")
+    char = await _seed_character(session, display_name="ByIdHero")
 
     result = await services.get_character_by_id(session, char.id)
 
@@ -218,8 +217,7 @@ async def test_get_by_id(session: AsyncSession) -> None:
 
 async def test_get_public(session: AsyncSession) -> None:
     """Returns limited public data without user_id."""
-    user_id = "l" * 64
-    char = await _seed_character(session, user_id=user_id, display_name="PublicHero")
+    char = await _seed_character(session, display_name="PublicHero")
 
     result = await services.get_public_profile(session, char.id)
 
@@ -234,10 +232,8 @@ async def test_get_public(session: AsyncSession) -> None:
 async def test_update_position(session: AsyncSession) -> None:
     """Updates x, y, direction correctly."""
     default_map = await _seed_default_map(session)
-    user_id = "m" * 64
     char = await _seed_character(
         session,
-        user_id=user_id,
         display_name="PosHero",
         map_id=default_map.id,
     )
@@ -256,10 +252,8 @@ async def test_update_position(session: AsyncSession) -> None:
 async def test_update_position_out_of_bounds(session: AsyncSession) -> None:
     """ValidationError when position outside map bounds."""
     default_map = await _seed_default_map(session)
-    user_id = "n" * 64
     char = await _seed_character(
         session,
-        user_id=user_id,
         display_name="OobHero",
         map_id=default_map.id,
     )
@@ -268,37 +262,24 @@ async def test_update_position_out_of_bounds(session: AsyncSession) -> None:
         await services.update_position(session, char.id, x=25, y=10, direction=Direction.UP)
 
 
-# ── Test 14: get_character_for_user no public_key ────────
-
-
-async def test_get_character_for_user_no_public_key(session: AsyncSession) -> None:
-    """Lines 27-29: ValidationError when user has no public_key."""
-    user = User(public_key=None, wallet_addresses=[])
-    user.roles = []
-
-    with pytest.raises(ValidationError, match="Wallet authentication required"):
-        await services.get_character_for_user(session, user)
-
-
-# ── Test 15: get_character_for_user character not found ───
+# ── Test 14: get_character_for_user character not found ───
 
 
 async def test_get_character_for_user_not_found(session: AsyncSession) -> None:
-    """Lines 32-34: NotFoundError when character not found for user."""
-    user_id = "o" * 64
-    user = await _seed_user(session, user_id)
+    """NotFoundError when character not found for user."""
+    user = await _seed_user(session)
 
     with pytest.raises(NotFoundError, match="Character not found"):
         await services.get_character_for_user(session, user)
 
 
-# ── Test 16: get_characters_paginated ────────────────────
+# ── Test 15: get_characters_paginated ────────────────────
 
 
 async def test_get_characters_paginated(session: AsyncSession) -> None:
-    """Lines 156-157: returns paginated characters."""
-    await _seed_character(session, user_id="p" * 64, display_name="PagHero1")
-    await _seed_character(session, user_id="q" * 64, display_name="PagHero2")
+    """Returns paginated characters."""
+    await _seed_character(session, display_name="PagHero1")
+    await _seed_character(session, display_name="PagHero2")
 
     result = await services.get_characters_paginated(session, limit=10, offset=0)
 
@@ -306,15 +287,13 @@ async def test_get_characters_paginated(session: AsyncSession) -> None:
     assert len(result.items) >= 2
 
 
-# ── Test 17: update_position no map ──────────────────────
+# ── Test 16: update_position no map ──────────────────────
 
 
 async def test_update_position_no_map(session: AsyncSession) -> None:
-    """Lines 172-176: position update succeeds when character has no map."""
-    user_id = "r" * 64
+    """Position update succeeds when character has no map."""
     char = await _seed_character(
         session,
-        user_id=user_id,
         display_name="NoMapHero",
         map_id=None,
     )

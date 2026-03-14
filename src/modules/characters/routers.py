@@ -5,7 +5,6 @@ from dishka import FromDishka
 from fastapi import APIRouter, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.exceptions import ValidationError as AppValidationError
 from src.core.openapi import AuthAwareDishkaRoute
 from src.core.types.dto import PaginatedResponse
 from src.modules.auth.dependencies import require_permission
@@ -21,20 +20,12 @@ from src.modules.characters.dto import (
 router = APIRouter(prefix="/characters", tags=["characters"], route_class=AuthAwareDishkaRoute)
 
 
-def _require_public_key(user: User) -> str:
-    if user.public_key is None:
-        msg = "Wallet authentication required to manage characters"
-        raise AppValidationError(msg)
-    return user.public_key
-
-
 @router.get("/me")
 async def get_my_character(
     user: FromDishka[User],
     session: FromDishka[AsyncSession],
 ) -> PlayerCharacterReadDTO:
-    public_key = _require_public_key(user)
-    return await services.get_my_character(session, public_key)
+    return await services.get_my_character(session, user.id)
 
 
 @router.post("/me", status_code=status.HTTP_201_CREATED)
@@ -43,8 +34,7 @@ async def create_character(
     user: FromDishka[User],
     session: FromDishka[AsyncSession],
 ) -> PlayerCharacterReadDTO:
-    public_key = _require_public_key(user)
-    result = await services.create_character(session, public_key, data)
+    result = await services.create_character(session, user.id, data)
     await session.commit()
     return result
 
@@ -55,8 +45,7 @@ async def update_character(
     user: FromDishka[User],
     session: FromDishka[AsyncSession],
 ) -> PlayerCharacterReadDTO:
-    public_key = _require_public_key(user)
-    result = await services.update_character(session, public_key, data)
+    result = await services.update_character(session, user.id, data)
     await session.commit()
     return result
 

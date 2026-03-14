@@ -52,10 +52,9 @@ def _auth_cookies(user_id: uuid.UUID, permissions: list[str]) -> dict[str, str]:
 
 
 async def _create_character(session: "AsyncSession", user: User) -> PlayerCharacter:
-    assert user.public_key is not None
     char = PlayerCharacter(
         id=uuid.uuid4(),
-        user_id=user.public_key,
+        user_id=user.id,
         display_name=f"hero-{uuid.uuid4().hex[:8]}",
     )
     session.add(char)

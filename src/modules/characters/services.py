@@ -23,12 +23,9 @@ if TYPE_CHECKING:
 
 
 async def get_character_for_user(session: "AsyncSession", user: "User") -> PlayerCharacter:
-    """Resolve User → PlayerCharacter via wallet public_key."""
-    if user.public_key is None:
-        msg = "Wallet authentication required"
-        raise ValidationError(msg)
+    """Resolve User → PlayerCharacter via user.id."""
     repo = PlayerCharacterRepository(session)
-    character = await repo.get_by_user_id(user.public_key)
+    character = await repo.get_by_user_id(user.id)
     if character is None:
         msg = "Character not found"
         raise NotFoundError(msg)
@@ -36,7 +33,7 @@ async def get_character_for_user(session: "AsyncSession", user: "User") -> Playe
 
 
 async def create_character(
-    session: AsyncSession, user_id: str, data: PlayerCharacterCreateDTO
+    session: AsyncSession, user_id: uuid.UUID, data: PlayerCharacterCreateDTO
 ) -> PlayerCharacterReadDTO:
     character_repo = PlayerCharacterRepository(session)
     map_repo = MapRepository(session)
@@ -48,7 +45,7 @@ async def create_character(
 
     display_name = data.display_name.strip()
     if not display_name:
-        display_name = f"Player_{user_id[:8]}"
+        display_name = f"Player_{str(user_id)[:8]}"
 
     existing_name = await character_repo.get_by_display_name(display_name)
     if existing_name is not None:
@@ -100,7 +97,7 @@ async def create_character(
     return result
 
 
-async def get_my_character(session: AsyncSession, user_id: str) -> PlayerCharacterReadDTO:
+async def get_my_character(session: AsyncSession, user_id: uuid.UUID) -> PlayerCharacterReadDTO:
     repo = PlayerCharacterRepository(session)
     instance = await repo.get_by_user_id(user_id)
     if instance is None:
@@ -110,7 +107,7 @@ async def get_my_character(session: AsyncSession, user_id: str) -> PlayerCharact
 
 
 async def update_character(
-    session: AsyncSession, user_id: str, data: PlayerCharacterUpdateDTO
+    session: AsyncSession, user_id: uuid.UUID, data: PlayerCharacterUpdateDTO
 ) -> PlayerCharacterReadDTO:
     repo = PlayerCharacterRepository(session)
     instance = await repo.get_by_user_id(user_id)

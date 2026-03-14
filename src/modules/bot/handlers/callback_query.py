@@ -115,6 +115,8 @@ async def _resolve_and_apply(
             challenger_id=challenger_user.id,
             ttl_minutes=settings.telegram.challenge_ttl_minutes,
         )
+    except ValidationError as e:
+        return e.detail
     except Exception:
         logger.exception("Failed to find/create challenge for tg user {}", challenger_telegram_id)
         return "Something went wrong"

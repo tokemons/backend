@@ -13,7 +13,7 @@ class PlayerCharacterCreateDTO(BaseDTO):
 
 class PlayerCharacterReadDTO(BaseDTO):
     id: uuid.UUID
-    user_id: str
+    user_id: uuid.UUID
     display_name: str
     current_map_id: uuid.UUID | None
     x: int

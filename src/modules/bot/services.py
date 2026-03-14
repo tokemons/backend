@@ -27,7 +27,7 @@ async def get_challenge_card_data(session: AsyncSession, telegram_id: int) -> Ch
             CreatureSpecies.sprite_front,
             CreatureSpecies.sprite_front_shiny,
         )
-        .join(PlayerCharacter, PlayerCharacter.user_id == User.public_key)
+        .join(PlayerCharacter, PlayerCharacter.user_id == User.id)
         .join(PartySlot, PartySlot.character_id == PlayerCharacter.id)
         .join(PlayerCreature, PlayerCreature.id == PartySlot.creature_id)
         .join(CreatureSpecies, CreatureSpecies.id == PlayerCreature.species_id)

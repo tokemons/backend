@@ -4,7 +4,6 @@ from dishka import FromDishka
 from fastapi import APIRouter, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.exceptions import ValidationError as AppValidationError
 from src.core.openapi import AuthAwareDishkaRoute
 from src.core.types.dto import PaginatedResponse
 from src.modules.auth.models import User
@@ -23,10 +22,7 @@ router = APIRouter(prefix="/currency", tags=["currency"], route_class=AuthAwareD
 
 
 async def _require_character(user: User, session: AsyncSession) -> PlayerCharacterReadDTO:
-    if user.public_key is None:
-        msg = "Wallet authentication required"
-        raise AppValidationError(msg)
-    return await character_services.get_my_character(session, user.public_key)
+    return await character_services.get_my_character(session, user.id)
 
 
 @router.get("/balance")

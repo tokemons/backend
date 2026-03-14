@@ -18,9 +18,8 @@ class PlayerCharacter(SAModel):
     __tablename__ = "player_characters"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[str] = mapped_column(
-        String(64),
-        ForeignKey("users.public_key"),
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id"),
         unique=True,
         index=True,
     )
@@ -42,7 +41,6 @@ class PlayerCharacter(SAModel):
 
     user: Mapped["User"] = relationship(
         foreign_keys=[user_id],
-        primaryjoin="PlayerCharacter.user_id == User.public_key",
         lazy="noload",
     )
     current_map: Mapped["Map | None"] = relationship(

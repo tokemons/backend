@@ -16,12 +16,12 @@ if TYPE_CHECKING:
 
 
 async def _seed_character(session: AsyncSession) -> PlayerCharacter:
-    user = User(public_key=uuid.uuid4().hex + "a" * 32, wallet_addresses=[])
+    user = User(id=uuid.uuid4(), wallet_addresses=[])
     session.add(user)
     await session.flush()
 
     character = PlayerCharacter(
-        user_id=user.public_key,
+        user_id=user.id,
         display_name=f"Hero_{uuid.uuid4().hex[:8]}",
         x=0,
         y=0,

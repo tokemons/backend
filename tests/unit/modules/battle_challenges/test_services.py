@@ -20,6 +20,10 @@ from tests.factories.battle_challenges import build_challenge_read_dto
 
 _PATCH_CHALLENGE_REPO = "src.modules.battle_challenges.services.BattleChallengeRepository"
 _PATCH_APPLICANT_REPO = "src.modules.battle_challenges.services.BattleChallengeApplicantRepository"
+_PATCH_ASSERT_BATTLE_READY = "src.modules.battle_challenges.services._assert_battle_ready"
+_PATCH_CHAR_REPO = "src.modules.characters.repositories.PlayerCharacterRepository"
+_PATCH_PARTY_SLOT_REPO = "src.modules.player_creatures.repositories.PartySlotRepository"
+_PATCH_CREATURE_REPO = "src.modules.player_creatures.repositories.PlayerCreatureRepository"
 
 
 def _make_challenge_model(**kwargs: Any) -> MagicMock:
@@ -71,12 +75,16 @@ class TestCreateChallenge:
         repo.get_active_for_user.return_value = None
         repo.save.return_value = expected
 
-        with patch(_PATCH_CHALLENGE_REPO, return_value=repo):
+        with (
+            patch(_PATCH_CHALLENGE_REPO, return_value=repo),
+            patch(_PATCH_ASSERT_BATTLE_READY, new_callable=AsyncMock) as mock_ready,
+        ):
             result = await create_challenge(session, challenger_id, ttl_minutes=10)
 
         assert result == expected
         repo.get_active_for_user.assert_awaited_once_with(challenger_id)
         repo.save.assert_awaited_once()
+        mock_ready.assert_awaited_once_with(session, challenger_id)
 
     async def test_conflict_existing_open_challenge(self) -> None:
         session = AsyncMock()
@@ -122,6 +130,7 @@ class TestApplyToChallenge:
         with (
             patch(_PATCH_CHALLENGE_REPO, return_value=challenge_repo),
             patch(_PATCH_APPLICANT_REPO, return_value=applicant_repo),
+            patch(_PATCH_ASSERT_BATTLE_READY, new_callable=AsyncMock),
         ):
             result = await apply_to_challenge(session, challenge_id, applicant_id)
 
@@ -596,7 +605,10 @@ class TestFindOrCreateChallenge:
         repo.get_active_for_user.return_value = None
         repo.save.return_value = expected
 
-        with patch(_PATCH_CHALLENGE_REPO, return_value=repo):
+        with (
+            patch(_PATCH_CHALLENGE_REPO, return_value=repo),
+            patch(_PATCH_ASSERT_BATTLE_READY, new_callable=AsyncMock),
+        ):
             result = await find_or_create_challenge(session, challenger_id, ttl_minutes=10)
 
         assert result == expected
@@ -739,3 +751,101 @@ class TestResolveUserByTelegramId:
         result = await resolve_user_by_telegram_id(session, 99999)
 
         assert result is None
+
+
+# ── _assert_battle_ready ──
+
+
+class TestAssertBattleReady:
+    async def test_no_character_raises(self) -> None:
+        from src.modules.battle_challenges.services import _assert_battle_ready
+
+        session = AsyncMock()
+        char_repo = AsyncMock()
+        char_repo.get_by_user_id.return_value = None
+
+        with (
+            patch(_PATCH_CHAR_REPO, return_value=char_repo),
+            pytest.raises(ValidationError, match="You need a character"),
+        ):
+            await _assert_battle_ready(session, uuid.uuid4())
+
+    async def test_no_party_slot_raises(self) -> None:
+        from src.modules.battle_challenges.services import _assert_battle_ready
+
+        session = AsyncMock()
+        character = MagicMock()
+        character.id = uuid.uuid4()
+
+        char_repo = AsyncMock()
+        char_repo.get_by_user_id.return_value = character
+
+        party_repo = AsyncMock()
+        party_repo.get_by_slot.return_value = None
+
+        with (
+            patch(_PATCH_CHAR_REPO, return_value=char_repo),
+            patch(_PATCH_PARTY_SLOT_REPO, return_value=party_repo),
+            pytest.raises(ValidationError, match="You need a creature in your party"),
+        ):
+            await _assert_battle_ready(session, uuid.uuid4())
+
+    async def test_dead_creature_raises(self) -> None:
+        from src.modules.battle_challenges.services import _assert_battle_ready
+
+        session = AsyncMock()
+        character = MagicMock()
+        character.id = uuid.uuid4()
+
+        char_repo = AsyncMock()
+        char_repo.get_by_user_id.return_value = character
+
+        slot = MagicMock()
+        slot.creature_id = uuid.uuid4()
+
+        party_repo = AsyncMock()
+        party_repo.get_by_slot.return_value = slot
+
+        creature = MagicMock()
+        creature.current_hp = 0
+
+        creature_repo = AsyncMock()
+        creature_repo.get_by_id.return_value = creature
+
+        with (
+            patch(_PATCH_CHAR_REPO, return_value=char_repo),
+            patch(_PATCH_PARTY_SLOT_REPO, return_value=party_repo),
+            patch(_PATCH_CREATURE_REPO, return_value=creature_repo),
+            pytest.raises(ValidationError, match="Your lead creature must be alive"),
+        ):
+            await _assert_battle_ready(session, uuid.uuid4())
+
+    async def test_happy_path(self) -> None:
+        from src.modules.battle_challenges.services import _assert_battle_ready
+
+        session = AsyncMock()
+        character = MagicMock()
+        character.id = uuid.uuid4()
+
+        char_repo = AsyncMock()
+        char_repo.get_by_user_id.return_value = character
+
+        slot = MagicMock()
+        slot.creature_id = uuid.uuid4()
+
+        party_repo = AsyncMock()
+        party_repo.get_by_slot.return_value = slot
+
+        creature = MagicMock()
+        creature.current_hp = 20
+
+        creature_repo = AsyncMock()
+        creature_repo.get_by_id.return_value = creature
+
+        with (
+            patch(_PATCH_CHAR_REPO, return_value=char_repo),
+            patch(_PATCH_PARTY_SLOT_REPO, return_value=party_repo),
+            patch(_PATCH_CREATURE_REPO, return_value=creature_repo),
+        ):
+            # Should not raise
+            await _assert_battle_ready(session, uuid.uuid4())

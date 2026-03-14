@@ -34,15 +34,14 @@ async def _create_user(session: AsyncSession, *, telegram_id: int | None = None)
 async def _create_user_with_creature(
     session: "AsyncSession",
 ) -> tuple[User, PlayerCharacter, PlayerCreature]:
-    """Create a user with public_key, character, species, creature and party slot 0."""
-    public_key = uuid.uuid4().hex[:64]
-    user = User(id=uuid.uuid4(), public_key=public_key, wallet_addresses=[])
+    """Create a user with character, species, creature and party slot 0."""
+    user = User(id=uuid.uuid4(), wallet_addresses=[])
     session.add(user)
     await session.flush()
 
     char = PlayerCharacter(
         id=uuid.uuid4(),
-        user_id=public_key,
+        user_id=user.id,
         display_name=f"hero-{uuid.uuid4().hex[:8]}",
     )
     session.add(char)

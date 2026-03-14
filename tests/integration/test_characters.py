@@ -123,11 +123,11 @@ async def test_get_my_character_not_exists(
     assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
-async def test_require_public_key_no_wallet(
+async def test_no_wallet_user_can_access_characters(
     api_client: AsyncClient,
     session: AsyncSession,
 ) -> None:
-    """Endpoints reject users without public_key (no wallet)."""
+    """Users without public_key (no wallet) can now manage characters."""
     user, perms = await _create_user_with_permissions(
         session,
         permission_slugs=[],
@@ -135,8 +135,9 @@ async def test_require_public_key_no_wallet(
         public_key=None,
     )
     api_client.cookies = _auth_cookies(user.id, perms)
+    # Should get 404 (no character yet), not 422 (validation error)
     response = await api_client.get("/v1/characters/me")
-    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
 async def test_create_character_endpoint(
@@ -232,7 +233,7 @@ async def test_list_characters_admin_endpoint(
     await session.flush()
 
     char = PlayerCharacter(
-        user_id="c" * 64,
+        user_id=another_user.id,
         display_name="ListHero",
         current_map_id=None,
     )
@@ -261,7 +262,7 @@ async def test_get_character_by_id_admin_endpoint(
     await session.flush()
 
     char = PlayerCharacter(
-        user_id="d" * 64,
+        user_id=another_user.id,
         display_name="AdminViewHero",
         current_map_id=None,
     )
