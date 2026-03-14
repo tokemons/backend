@@ -9,12 +9,15 @@ from loguru import logger
 from src.config import settings
 from src.core.exceptions import ConflictError, NotFoundError, ValidationError
 from src.db.session import AsyncSessionMaker
+from src.modules.battle_challenges.repositories import BattleChallengeApplicantRepository
 from src.modules.battle_challenges.services import (
     apply_to_challenge,
     find_or_create_challenge,
     resolve_user_by_telegram_id,
+    set_inline_message_id,
 )
 from src.modules.bot.constants import CALLBACK_ACCEPT_BATTLE, CALLBACK_ACCEPT_BATTLE_TG
+from src.modules.bot.notifications import update_challenge_applicant_count
 
 if TYPE_CHECKING:
     from aiogram import Router
@@ -60,9 +63,28 @@ async def _process_accept_by_telegram_id(callback: CallbackQuery, challenger_tel
         return "Cannot apply to your own challenge"
 
     async with AsyncSessionMaker() as session:
-        error = await _resolve_and_apply(session, applicant_telegram_id, challenger_telegram_id)
-        if error is not None:
-            return error
+        result = await _resolve_and_apply(
+            session,
+            applicant_telegram_id,
+            challenger_telegram_id,
+            callback.inline_message_id,
+        )
+        if isinstance(result, str):
+            return result
+
+        challenge_id = result
+
+    # Update inline button with applicant count (fire-and-forget)
+    if callback.inline_message_id and callback.bot and challenge_id is not None:
+        async with AsyncSessionMaker() as session:
+            applicant_repo = BattleChallengeApplicantRepository(session)
+            count = await applicant_repo.count_pending_applicants(challenge_id)
+        await update_challenge_applicant_count(
+            callback.bot,
+            callback.inline_message_id,
+            challenger_telegram_id,
+            count,
+        )
 
     return "Request sent! Wait for the challenger."
 
@@ -71,8 +93,12 @@ async def _resolve_and_apply(
     session: AsyncSession,
     applicant_telegram_id: int,
     challenger_telegram_id: int,
-) -> str | None:
-    """Resolve users, find/create challenge, and apply. Return error message or None on success."""
+    inline_message_id: str | None = None,
+) -> str | uuid.UUID | None:
+    """Resolve users, find/create challenge, and apply.
+
+    Return error message (str) or challenge_id (UUID) on success, None if apply succeeded but no challenge_id.
+    """
     applicant_user = await resolve_user_by_telegram_id(session, applicant_telegram_id)
     if applicant_user is None:
         bot_username = settings.telegram.bot_username
@@ -92,7 +118,15 @@ async def _resolve_and_apply(
         logger.exception("Failed to find/create challenge for tg user {}", challenger_telegram_id)
         return "Something went wrong"
 
-    return await _try_apply(session, challenge.id, applicant_user.id)
+    # Capture inline_message_id on the challenge
+    if inline_message_id:
+        await set_inline_message_id(session, challenge.id, inline_message_id)
+
+    error = await _try_apply(session, challenge.id, applicant_user.id)
+    if error is not None:
+        return error
+
+    return challenge.id
 
 
 async def _try_apply(session: AsyncSession, challenge_id: uuid.UUID, applicant_id: uuid.UUID) -> str | None:

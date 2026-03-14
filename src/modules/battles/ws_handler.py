@@ -66,9 +66,15 @@ async def _handle_action(
     async with container() as request_scope:
         session = await request_scope.get(AsyncSession)
         try:
-            result = await battle_service.submit_action(session, battle_session_manager, character_id, action_dto)
-            if result is not None:
-                await session.commit()
+            event_bus = websocket.app.state.event_bus
+            result = await battle_service.submit_action(
+                session,
+                battle_session_manager,
+                event_bus,
+                character_id,
+                action_dto,
+            )
+            await session.commit()
         except Exception as exc:
             await _send_error(websocket, "ACTION_FAILED", str(exc), message.request_id)
             return

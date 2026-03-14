@@ -46,6 +46,11 @@ class BattleChallengeRepository(BaseRepository[BattleChallenge, BattleChallengeC
         result = await self._session.execute(query)
         return result.scalar_one_or_none()
 
+    async def get_by_battle_id(self, battle_id: uuid.UUID) -> BattleChallenge | None:
+        query = select(BattleChallenge).where(BattleChallenge.battle_id == battle_id)
+        result = await self._session.execute(query)
+        return result.scalar_one_or_none()
+
     async def get_for_update(self, challenge_id: uuid.UUID) -> BattleChallenge | None:
         query = select(BattleChallenge).where(BattleChallenge.id == challenge_id).with_for_update()
         result = await self._session.execute(query)
@@ -136,6 +141,18 @@ class BattleChallengeApplicantRepository:
         )
         result = await self._session.execute(query)
         return result.scalars().all()
+
+    async def count_pending_applicants(self, challenge_id: uuid.UUID) -> int:
+        query = (
+            select(func.count())
+            .select_from(BattleChallengeApplicant)
+            .where(
+                BattleChallengeApplicant.challenge_id == challenge_id,
+                BattleChallengeApplicant.status == ApplicantStatus.PENDING,
+            )
+        )
+        result = await self._session.execute(query)
+        return result.scalar_one()
 
     async def decline_all_except(self, challenge_id: uuid.UUID, accepted_id: uuid.UUID) -> list[uuid.UUID]:
         """Decline all applicants except the accepted one. Return declined applicant user IDs."""

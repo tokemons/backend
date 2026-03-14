@@ -140,7 +140,7 @@ async def _resolve_move_action(
         msg = "Move has no PP remaining"
         raise ValidationError(msg)
 
-    # Decrement PP (flushed in transaction; rolled back if turn doesn't complete)
+    # Decrement PP (committed after submit_action returns)
     creature_move.current_pp -= 1
     await session.flush()
 
@@ -182,6 +182,7 @@ def _get_creature_id_for_participant(
 async def submit_action(
     session: AsyncSession,
     session_manager: BattleSessionManager,
+    event_bus: EventBus,
     character_id: uuid.UUID,
     action_dto: SubmitActionDTO,
 ) -> TurnResult | None:
@@ -247,6 +248,26 @@ async def submit_action(
             turn_result.winner_character_id,
             status,
         )
+
+        # Emit BattleCompleted (same pattern as forfeit_battle)
+        if turn_result.winner_character_id is not None:
+            loser_id = (
+                battle_session.opponent_id
+                if turn_result.winner_character_id == battle_session.initiator_id
+                else battle_session.initiator_id
+            )
+            if loser_id is not None:
+                from src.core.events.events import BattleCompleted
+
+                await event_bus.emit(
+                    BattleCompleted(
+                        battle_id=battle_session.battle_id,
+                        winner_character_id=turn_result.winner_character_id,
+                        loser_character_id=loser_id,
+                        battle_type=battle_session.battle_type.value,
+                    ),
+                    session,
+                )
 
     return turn_result
 

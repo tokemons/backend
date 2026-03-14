@@ -218,15 +218,17 @@ class TestSubmitAction:
     async def test_no_active_battle(self) -> None:
         session = AsyncMock()
         manager = BattleSessionManager()
+        event_bus = AsyncMock()
 
         dto = SubmitActionDTO(action="attack", move_id=uuid.uuid4())
 
         with pytest.raises(NotFoundError, match="No active battle found"):
-            await battle_service.submit_action(session, manager, uuid.uuid4(), dto)
+            await battle_service.submit_action(session, manager, event_bus, uuid.uuid4(), dto)
 
     async def test_pvp_stores_initiator_action_waits_for_opponent(self) -> None:
         session = AsyncMock()
         manager = BattleSessionManager()
+        event_bus = AsyncMock()
 
         initiator_id = uuid.uuid4()
         opponent_id = uuid.uuid4()
@@ -241,7 +243,7 @@ class TestSubmitAction:
         resolved_action = build_turn_action()
 
         with patch(_PATCH_RESOLVE_MOVE, return_value=resolved_action):
-            result = await battle_service.submit_action(session, manager, initiator_id, dto)
+            result = await battle_service.submit_action(session, manager, event_bus, initiator_id, dto)
 
         assert result is None
         assert bs.initiator_action is not None
@@ -250,6 +252,7 @@ class TestSubmitAction:
     async def test_pvp_stores_opponent_action(self) -> None:
         session = AsyncMock()
         manager = BattleSessionManager()
+        event_bus = AsyncMock()
 
         initiator_id = uuid.uuid4()
         opponent_id = uuid.uuid4()
@@ -264,7 +267,7 @@ class TestSubmitAction:
         resolved_action = build_turn_action()
 
         with patch(_PATCH_RESOLVE_MOVE, return_value=resolved_action):
-            result = await battle_service.submit_action(session, manager, opponent_id, dto)
+            result = await battle_service.submit_action(session, manager, event_bus, opponent_id, dto)
 
         assert result is None
         assert bs.opponent_action is not None
@@ -273,6 +276,7 @@ class TestSubmitAction:
     async def test_wild_auto_generates_opponent_and_resolves(self) -> None:
         session = AsyncMock()
         manager = BattleSessionManager()
+        event_bus = AsyncMock()
 
         initiator_id = uuid.uuid4()
         battle_id = uuid.uuid4()
@@ -297,7 +301,7 @@ class TestSubmitAction:
             patch(_PATCH_TURN_REPO, return_value=turn_repo),
             patch(_PATCH_RESOLVE_TURN, return_value=turn_result),
         ):
-            result = await battle_service.submit_action(session, manager, initiator_id, dto)
+            result = await battle_service.submit_action(session, manager, event_bus, initiator_id, dto)
 
         assert result is not None
         assert result.battle_ended is False
@@ -306,6 +310,7 @@ class TestSubmitAction:
     async def test_both_actions_resolve_turn_pvp(self) -> None:
         session = AsyncMock()
         manager = BattleSessionManager()
+        event_bus = AsyncMock()
 
         initiator_id = uuid.uuid4()
         opponent_id = uuid.uuid4()
@@ -333,7 +338,7 @@ class TestSubmitAction:
             patch(_PATCH_TURN_REPO, return_value=turn_repo),
             patch(_PATCH_RESOLVE_TURN, return_value=turn_result),
         ):
-            result = await battle_service.submit_action(session, manager, initiator_id, dto)
+            result = await battle_service.submit_action(session, manager, event_bus, initiator_id, dto)
 
         assert result is not None
         turn_repo.save.assert_awaited_once()
@@ -341,6 +346,7 @@ class TestSubmitAction:
     async def test_battle_end_calls_end_battle(self) -> None:
         session = AsyncMock()
         manager = BattleSessionManager()
+        event_bus = AsyncMock()
 
         initiator_id = uuid.uuid4()
         battle_id = uuid.uuid4()
@@ -366,15 +372,59 @@ class TestSubmitAction:
             patch(_PATCH_RESOLVE_TURN, return_value=turn_result),
             patch(_PATCH_END_BATTLE) as mock_end,
         ):
-            result = await battle_service.submit_action(session, manager, initiator_id, dto)
+            result = await battle_service.submit_action(session, manager, event_bus, initiator_id, dto)
 
         assert result is not None
         assert result.battle_ended is True
         mock_end.assert_awaited_once()
 
+    async def test_battle_end_emits_battle_completed_event(self) -> None:
+        session = AsyncMock()
+        manager = BattleSessionManager()
+        event_bus = AsyncMock()
+        event_bus.emit = AsyncMock()
+
+        initiator_id = uuid.uuid4()
+        opponent_id = uuid.uuid4()
+        battle_id = uuid.uuid4()
+        bs = build_battle_session(
+            battle_id=battle_id,
+            initiator_id=initiator_id,
+            opponent_id=opponent_id,
+            battle_type=BattleType.PVP,
+        )
+        bs.opponent_action = build_turn_action()
+        manager.create_session(bs)
+
+        dto = SubmitActionDTO(action="attack", move_id=uuid.uuid4())
+        turn_result = TurnResult(events=[], battle_ended=True, winner_character_id=initiator_id)
+        resolved_action = build_turn_action()
+
+        battle_repo = AsyncMock()
+        battle_repo.get_by_id.return_value = _make_battle_model(id=battle_id)
+        turn_repo = AsyncMock()
+
+        with (
+            patch(_PATCH_RESOLVE_MOVE, return_value=resolved_action),
+            patch(_PATCH_BATTLE_REPO, return_value=battle_repo),
+            patch(_PATCH_TURN_REPO, return_value=turn_repo),
+            patch(_PATCH_RESOLVE_TURN, return_value=turn_result),
+            patch(_PATCH_END_BATTLE),
+        ):
+            result = await battle_service.submit_action(session, manager, event_bus, initiator_id, dto)
+
+        assert result is not None
+        assert result.battle_ended is True
+        event_bus.emit.assert_awaited_once()
+        emitted_event = event_bus.emit.call_args[0][0]
+        assert emitted_event.battle_id == battle_id
+        assert emitted_event.winner_character_id == initiator_id
+        assert emitted_event.loser_character_id == opponent_id
+
     async def test_non_participant_raises(self) -> None:
         session = AsyncMock()
         manager = BattleSessionManager()
+        event_bus = AsyncMock()
 
         initiator_id = uuid.uuid4()
         opponent_id = uuid.uuid4()
@@ -389,7 +439,7 @@ class TestSubmitAction:
         dto = SubmitActionDTO(action="attack", move_id=uuid.uuid4())
 
         with pytest.raises(NotFoundError, match="No active battle found"):
-            await battle_service.submit_action(session, manager, outsider_id, dto)
+            await battle_service.submit_action(session, manager, event_bus, outsider_id, dto)
 
 
 class TestResolveMoveAction:

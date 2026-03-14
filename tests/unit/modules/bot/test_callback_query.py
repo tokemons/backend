@@ -18,10 +18,15 @@ _PATCH_FIND_OR_CREATE = "src.modules.bot.handlers.callback_query.find_or_create_
 _PATCH_SESSION_MAKER = "src.modules.bot.handlers.callback_query.AsyncSessionMaker"
 
 
+_PATCH_SET_INLINE_MSG_ID = "src.modules.bot.handlers.callback_query.set_inline_message_id"
+
+
 def _make_callback(telegram_id: int = 12345) -> MagicMock:
     cb = AsyncMock()
     cb.from_user = MagicMock()
     cb.from_user.id = telegram_id
+    cb.inline_message_id = None
+    cb.bot = None
     return cb
 
 
@@ -169,6 +174,7 @@ class TestProcessAcceptByTelegramId:
             patch(_PATCH_RESOLVE_USER, side_effect=resolve_side_effect),
             patch(_PATCH_FIND_OR_CREATE, return_value=challenge),
             patch(_PATCH_APPLY, return_value=MagicMock()),
+            patch(_PATCH_SET_INLINE_MSG_ID),
         ):
             result = await _process_accept_by_telegram_id(cb, challenger_telegram_id=111)
 

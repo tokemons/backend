@@ -4,7 +4,12 @@ from typing import TYPE_CHECKING
 
 from loguru import logger
 
-from src.modules.bot.keyboards import expired_keyboard, fighting_keyboard
+from src.modules.bot.keyboards import (
+    accept_battle_keyboard_by_telegram_id,
+    completed_keyboard,
+    expired_keyboard,
+    fighting_keyboard,
+)
 
 if TYPE_CHECKING:
     import uuid
@@ -30,6 +35,31 @@ async def update_challenge_to_fighting(bot: Bot, inline_message_id: str, deep_li
         )
     except Exception:
         logger.exception("Failed to update inline message to fighting state")
+
+
+async def update_challenge_to_completed(bot: Bot, inline_message_id: str, bot_username: str) -> None:
+    try:
+        await bot.edit_message_reply_markup(
+            inline_message_id=inline_message_id,
+            reply_markup=completed_keyboard(bot_username),
+        )
+    except Exception:
+        logger.exception("Failed to update inline message to completed state")
+
+
+async def update_challenge_applicant_count(
+    bot: Bot,
+    inline_message_id: str,
+    telegram_id: int,
+    count: int,
+) -> None:
+    try:
+        await bot.edit_message_reply_markup(
+            inline_message_id=inline_message_id,
+            reply_markup=accept_battle_keyboard_by_telegram_id(telegram_id, count),
+        )
+    except Exception:
+        logger.exception("Failed to update inline message applicant count")
 
 
 async def notify_accepted_applicant(

@@ -1,6 +1,7 @@
 from typing import TYPE_CHECKING
 
 from src.core.events.events import (
+    BattleCompleted,
     CreatureCaptured,
     CreatureDefeated,
     CreatureLevelUp,
@@ -13,6 +14,7 @@ from src.core.events.events import (
     TrainerDefeated,
     ZoneEntered,
 )
+from src.modules.battle_challenges.handlers import handle_battle_completed
 from src.modules.quests.handlers import (
     handle_quest_creature_captured,
     handle_quest_creature_defeated,
@@ -47,3 +49,6 @@ def register_event_handlers(event_bus: EventBus) -> None:
     event_bus.subscribe(ItemAcquired, handle_quest_item_acquired)
     event_bus.subscribe(ItemUsed, handle_quest_item_used)
     event_bus.subscribe(NPCTalkedTo, handle_quest_npc_talked)
+
+    # Battle challenge lifecycle
+    event_bus.subscribe(BattleCompleted, handle_battle_completed)

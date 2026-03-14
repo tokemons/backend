@@ -82,6 +82,8 @@ class TestHandleAction:
             request_id="req-1",
         )
         ws = AsyncMock()
+        ws.app = MagicMock()
+        ws.app.state.event_bus = AsyncMock()
         session = AsyncMock()
         container = _make_container_mock(session)
 
@@ -100,6 +102,7 @@ class TestHandleAction:
 
             await ws_handler._handle_action(char_id, message, ws, container)
 
+        session.commit.assert_awaited_once()
         ws.send_text.assert_awaited()
         sent = ws.send_text.call_args[0][0]
         assert "battle.waiting" in sent
@@ -111,6 +114,8 @@ class TestHandleAction:
             payload={"action": "attack"},
         )
         ws = AsyncMock()
+        ws.app = MagicMock()
+        ws.app.state.event_bus = AsyncMock()
         session = AsyncMock()
         container = _make_container_mock(session)
 
@@ -188,6 +193,8 @@ class TestHandleActionTurnTimer:
         char_id = uuid.uuid4()
         message = WSMessage(type="battle.action", payload={"action": "attack"})
         ws = AsyncMock()
+        ws.app = MagicMock()
+        ws.app.state.event_bus = AsyncMock()
         session = AsyncMock()
         container = _make_container_mock(session)
 
@@ -220,6 +227,8 @@ class TestHandleActionTurnTimer:
         char_id = uuid.uuid4()
         message = WSMessage(type="battle.action", payload={"action": "attack"})
         ws = AsyncMock()
+        ws.app = MagicMock()
+        ws.app.state.event_bus = AsyncMock()
         session = AsyncMock()
         container = _make_container_mock(session)
 
@@ -422,6 +431,8 @@ class TestHandleActionException:
             request_id="req-err",
         )
         ws = AsyncMock()
+        ws.app = MagicMock()
+        ws.app.state.event_bus = AsyncMock()
         session = AsyncMock()
         container = _make_container_mock(session)
 

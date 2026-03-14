@@ -32,6 +32,13 @@ if TYPE_CHECKING:
     from src.modules.battles.services.session_manager import BattleSessionManager
 
 
+async def set_inline_message_id(session: AsyncSession, challenge_id: uuid.UUID, inline_message_id: str) -> None:
+    repo = BattleChallengeRepository(session)
+    challenge = await repo.get_by_id(challenge_id)
+    if challenge is not None and not challenge.inline_message_id:
+        challenge.inline_message_id = inline_message_id
+
+
 async def create_challenge(
     session: AsyncSession,
     challenger_id: uuid.UUID,

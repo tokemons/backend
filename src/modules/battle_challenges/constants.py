@@ -6,6 +6,7 @@ class ChallengeStatus(StrEnum):
     FIGHTING = "fighting"
     EXPIRED = "expired"
     CANCELLED = "cancelled"
+    COMPLETED = "completed"
 
 
 class ApplicantStatus(StrEnum):

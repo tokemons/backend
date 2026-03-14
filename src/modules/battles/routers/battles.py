@@ -71,13 +71,15 @@ async def submit_action(
     body: SubmitActionDTO,
     user: FromDishka[User],
     session: FromDishka[AsyncSession],
+    request: Request,
 ) -> BattleActionResponseDTO:
     character = await get_character_for_user(session, user)
     # Capture session ref before submit (session may be removed if battle ends)
     battle_session = battle_session_manager.get_session_for_character(character.id)
-    turn_result = await battle_service.submit_action(session, battle_session_manager, character.id, body)
+    event_bus = request.app.state.event_bus
+    turn_result = await battle_service.submit_action(session, battle_session_manager, event_bus, character.id, body)
+    await session.commit()
     if turn_result is not None:
-        await session.commit()
         return BattleActionResponseDTO(
             status=ActionStatus.RESOLVED,
             turn_result=TurnResultDTO(
