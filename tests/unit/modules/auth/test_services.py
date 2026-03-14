@@ -387,6 +387,29 @@ class TestRBACService:
 
         assert perms == ["users.list", "users.ban"]
 
+    async def test_revoke_role_by_id_success(self, mock_session: AsyncMock) -> None:
+        """revoke_role_by_id deletes the UserRole row and flushes."""
+        user_id = uuid.uuid4()
+        role_id = uuid.uuid4()
+
+        execute_result = MagicMock()
+        execute_result.rowcount = 1
+        mock_session.execute.return_value = execute_result
+
+        await rbac_service.revoke_role_by_id(mock_session, user_id, role_id)
+
+        mock_session.execute.assert_awaited_once()
+        mock_session.flush.assert_awaited_once()
+
+    async def test_revoke_role_by_id_not_found(self, mock_session: AsyncMock) -> None:
+        """revoke_role_by_id raises NotFoundError when user does not have the role."""
+        execute_result = MagicMock()
+        execute_result.rowcount = 0
+        mock_session.execute.return_value = execute_result
+
+        with pytest.raises(NotFoundError, match="does not have this role"):
+            await rbac_service.revoke_role_by_id(mock_session, uuid.uuid4(), uuid.uuid4())
+
 
 class TestBanService:
     @pytest.fixture
@@ -765,6 +788,104 @@ class TestAuthService:
         with pytest.raises(AuthenticationError, match="User not found"):
             await service.refresh(refresh_token, response)
 
+    async def test_refresh_invalid_sub_raises(self, mock_session: AsyncMock) -> None:
+        """Lines 154-155: non-string sub in refresh token raises AuthenticationError."""
+        service = _make_auth_service(mock_session)
+
+        # Mock validate_token to return payload with non-string sub
+        service._jwt = MagicMock()
+        service._jwt.validate_token.return_value = {"sub": 12345, "type": "refresh"}
+
+        response = MagicMock()
+        with pytest.raises(AuthenticationError, match="Invalid token payload"):
+            await service.refresh("dummy-token", response)
+
+    async def test_login_telegram_conflict_different_telegram_id(self, mock_session: AsyncMock) -> None:
+        """Lines 105-106: user already has a different telegram_id linked → ConflictError."""
+        service = _make_auth_service(mock_session)
+
+        # existing_user has telegram_id=999 from DB lookup, but current_user has telegram_id=111
+        existing_user = self._make_user()
+        existing_user.telegram_id = 111222333
+
+        service._telegram_auth = MagicMock()
+        service._telegram_auth.verify.return_value = 111222333
+
+        service._user_repo = AsyncMock()
+        service._user_repo.get_by_telegram_id.return_value = existing_user
+
+        response = MagicMock()
+        auth_data = TelegramAuthRequest(id=111222333, first_name="John", auth_date=int(time.time()), hash="dummy")
+
+        # Simulate linking: current_user already has a *different* telegram_id
+        current_user = self._make_user()
+        current_user.telegram_id = 999888777  # different from 111222333
+
+        # Since existing_user != current_user, resolve_user_for_linking raises ConflictError
+        with pytest.raises(ConflictError, match="already linked to another account"):
+            await service.login_telegram(auth_data, response, current_user=current_user)
+
+    async def test_login_telegram_user_has_different_telegram_id_raises(self, mock_session: AsyncMock) -> None:
+        """Lines 104-106: user.telegram_id != telegram_id from verify → ConflictError."""
+        service = _make_auth_service(mock_session)
+
+        # User already has a different telegram_id linked
+        existing_user = self._make_user()
+        existing_user.telegram_id = 444555666  # different from what verify returns
+
+        service._telegram_auth = MagicMock()
+        service._telegram_auth.verify.return_value = 111222333
+
+        service._user_repo = AsyncMock()
+        service._user_repo.get_by_telegram_id.return_value = None  # no user by this telegram_id
+
+        response = MagicMock()
+        auth_data = TelegramAuthRequest(id=111222333, first_name="John", auth_date=int(time.time()), hash="dummy")
+
+        # current_user already has telegram_id=444555666, linking tries to set 111222333
+        with pytest.raises(ConflictError, match="different telegram_id"):
+            await service.login_telegram(auth_data, response, current_user=existing_user)
+
+    async def test_login_telegram_profile_conflict_different_telegram_id(self, mock_session: AsyncMock) -> None:
+        """Lines 130-131: login_telegram_profile with already different telegram_id → ConflictError."""
+        service = _make_auth_service(mock_session)
+
+        existing_user = self._make_user()
+        existing_user.telegram_id = 444555666  # different from profile
+
+        service._user_repo = AsyncMock()
+        service._user_repo.get_by_telegram_id.return_value = None  # no user by profile's telegram_id
+
+        response = MagicMock()
+        profile = TelegramOAuthProfile(telegram_id=999888777, username="testuser", display_name="Test User")
+
+        with pytest.raises(ConflictError, match="different telegram_id"):
+            await service.login_telegram_profile(profile, response, current_user=existing_user)
+
+    async def test_login_telegram_profile_updates_avatar(self, mock_session: AsyncMock) -> None:
+        """Lines 142-143: avatar_url update in login_telegram_profile."""
+        service = _make_auth_service(mock_session)
+
+        existing_user = self._make_user()
+        existing_user.telegram_id = 999888777
+        existing_user.avatar_url = "https://old-avatar.com/pic.jpg"
+
+        service._user_repo = AsyncMock()
+        service._user_repo.get_by_telegram_id.return_value = existing_user
+
+        response = MagicMock()
+        profile = TelegramOAuthProfile(
+            telegram_id=999888777,
+            username="testuser",
+            display_name="Test User",
+            avatar_url="https://new-avatar.com/pic.jpg",
+        )
+        result = await service.login_telegram_profile(profile, response)
+
+        assert result.access_token
+        assert existing_user.avatar_url == "https://new-avatar.com/pic.jpg"
+        mock_session.flush.assert_awaited()
+
 
 class TestAccountLinking:
     @pytest.fixture
@@ -1063,3 +1184,48 @@ class TestTelegramMiniAppService:
         profile = self.service.verify(init_data)
 
         assert profile.display_name == "Alice"
+
+    def test_verify_invalid_json_user(self) -> None:
+        """Invalid JSON in the user field raises AuthenticationError."""
+        auth_date = str(int(time.time()))
+        params: dict[str, str] = {
+            "user": "not-valid-json{{{",
+            "auth_date": auth_date,
+        }
+        check_items = sorted(f"{k}={v}" for k, v in params.items())
+        data_check_string = "\n".join(check_items)
+        secret_key = hmac.new(b"WebAppData", self.BOT_TOKEN.encode(), hashlib.sha256).digest()
+        computed_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
+        params["hash"] = computed_hash
+        init_data = urlencode(params)
+
+        with pytest.raises(AuthenticationError, match="Invalid user JSON"):
+            self.service.verify(init_data)
+
+    def test_verify_missing_id_in_user(self) -> None:
+        """User JSON without an 'id' field raises AuthenticationError."""
+        init_data = self._make_valid_init_data()
+        # Build user data without 'id'
+        user_data = {"first_name": "NoId", "username": "noid"}
+        auth_date = str(int(time.time()))
+        params: dict[str, str] = {
+            "user": json.dumps(user_data, separators=(",", ":")),
+            "auth_date": auth_date,
+        }
+        check_items = sorted(f"{k}={v}" for k, v in params.items())
+        data_check_string = "\n".join(check_items)
+        secret_key = hmac.new(b"WebAppData", self.BOT_TOKEN.encode(), hashlib.sha256).digest()
+        computed_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
+        params["hash"] = computed_hash
+        init_data = urlencode(params)
+
+        with pytest.raises(AuthenticationError, match="Missing 'id'"):
+            self.service.verify(init_data)
+
+    def test_verify_success_with_last_name(self) -> None:
+        """Display name is 'first last' when last_name is present."""
+        init_data = self._make_valid_init_data(first_name="John", last_name="Doe")
+        profile = self.service.verify(init_data)
+
+        assert profile.display_name == "John Doe"
+        assert profile.telegram_id == 123456789

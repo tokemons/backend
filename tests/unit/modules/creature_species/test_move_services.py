@@ -40,6 +40,32 @@ class TestMoveServices:
         assert result == expected
         self.move_repo.save.assert_awaited_once_with(data)
 
+    async def test_get_move_by_id_success(self) -> None:
+        """Line 154: get_move_by_id success path."""
+        now = datetime.now(tz=UTC)
+        move = Move(
+            id=uuid.uuid4(),
+            slug="thunderbolt",
+            name="Thunderbolt",
+            description="A strong electric attack.",
+            move_type="electric",
+            category="special",
+            power=90,
+            accuracy=100,
+            pp=15,
+            priority=0,
+            effect_type=None,
+            effect_chance=None,
+            effect_metadata=None,
+            created_at=now,
+            updated_at=now,
+        )
+        self.move_repo.get_by_id_or_raise.return_value = move
+        with patch(_PATCH_MOVE, return_value=self.move_repo):
+            result = await services.get_move_by_id(self.session, move.id)
+        assert result.slug == "thunderbolt"
+        assert result.name == "Thunderbolt"
+
     async def test_get_move_by_id_not_found(self) -> None:
         self.move_repo.get_by_id_or_raise.side_effect = NotFoundError("Move not found")
         with (

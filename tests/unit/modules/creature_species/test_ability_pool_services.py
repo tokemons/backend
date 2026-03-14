@@ -130,3 +130,34 @@ class TestSpeciesAbilityPoolServices:
             pytest.raises(NotFoundError, match="not found in species pool"),
         ):
             await services.remove_ability_from_species(self.session, species_id, ability_id)
+
+    async def test_add_ability_duplicate_slot_raises_conflict(self) -> None:
+        """Lines 280-281: duplicate slot for species raises ConflictError."""
+        species_id = uuid.uuid4()
+        ability_id = uuid.uuid4()
+
+        self.species_repo.get_by_id_or_raise.return_value = AsyncMock()
+        self.ability_repo.get_by_id_or_raise.return_value = AsyncMock()
+        self.pool_repo.get_by_species_and_ability.return_value = None  # ability not duplicate
+        self.pool_repo.get_by_species_and_slot.return_value = AsyncMock()  # slot already occupied
+
+        data = SpeciesAbilityPoolCreateDTO(ability_id=ability_id, slot=1)
+        with (
+            patch(_PATCH_SPECIES, return_value=self.species_repo),
+            patch(_PATCH_ABILITY, return_value=self.ability_repo),
+            patch(_PATCH_POOL, return_value=self.pool_repo),
+            pytest.raises(ConflictError, match="Slot 1 already occupied"),
+        ):
+            await services.add_ability_to_species(self.session, species_id, data)
+
+    async def test_remove_ability_success(self) -> None:
+        """Line 305: remove_ability_from_species success path."""
+        species_id = uuid.uuid4()
+        ability_id = uuid.uuid4()
+        pool_instance = AsyncMock()
+        self.pool_repo.get_by_species_and_ability.return_value = pool_instance
+
+        with patch(_PATCH_POOL, return_value=self.pool_repo):
+            await services.remove_ability_from_species(self.session, species_id, ability_id)
+
+        self.pool_repo.delete.assert_awaited_once_with(pool_instance)

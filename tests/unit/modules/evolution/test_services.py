@@ -13,6 +13,7 @@ from src.modules.evolution.services import (
     _check_level_trigger,
     _check_time_of_day_trigger,
     _check_trade_trigger,
+    _check_trigger_eligibility,
     evolve,
     get_evolution_options,
 )
@@ -484,3 +485,84 @@ class TestEvolve:
         assert creature.special_attack == 55
         assert creature.special_defense == 55
         assert creature.speed == 42
+
+    async def test_item_trigger_item_template_not_found(self) -> None:
+        """Lines 155-156: evolve with item trigger raises NotFoundError when item template missing."""
+        session = AsyncMock()
+        creature = _make_creature(level=10, max_hp=50, current_hp=50)
+        creature_repo = AsyncMock()
+        creature_repo.get_by_id_and_owner.return_value = creature
+
+        to_species_id = uuid.uuid4()
+        trigger = _make_trigger(
+            from_species_id=creature.species_id,
+            to_species_id=to_species_id,
+            trigger_type=EvolutionTriggerType.ITEM,
+            trigger_item_slug="fire-stone",
+        )
+        trigger_repo = AsyncMock()
+        trigger_repo.get_trigger.return_value = trigger
+
+        item_repo = AsyncMock()
+        item_repo.get_by_slug.return_value = None  # item not found
+
+        with (
+            patch(_PATCH_CREATURE_REPO, return_value=creature_repo),
+            patch(_PATCH_TRIGGER_REPO, return_value=trigger_repo),
+            patch(_PATCH_ITEM_REPO, return_value=item_repo),
+            pytest.raises(NotFoundError, match="fire-stone"),
+        ):
+            await evolve(
+                session,
+                creature.id,
+                creature.owner_character_id,
+                to_species_id,
+                item_slug="fire-stone",
+            )
+
+
+class TestCheckTriggerEligibility:
+    """Lines 73-78: _check_trigger_eligibility dispatches to happiness and time_of_day."""
+
+    def test_happiness_trigger_eligible(self) -> None:
+        creature = _make_creature(happiness=220)
+        trigger = _make_trigger(
+            trigger_type=EvolutionTriggerType.HAPPINESS,
+            trigger_value=200,
+        )
+        eligible, reason = _check_trigger_eligibility(creature, trigger, None)
+        assert eligible is True
+        assert "220" in reason
+
+    def test_happiness_trigger_not_eligible(self) -> None:
+        creature = _make_creature(happiness=100)
+        trigger = _make_trigger(
+            trigger_type=EvolutionTriggerType.HAPPINESS,
+            trigger_value=200,
+        )
+        eligible, reason = _check_trigger_eligibility(creature, trigger, None)
+        assert eligible is False
+        assert "200" in reason
+
+    def test_time_of_day_trigger_eligible(self) -> None:
+        creature = _make_creature(happiness=220)
+        trigger = _make_trigger(
+            trigger_type=EvolutionTriggerType.TIME_OF_DAY,
+            trigger_value=200,
+            time_period=TimePeriod.NIGHT,
+        )
+        with patch(_PATCH_TIME_PERIOD, return_value=TimePeriod.NIGHT):
+            eligible, _reason = _check_trigger_eligibility(creature, trigger, None)
+        assert eligible is True
+
+    def test_time_of_day_trigger_wrong_period(self) -> None:
+        creature = _make_creature(happiness=220)
+        trigger = _make_trigger(
+            trigger_type=EvolutionTriggerType.TIME_OF_DAY,
+            trigger_value=200,
+            time_period=TimePeriod.NIGHT,
+        )
+        with patch(_PATCH_TIME_PERIOD, return_value=TimePeriod.DAY):
+            eligible, reason = _check_trigger_eligibility(creature, trigger, None)
+        assert eligible is False
+        assert "night" in reason

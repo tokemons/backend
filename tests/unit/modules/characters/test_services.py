@@ -266,3 +266,61 @@ async def test_update_position_out_of_bounds(session: AsyncSession) -> None:
 
     with pytest.raises(ValidationError, match="out of map bounds"):
         await services.update_position(session, char.id, x=25, y=10, direction=Direction.UP)
+
+
+# ── Test 14: get_character_for_user no public_key ────────
+
+
+async def test_get_character_for_user_no_public_key(session: AsyncSession) -> None:
+    """Lines 27-29: ValidationError when user has no public_key."""
+    user = User(public_key=None, wallet_addresses=[])
+    user.roles = []
+
+    with pytest.raises(ValidationError, match="Wallet authentication required"):
+        await services.get_character_for_user(session, user)
+
+
+# ── Test 15: get_character_for_user character not found ───
+
+
+async def test_get_character_for_user_not_found(session: AsyncSession) -> None:
+    """Lines 32-34: NotFoundError when character not found for user."""
+    user_id = "o" * 64
+    user = await _seed_user(session, user_id)
+
+    with pytest.raises(NotFoundError, match="Character not found"):
+        await services.get_character_for_user(session, user)
+
+
+# ── Test 16: get_characters_paginated ────────────────────
+
+
+async def test_get_characters_paginated(session: AsyncSession) -> None:
+    """Lines 156-157: returns paginated characters."""
+    await _seed_character(session, user_id="p" * 64, display_name="PagHero1")
+    await _seed_character(session, user_id="q" * 64, display_name="PagHero2")
+
+    result = await services.get_characters_paginated(session, limit=10, offset=0)
+
+    assert result.total >= 2
+    assert len(result.items) >= 2
+
+
+# ── Test 17: update_position no map ──────────────────────
+
+
+async def test_update_position_no_map(session: AsyncSession) -> None:
+    """Lines 172-176: position update succeeds when character has no map."""
+    user_id = "r" * 64
+    char = await _seed_character(
+        session,
+        user_id=user_id,
+        display_name="NoMapHero",
+        map_id=None,
+    )
+
+    await services.update_position(session, char.id, x=100, y=200, direction=Direction.LEFT)
+
+    updated = await services.get_character_by_id(session, char.id)
+    assert updated.x == 100
+    assert updated.y == 200

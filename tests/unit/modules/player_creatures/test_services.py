@@ -545,3 +545,264 @@ class TestPlayerCreatureServices:
         assert stats["max_hp"] == expected_hp
         assert stats["current_hp"] == expected_hp
         assert stats["attack"] == expected_attack
+
+    # ── Ability Validation (direct) ──────────────────────
+
+    async def test_ability_not_in_pool_raises(self) -> None:
+        species_id = uuid.uuid4()
+        ability_id = uuid.uuid4()
+        pool_ability_id = uuid.uuid4()
+
+        from src.modules.creature_species.dto import SpeciesAbilityPoolReadDTO
+
+        pool_entry = SpeciesAbilityPoolReadDTO(
+            id=uuid.uuid4(),
+            species_id=species_id,
+            ability_id=pool_ability_id,
+            slot=0,
+            is_hidden=False,
+        )
+        self.pool_repo.get_by_species.return_value = [pool_entry]
+
+        with (
+            patch(_PATCH_POOL, return_value=self.pool_repo),
+            pytest.raises(AppValidationError, match="not available"),
+        ):
+            await services._validate_ability_for_species(
+                self.session,
+                species_id,
+                ability_id,
+                allow_hidden=True,
+            )
+
+    # ── Item Effects (direct helpers) ────────────────────
+
+    async def test_heal_restores_to_max(self) -> None:
+        creature = _make_creature(current_hp=5, max_hp=30)
+        msg = await services._apply_heal_hp(creature, 100)
+        assert creature.current_hp == 30
+        assert "Healed 25 HP" in msg
+
+    async def test_heal_not_found(self) -> None:
+        self.creature_repo.get_by_id_and_owner.return_value = None
+
+        with (
+            patch(_PATCH_CREATURE, return_value=self.creature_repo),
+            pytest.raises(NotFoundError, match="Creature not found"),
+        ):
+            await services.apply_item_effect(
+                self.session,
+                uuid.uuid4(),
+                uuid.uuid4(),
+                "heal_hp",
+                20,
+            )
+
+    async def test_revive_fainted(self) -> None:
+        creature = _make_creature(current_hp=0, max_hp=40)
+        msg = await services._apply_revive(creature, 15)
+        assert creature.current_hp == 15
+        assert "Revived" in msg
+
+    async def test_revive_not_fainted_raises(self) -> None:
+        creature = _make_creature(current_hp=10, max_hp=40)
+        with pytest.raises(AppValidationError, match="not fainted"):
+            await services._apply_revive(creature, 15)
+
+    # ── grant_creature (lines 142-146: ability validation) ──
+
+    async def test_grant_creature_with_ability_id(self) -> None:
+        """Lines 142-146: grant creature with specific ability_id validates against pool."""
+        from src.modules.creature_species.dto import SpeciesAbilityPoolReadDTO
+
+        species = _make_species()
+        character_id = uuid.uuid4()
+        species_id = uuid.uuid4()
+        ability_id = uuid.uuid4()
+
+        # Pool has this ability
+        pool_entry = SpeciesAbilityPoolReadDTO(
+            id=uuid.uuid4(),
+            species_id=species_id,
+            ability_id=ability_id,
+            slot=0,
+            is_hidden=False,
+        )
+        self.pool_repo.get_by_species.return_value = [pool_entry]
+        self.species_repo.get_by_id.return_value = species
+        self.char_repo.get_by_id.return_value = AsyncMock(id=character_id)
+        expected = build_creature_read_dto(
+            owner_character_id=character_id,
+            species_id=species_id,
+            ability_id=ability_id,
+        )
+        self.creature_repo.save.return_value = expected
+
+        data = build_creature_grant_dto(
+            owner_character_id=character_id,
+            species_id=species_id,
+            ability_id=ability_id,
+        )
+
+        with (
+            patch(_PATCH_CREATURE, return_value=self.creature_repo),
+            patch(_PATCH_SPECIES, return_value=self.species_repo),
+            patch(_PATCH_CHAR, return_value=self.char_repo),
+            patch(_PATCH_POOL, return_value=self.pool_repo),
+        ):
+            result = await services.grant_creature(self.session, data)
+
+        assert result.ability_id == ability_id
+
+    # ── reorder_party creature not found (lines 466-468) ──
+
+    async def test_reorder_party_creature_not_found(self) -> None:
+        """Lines 464-468: creature not found during reorder raises NotFoundError."""
+        character_id = uuid.uuid4()
+
+        self.creature_repo.get_by_id_and_owner.return_value = None
+
+        slots = [
+            PartySlotUpdateDTO(creature_id=uuid.uuid4(), slot=0),
+        ]
+
+        with (
+            patch(_PATCH_CREATURE, return_value=self.creature_repo),
+            patch(_PATCH_PARTY, return_value=self.party_repo),
+            pytest.raises(NotFoundError, match="Creature not found"),
+        ):
+            await services.reorder_party(self.session, character_id, slots)
+
+    # ── get_party (lines 407-408) ──
+
+    async def test_get_party(self) -> None:
+        """Lines 407-408: delegates to party repo."""
+        character_id = uuid.uuid4()
+        expected = [build_party_slot_read_dto(), build_party_slot_read_dto()]
+        self.party_repo.get_party.return_value = expected
+
+        with patch(_PATCH_PARTY, return_value=self.party_repo):
+            result = await services.get_party(self.session, character_id)
+
+        assert len(result) == 2
+        self.party_repo.get_party.assert_awaited_once_with(character_id)
+
+    # ── _validate_ownership (lines 508-509) ──
+
+    async def test_validate_ownership_not_found(self) -> None:
+        """Lines 507-509: creature not found raises NotFoundError."""
+        self.creature_repo.get_by_id_and_owner.return_value = None
+
+        with (
+            patch(_PATCH_CREATURE, return_value=self.creature_repo),
+            pytest.raises(NotFoundError, match="Creature not found"),
+        ):
+            await services._validate_ownership(self.session, uuid.uuid4(), uuid.uuid4())
+
+    # ── get_creature_moves (lines 517-519) ──
+
+    async def test_get_creature_moves(self) -> None:
+        """Lines 516-519: validates ownership then returns moves."""
+        creature_id = uuid.uuid4()
+        character_id = uuid.uuid4()
+
+        self.creature_repo.get_by_id_and_owner.return_value = _make_creature(
+            id=creature_id,
+            owner_character_id=character_id,
+        )
+
+        from src.modules.player_creatures.dto import CreatureMoveReadDTO
+
+        _PATCH_CMOVE = "src.modules.player_creatures.services.CreatureMoveRepository"
+        cmove_repo = AsyncMock()
+        expected_moves = [
+            CreatureMoveReadDTO(
+                id=uuid.uuid4(),
+                creature_id=creature_id,
+                move_id=uuid.uuid4(),
+                slot=0,
+                current_pp=10,
+                max_pp=10,
+            ),
+        ]
+        cmove_repo.get_by_creature.return_value = expected_moves
+
+        with (
+            patch(_PATCH_CREATURE, return_value=self.creature_repo),
+            patch(_PATCH_CMOVE, return_value=cmove_repo),
+        ):
+            result = await services.get_creature_moves(self.session, creature_id, character_id)
+
+        assert len(result) == 1
+        assert result[0].creature_id == creature_id
+
+    # ── unlock_moves_for_level no entries (line 621) ──
+
+    async def test_unlock_moves_for_level_no_entries_returns_early(self) -> None:
+        """Line 620-621: no learnset entries returns early."""
+        _PATCH_LEARNSET = "src.modules.player_creatures.services.SpeciesLearnsetRepository"
+        _PATCH_CUNLOCK = "src.modules.player_creatures.services.CreatureUnlockedMoveRepository"
+
+        learnset_repo = AsyncMock()
+        learnset_repo.get_by_species_for_level.return_value = []
+
+        cunlock_repo = AsyncMock()
+
+        with (
+            patch(_PATCH_LEARNSET, return_value=learnset_repo),
+            patch(_PATCH_CUNLOCK, return_value=cunlock_repo),
+        ):
+            await services.unlock_moves_for_level(self.session, uuid.uuid4(), uuid.uuid4(), 10)
+
+        cunlock_repo.get_unlocked_move_ids.assert_not_awaited()
+
+    # ── apply_item_effect unsupported effect (line 681-683) ──
+
+    async def test_apply_item_effect_unsupported_type(self) -> None:
+        """Lines 681-683: unsupported effect type raises ValidationError."""
+        with pytest.raises(AppValidationError, match="not yet supported"):
+            await services.apply_item_effect(
+                self.session,
+                uuid.uuid4(),
+                uuid.uuid4(),
+                "unknown_effect",
+                10,
+            )
+
+    # ── heal already full HP ──
+
+    async def test_heal_already_full_raises(self) -> None:
+        creature = _make_creature(current_hp=20, max_hp=20)
+        with pytest.raises(AppValidationError, match="already at full HP"):
+            await services._apply_heal_hp(creature, 10)
+
+    # ── boost_exp ──
+
+    async def test_boost_exp(self) -> None:
+        creature = _make_creature(experience=100)
+        msg = await services._apply_boost_exp(creature, 50)
+        assert creature.experience == 150
+        assert "50 experience" in msg
+
+    # ── revive caps at max_hp ──
+
+    async def test_revive_caps_at_max_hp(self) -> None:
+        creature = _make_creature(current_hp=0, max_hp=20)
+        msg = await services._apply_revive(creature, 100)
+        assert creature.current_hp == 20
+        assert "Revived" in msg
+
+    # ── get_starters ──
+
+    async def test_get_starters(self) -> None:
+        """Lines 279-280: delegates to starter repo."""
+        from tests.factories.player_creatures import build_starter_info_dto
+
+        expected = [build_starter_info_dto()]
+        self.starter_repo.get_active_starters.return_value = expected
+
+        with patch(_PATCH_STARTER, return_value=self.starter_repo):
+            result = await services.get_starters(self.session)
+
+        assert len(result) == 1
+        self.starter_repo.get_active_starters.assert_awaited_once()

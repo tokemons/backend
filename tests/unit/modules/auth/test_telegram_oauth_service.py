@@ -104,6 +104,23 @@ class TestExchangeCode:
             with pytest.raises(AuthenticationError, match="Code expired"):
                 await service.exchange_code("bad-code", "test-verifier", "localhost:8000")
 
+    async def test_malformed_response_error_parsing(self) -> None:
+        """When response body is not valid JSON, _extract_error_detail falls back to resp.text."""
+        service = _make_service()
+        mock_response = MagicMock()
+        mock_response.status_code = 500
+        mock_response.text = "Internal Server Error"
+        mock_response.json.side_effect = ValueError("No JSON")
+
+        with patch("src.modules.auth.services.telegram_oauth_service.httpx.AsyncClient") as mock_client_cls:
+            mock_client = AsyncMock()
+            mock_client.post.return_value = mock_response
+            mock_client_cls.return_value.__aenter__ = AsyncMock(return_value=mock_client)
+            mock_client_cls.return_value.__aexit__ = AsyncMock(return_value=False)
+
+            with pytest.raises(AuthenticationError, match="Internal Server Error"):
+                await service.exchange_code("code", "verifier", "localhost:8000")
+
 
 class TestValidateIdToken:
     def test_invalid_token_raises_auth_error(self) -> None:

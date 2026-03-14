@@ -206,3 +206,246 @@ class TestCheckAutoStartQuests:
             await check_auto_start_quests(session, ["zone_enter"], char_id, {})
 
         mock_accept.assert_not_awaited()
+
+    async def test_skips_null_trigger(self) -> None:
+        session = AsyncMock()
+        char_id = uuid.uuid4()
+
+        template = MagicMock()
+        template.auto_start_trigger = None
+
+        template_repo = AsyncMock()
+        template_repo.get_active_with_auto_start.return_value = [template]
+
+        pq_repo = AsyncMock()
+        pq_repo.get_completed_quest_slugs.return_value = set()
+
+        with (
+            patch(_PATCH_TEMPLATE_REPO, return_value=template_repo),
+            patch(_PATCH_PQ_REPO, return_value=pq_repo),
+            patch(_PATCH_ACCEPT) as mock_accept,
+        ):
+            await check_auto_start_quests(session, ["zone_enter"], char_id, {})
+
+        mock_accept.assert_not_awaited()
+
+    async def test_cant_accept_skips(self) -> None:
+        session = AsyncMock()
+        char_id = uuid.uuid4()
+
+        template = MagicMock()
+        template.id = uuid.uuid4()
+        template.slug = "quest-1"
+        template.auto_start_trigger = {"event_type": "zone_enter"}
+
+        template_repo = AsyncMock()
+        template_repo.get_active_with_auto_start.return_value = [template]
+
+        pq_repo = AsyncMock()
+        pq_repo.get_completed_quest_slugs.return_value = set()
+        pq_repo.get_by_character_and_quest.return_value = None
+
+        with (
+            patch(_PATCH_TEMPLATE_REPO, return_value=template_repo),
+            patch(_PATCH_PQ_REPO, return_value=pq_repo),
+            patch(_PATCH_CHECK_CAN_ACCEPT, return_value=(False, "Level too low")),
+            patch(_PATCH_ACCEPT) as mock_accept,
+        ):
+            await check_auto_start_quests(session, ["zone_enter"], char_id, {})
+
+        mock_accept.assert_not_awaited()
+
+    async def test_accept_exception_handled(self) -> None:
+        session = AsyncMock()
+        char_id = uuid.uuid4()
+
+        template = MagicMock()
+        template.id = uuid.uuid4()
+        template.slug = "quest-err"
+        template.auto_start_trigger = {"event_type": "zone_enter"}
+
+        template_repo = AsyncMock()
+        template_repo.get_active_with_auto_start.return_value = [template]
+
+        pq_repo = AsyncMock()
+        pq_repo.get_completed_quest_slugs.return_value = set()
+        pq_repo.get_by_character_and_quest.return_value = None
+
+        with (
+            patch(_PATCH_TEMPLATE_REPO, return_value=template_repo),
+            patch(_PATCH_PQ_REPO, return_value=pq_repo),
+            patch(_PATCH_CHECK_CAN_ACCEPT, return_value=(True, "Available")),
+            patch(_PATCH_ACCEPT, side_effect=RuntimeError("db fail")),
+        ):
+            # Should not raise — exception is caught and logged
+            await check_auto_start_quests(session, ["zone_enter"], char_id, {})
+
+
+# ── _try_auto_complete tests ──────────────────────────
+
+
+class TestTryAutoComplete:
+    async def test_all_steps_done_completes(self) -> None:
+        from src.modules.quests.services.quest_trigger_service import _try_auto_complete
+
+        session = AsyncMock()
+        char_id = uuid.uuid4()
+        quest_id = uuid.uuid4()
+        pq_id = uuid.uuid4()
+
+        pq = MagicMock()
+        pq.id = pq_id
+        pq.quest_id = quest_id
+        pq.status = QuestStatus.IN_PROGRESS
+
+        template = MagicMock()
+        template.turn_in_npc_id = None
+
+        step = MagicMock()
+        step.is_completed = True
+        step.quest_step = MagicMock()
+        step.quest_step.is_optional = False
+
+        pq_with_steps = MagicMock()
+        pq_with_steps.steps = [step]
+
+        pq_repo = AsyncMock()
+        pq_repo.get_by_id.return_value = pq
+        pq_repo.get_with_steps.return_value = pq_with_steps
+
+        with (
+            patch(_PATCH_TEMPLATE_REPO) as mock_tmpl_cls,
+            patch(_PATCH_COMPLETE) as mock_complete,
+            patch(_PATCH_GRANT) as mock_grant,
+        ):
+            tmpl_repo = AsyncMock()
+            tmpl_repo.get_by_id.return_value = template
+            mock_tmpl_cls.return_value = tmpl_repo
+            completed_pq = MagicMock()
+            mock_complete.return_value = completed_pq
+
+            await _try_auto_complete(session, pq_repo, {pq_id}, char_id)
+
+        mock_complete.assert_awaited_once_with(session, char_id, quest_id)
+        mock_grant.assert_awaited_once_with(session, completed_pq, char_id)
+
+    async def test_turn_in_npc_skips(self) -> None:
+        from src.modules.quests.services.quest_trigger_service import _try_auto_complete
+
+        session = AsyncMock()
+        char_id = uuid.uuid4()
+        pq_id = uuid.uuid4()
+
+        pq = MagicMock()
+        pq.id = pq_id
+        pq.quest_id = uuid.uuid4()
+        pq.status = QuestStatus.IN_PROGRESS
+
+        template = MagicMock()
+        template.turn_in_npc_id = uuid.uuid4()  # has turn-in NPC
+
+        pq_repo = AsyncMock()
+        pq_repo.get_by_id.return_value = pq
+
+        with (
+            patch(_PATCH_TEMPLATE_REPO) as mock_tmpl_cls,
+            patch(_PATCH_COMPLETE) as mock_complete,
+            patch(_PATCH_GRANT) as mock_grant,
+        ):
+            tmpl_repo = AsyncMock()
+            tmpl_repo.get_by_id.return_value = template
+            mock_tmpl_cls.return_value = tmpl_repo
+
+            await _try_auto_complete(session, pq_repo, {pq_id}, char_id)
+
+        mock_complete.assert_not_awaited()
+        mock_grant.assert_not_awaited()
+
+    async def test_not_all_steps_skips(self) -> None:
+        from src.modules.quests.services.quest_trigger_service import _try_auto_complete
+
+        session = AsyncMock()
+        char_id = uuid.uuid4()
+        quest_id = uuid.uuid4()
+        pq_id = uuid.uuid4()
+
+        pq = MagicMock()
+        pq.id = pq_id
+        pq.quest_id = quest_id
+        pq.status = QuestStatus.IN_PROGRESS
+
+        template = MagicMock()
+        template.turn_in_npc_id = None
+
+        done_step = MagicMock()
+        done_step.is_completed = True
+        done_step.quest_step = MagicMock()
+        done_step.quest_step.is_optional = False
+
+        incomplete_step = MagicMock()
+        incomplete_step.is_completed = False
+        incomplete_step.quest_step = MagicMock()
+        incomplete_step.quest_step.is_optional = False
+
+        pq_with_steps = MagicMock()
+        pq_with_steps.steps = [done_step, incomplete_step]
+
+        pq_repo = AsyncMock()
+        pq_repo.get_by_id.return_value = pq
+        pq_repo.get_with_steps.return_value = pq_with_steps
+
+        with (
+            patch(_PATCH_TEMPLATE_REPO) as mock_tmpl_cls,
+            patch(_PATCH_COMPLETE) as mock_complete,
+            patch(_PATCH_GRANT) as mock_grant,
+        ):
+            tmpl_repo = AsyncMock()
+            tmpl_repo.get_by_id.return_value = template
+            mock_tmpl_cls.return_value = tmpl_repo
+
+            await _try_auto_complete(session, pq_repo, {pq_id}, char_id)
+
+        mock_complete.assert_not_awaited()
+        mock_grant.assert_not_awaited()
+
+    async def test_exception_handled(self) -> None:
+        from src.modules.quests.services.quest_trigger_service import _try_auto_complete
+
+        session = AsyncMock()
+        char_id = uuid.uuid4()
+        quest_id = uuid.uuid4()
+        pq_id = uuid.uuid4()
+
+        pq = MagicMock()
+        pq.id = pq_id
+        pq.quest_id = quest_id
+        pq.status = QuestStatus.IN_PROGRESS
+
+        template = MagicMock()
+        template.turn_in_npc_id = None
+
+        step = MagicMock()
+        step.is_completed = True
+        step.quest_step = MagicMock()
+        step.quest_step.is_optional = False
+
+        pq_with_steps = MagicMock()
+        pq_with_steps.steps = [step]
+
+        pq_repo = AsyncMock()
+        pq_repo.get_by_id.return_value = pq
+        pq_repo.get_with_steps.return_value = pq_with_steps
+
+        with (
+            patch(_PATCH_TEMPLATE_REPO) as mock_tmpl_cls,
+            patch(_PATCH_COMPLETE, side_effect=RuntimeError("db fail")),
+            patch(_PATCH_GRANT) as mock_grant,
+        ):
+            tmpl_repo = AsyncMock()
+            tmpl_repo.get_by_id.return_value = template
+            mock_tmpl_cls.return_value = tmpl_repo
+
+            # Should not raise — exception is caught and logged
+            await _try_auto_complete(session, pq_repo, {pq_id}, char_id)
+
+        mock_grant.assert_not_awaited()

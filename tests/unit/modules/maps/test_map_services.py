@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -71,6 +72,18 @@ class TestMapCRUDServices:
         ):
             await services.create_map(self.session, data)
 
+    async def test_create_map_spawn_valid(self) -> None:
+        """Lines 44-45: create_map with valid spawn position succeeds."""
+        self.map_repo.get_by_slug.return_value = None
+        expected = build_map_read_dto()
+        self.map_repo.save.return_value = expected
+
+        data = build_map_create_dto(width=20, height=20, default_spawn_x=10, default_spawn_y=10)
+        with patch(_PATCH_MAP_REPO, return_value=self.map_repo):
+            result = await services.create_map(self.session, data)
+
+        assert result == expected
+
     # ── Get ───────────────────────────────────────────────
 
     async def test_get_map_by_id_not_found(self) -> None:
@@ -81,6 +94,21 @@ class TestMapCRUDServices:
             pytest.raises(NotFoundError),
         ):
             await services.get_map_by_id(self.session, uuid.uuid4())
+
+    async def test_get_map_by_slug_success(self) -> None:
+        """Line 103: get_map_by_slug success path."""
+
+        instance = _make_map(
+            slug="pallet-town",
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
+        )
+        self.map_repo.get_by_slug.return_value = instance
+
+        with patch(_PATCH_MAP_REPO, return_value=self.map_repo):
+            result = await services.get_map_by_slug(self.session, "pallet-town")
+
+        assert result.slug == "pallet-town"
 
     async def test_get_map_by_slug_not_found(self) -> None:
         self.map_repo.get_by_slug.return_value = None

@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from src.core.exceptions import NotFoundError
 from src.core.exceptions import ValidationError as AppValidationError
 from src.modules.economy.constants import AuctionListingStatus
 from src.modules.economy.dto import AuctionListingCreateDTO, PlaceBidRequestDTO
@@ -12,6 +13,10 @@ from src.modules.economy.services.auction_service import (
     buyout_listing,
     cancel_listing,
     create_listing,
+    get_listing_detail,
+    get_my_bids,
+    get_my_listings,
+    list_active_listings,
     place_bid,
     settle_expired,
 )
@@ -151,6 +156,24 @@ async def test_create_listing_validates_duration(mock_item_repo_cls: MagicMock) 
         duration_hours=6,  # Below minimum
     )
     with pytest.raises(AppValidationError, match="at least"):
+        await create_listing(session, uuid.uuid4(), data)
+
+
+@pytest.mark.asyncio
+@patch(_PATCH_ITEM_REPO)
+async def test_create_listing_validates_max_duration(mock_item_repo_cls: MagicMock) -> None:
+    """Lines 86-87: duration exceeds max raises ValidationError."""
+    session = AsyncMock()
+
+    data = AuctionListingCreateDTO.model_construct(
+        item_template_id=uuid.uuid4(),
+        quantity=1,
+        starting_price=100,
+        buyout_price=None,
+        bid_increment=1,
+        duration_hours=9999,  # Above maximum
+    )
+    with pytest.raises(AppValidationError, match="at most"):
         await create_listing(session, uuid.uuid4(), data)
 
 
@@ -363,6 +386,40 @@ async def test_settle_expired_with_winner(
 
 @pytest.mark.asyncio
 @patch("src.modules.economy.services.auction_service.add_to_inventory", new_callable=AsyncMock)
+@patch("src.modules.economy.services.auction_service.credit", new_callable=AsyncMock)
+@patch(_PATCH_LISTING_REPO)
+async def test_settle_expired_refunds_losing_bids(
+    mock_repo_cls: MagicMock,
+    mock_credit: AsyncMock,
+    mock_add_inv: AsyncMock,
+) -> None:
+    """Lines 342-352: settle_expired refunds unrefunded losing bids."""
+    session = AsyncMock()
+    winner_id = uuid.uuid4()
+    loser_id = uuid.uuid4()
+
+    winning_bid = _make_bid(bidder_character_id=winner_id, amount=200, is_winning=True, is_refunded=False)
+    losing_bid = _make_bid(bidder_character_id=loser_id, amount=100, is_winning=False, is_refunded=False)
+    listing = _make_listing(
+        bids=[winning_bid, losing_bid],
+        end_time=datetime.now(UTC) - timedelta(hours=1),
+    )
+
+    mock_repo_cls.return_value.get_expired_active = AsyncMock(return_value=[listing])
+
+    result = await settle_expired(session)
+
+    assert result.settled_count == 1
+    assert listing.status == AuctionListingStatus.SETTLED
+    # Losing bid should be refunded
+    assert losing_bid.is_refunded is True
+    assert losing_bid.refunded_at is not None
+    # credit called for: seller payout + losing bid refund
+    assert mock_credit.await_count >= 2
+
+
+@pytest.mark.asyncio
+@patch("src.modules.economy.services.auction_service.add_to_inventory", new_callable=AsyncMock)
 @patch(_PATCH_LISTING_REPO)
 async def test_settle_expired_no_bids(
     mock_repo_cls: MagicMock,
@@ -404,3 +461,250 @@ async def test_marketplace_fee_calculation(
     credit_call = mock_credit.call_args
     op = credit_call.args[1]
     assert op.amount == 190
+
+
+# ── list_active_listings tests ───────────────────────
+
+
+@pytest.mark.asyncio
+@patch(_PATCH_LISTING_REPO)
+async def test_list_active_listings_delegates(mock_repo_cls: MagicMock) -> None:
+    session = AsyncMock()
+    expected = MagicMock()
+    mock_repo_cls.return_value.get_active_paginated = AsyncMock(return_value=expected)
+
+    result = await list_active_listings(session, limit=10, offset=5)
+
+    mock_repo_cls.return_value.get_active_paginated.assert_awaited_once_with(limit=10, offset=5)
+    assert result is expected
+
+
+# ── get_listing_detail tests ─────────────────────────
+
+
+@pytest.mark.asyncio
+@patch(_PATCH_LISTING_REPO)
+async def test_get_listing_detail_success(mock_repo_cls: MagicMock) -> None:
+    session = AsyncMock()
+    bid = _make_bid()
+    listing = _make_listing(bids=[bid])
+    mock_repo_cls.return_value.get_with_bids = AsyncMock(return_value=listing)
+
+    result = await get_listing_detail(session, listing.id)
+
+    assert result.id == listing.id
+    assert len(result.bids) == 1
+
+
+@pytest.mark.asyncio
+@patch(_PATCH_LISTING_REPO)
+async def test_get_listing_detail_not_found(mock_repo_cls: MagicMock) -> None:
+    session = AsyncMock()
+    mock_repo_cls.return_value.get_with_bids = AsyncMock(return_value=None)
+
+    with pytest.raises(NotFoundError, match="Listing not found"):
+        await get_listing_detail(session, uuid.uuid4())
+
+
+# ── get_my_listings tests ────────────────────────────
+
+
+@pytest.mark.asyncio
+@patch(_PATCH_LISTING_REPO)
+async def test_get_my_listings_delegates(mock_repo_cls: MagicMock) -> None:
+    session = AsyncMock()
+    character_id = uuid.uuid4()
+    expected = MagicMock()
+    mock_repo_cls.return_value.get_by_seller_paginated = AsyncMock(return_value=expected)
+
+    result = await get_my_listings(session, character_id, limit=15, offset=0)
+
+    mock_repo_cls.return_value.get_by_seller_paginated.assert_awaited_once_with(character_id, limit=15, offset=0)
+    assert result is expected
+
+
+# ── get_my_bids tests ────────────────────────────────
+
+
+@pytest.mark.asyncio
+@patch(_PATCH_BID_REPO)
+async def test_get_my_bids_delegates(mock_repo_cls: MagicMock) -> None:
+    session = AsyncMock()
+    character_id = uuid.uuid4()
+    expected = MagicMock()
+    mock_repo_cls.return_value.get_by_bidder_paginated = AsyncMock(return_value=expected)
+
+    result = await get_my_bids(session, character_id, limit=25, offset=10)
+
+    mock_repo_cls.return_value.get_by_bidder_paginated.assert_awaited_once_with(character_id, limit=25, offset=10)
+    assert result is expected
+
+
+# ── create_listing edge: buyout below starting ───────
+
+
+@pytest.mark.asyncio
+@patch(_PATCH_ITEM_REPO)
+async def test_create_listing_buyout_below_starting_raises(mock_item_repo_cls: MagicMock) -> None:
+    session = AsyncMock()
+    data = AuctionListingCreateDTO.model_construct(
+        item_template_id=uuid.uuid4(),
+        quantity=1,
+        starting_price=100,
+        buyout_price=50,
+        bid_increment=1,
+        duration_hours=24,
+    )
+    with pytest.raises(AppValidationError, match="Buyout price must be greater"):
+        await create_listing(session, uuid.uuid4(), data)
+
+
+# ── cancel_listing edges ─────────────────────────────
+
+
+@pytest.mark.asyncio
+@patch(_PATCH_LISTING_REPO)
+async def test_cancel_listing_not_owner_raises(mock_repo_cls: MagicMock) -> None:
+    session = AsyncMock()
+    seller_id = uuid.uuid4()
+    other_id = uuid.uuid4()
+    listing = _make_listing(seller_character_id=seller_id, current_bid=0)
+    mock_repo_cls.return_value.get_by_id_or_raise = AsyncMock(return_value=listing)
+
+    with pytest.raises(AppValidationError, match="Not your listing"):
+        await cancel_listing(session, other_id, listing.id)
+
+
+@pytest.mark.asyncio
+@patch(_PATCH_LISTING_REPO)
+async def test_cancel_listing_not_active_raises(mock_repo_cls: MagicMock) -> None:
+    session = AsyncMock()
+    character_id = uuid.uuid4()
+    listing = _make_listing(
+        seller_character_id=character_id,
+        current_bid=0,
+        status=AuctionListingStatus.COMPLETED,
+    )
+    mock_repo_cls.return_value.get_by_id_or_raise = AsyncMock(return_value=listing)
+
+    with pytest.raises(AppValidationError, match="not active"):
+        await cancel_listing(session, character_id, listing.id)
+
+
+# ── place_bid edges ──────────────────────────────────
+
+
+@pytest.mark.asyncio
+@patch(_PATCH_LISTING_REPO)
+async def test_place_bid_auction_ended_raises(mock_repo_cls: MagicMock) -> None:
+    session = AsyncMock()
+    listing = _make_listing(end_time=datetime.now(UTC) - timedelta(hours=1))
+    mock_repo_cls.return_value.get_by_id_or_raise = AsyncMock(return_value=listing)
+
+    data = PlaceBidRequestDTO(amount=200)
+    with pytest.raises(AppValidationError, match="Auction has ended"):
+        await place_bid(session, uuid.uuid4(), listing.id, data)
+
+
+@pytest.mark.asyncio
+@patch(_PATCH_LISTING_REPO)
+async def test_place_bid_not_active_raises(mock_repo_cls: MagicMock) -> None:
+    session = AsyncMock()
+    listing = _make_listing(status=AuctionListingStatus.COMPLETED)
+    mock_repo_cls.return_value.get_by_id_or_raise = AsyncMock(return_value=listing)
+
+    data = PlaceBidRequestDTO(amount=200)
+    with pytest.raises(AppValidationError, match="not active"):
+        await place_bid(session, uuid.uuid4(), listing.id, data)
+
+
+# ── buyout_listing edges ─────────────────────────────
+
+
+@pytest.mark.asyncio
+@patch(_PATCH_LISTING_REPO)
+async def test_buyout_listing_not_found_raises(mock_repo_cls: MagicMock) -> None:
+    """Lines 234-235: buyout_listing raises NotFoundError when listing is None."""
+    session = AsyncMock()
+    mock_repo_cls.return_value.get_with_bids = AsyncMock(return_value=None)
+
+    with pytest.raises(NotFoundError, match="Listing not found"):
+        await buyout_listing(session, uuid.uuid4(), uuid.uuid4())
+
+
+@pytest.mark.asyncio
+@patch(_PATCH_LISTING_REPO)
+async def test_buyout_no_buyout_price_raises(mock_repo_cls: MagicMock) -> None:
+    session = AsyncMock()
+    listing = _make_listing(buyout_price=None)
+    mock_repo_cls.return_value.get_with_bids = AsyncMock(return_value=listing)
+
+    with pytest.raises(AppValidationError, match="does not have a buyout price"):
+        await buyout_listing(session, uuid.uuid4(), listing.id)
+
+
+@pytest.mark.asyncio
+@patch(_PATCH_LISTING_REPO)
+async def test_buyout_not_active_raises(mock_repo_cls: MagicMock) -> None:
+    session = AsyncMock()
+    listing = _make_listing(
+        buyout_price=500,
+        status=AuctionListingStatus.SETTLED,
+    )
+    mock_repo_cls.return_value.get_with_bids = AsyncMock(return_value=listing)
+
+    with pytest.raises(AppValidationError, match="not active"):
+        await buyout_listing(session, uuid.uuid4(), listing.id)
+
+
+@pytest.mark.asyncio
+@patch(_PATCH_LISTING_REPO)
+async def test_buyout_own_listing_raises(mock_repo_cls: MagicMock) -> None:
+    session = AsyncMock()
+    seller_id = uuid.uuid4()
+    listing = _make_listing(seller_character_id=seller_id, buyout_price=500)
+    mock_repo_cls.return_value.get_with_bids = AsyncMock(return_value=listing)
+
+    with pytest.raises(AppValidationError, match="Cannot buyout own listing"):
+        await buyout_listing(session, seller_id, listing.id)
+
+
+@pytest.mark.asyncio
+@patch("src.modules.economy.services.auction_service.add_to_inventory", new_callable=AsyncMock)
+@patch("src.modules.economy.services.auction_service.credit", new_callable=AsyncMock)
+@patch("src.modules.economy.services.auction_service.debit", new_callable=AsyncMock)
+@patch(_PATCH_LISTING_REPO)
+async def test_buyout_refunds_multiple_bids(
+    mock_repo_cls: MagicMock,
+    mock_debit: AsyncMock,
+    mock_credit: AsyncMock,
+    mock_add_inv: AsyncMock,
+) -> None:
+    session = AsyncMock()
+    session.refresh = AsyncMock()
+    buyer_id = uuid.uuid4()
+
+    bid1 = _make_bid(
+        bidder_character_id=uuid.uuid4(),
+        amount=100,
+        is_winning=True,
+        is_refunded=False,
+    )
+    bid2 = _make_bid(
+        bidder_character_id=uuid.uuid4(),
+        amount=150,
+        is_winning=True,
+        is_refunded=False,
+    )
+    listing = _make_listing(buyout_price=500, bids=[bid1, bid2])
+    mock_repo_cls.return_value.get_with_bids = AsyncMock(return_value=listing)
+
+    await buyout_listing(session, buyer_id, listing.id)
+
+    # Both winning bids should be refunded
+    assert bid1.is_refunded is True
+    assert bid1.is_winning is False
+    assert bid2.is_refunded is True
+    assert bid2.is_winning is False
+    # credit called for each refund + seller payout
+    assert mock_credit.await_count == 3

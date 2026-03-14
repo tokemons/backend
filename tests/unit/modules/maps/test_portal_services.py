@@ -136,6 +136,35 @@ class TestPortalServices:
 
     # ── Update ────────────────────────────────────────────
 
+    async def test_update_portal_from_map_not_found(self) -> None:
+        """Lines 209-210: update_portal raises NotFoundError when source map not found after apply_update."""
+        from_map = _make_map()
+        to_map = _make_map()
+        portal = MapPortal(
+            id=uuid.uuid4(),
+            from_map_id=from_map.id,
+            from_x=0,
+            from_y=0,
+            width=1,
+            height=1,
+            to_map_id=to_map.id,
+            to_x=5,
+            to_y=5,
+        )
+        self.portal_repo.get_by_id.return_value = portal
+
+        # to_map found, but from_map lookup returns None
+        self.map_repo.get_by_id.side_effect = lambda mid: to_map if mid == to_map.id else None
+
+        data = MapPortalUpdateDTO(to_x=3, to_y=3)
+
+        with (
+            patch(_PATCH_MAP_REPO, return_value=self.map_repo),
+            patch(_PATCH_PORTAL_REPO, return_value=self.portal_repo),
+            pytest.raises(NotFoundError, match="Source map"),
+        ):
+            await services.update_portal(self.session, from_map.id, portal.id, data)
+
     async def test_update_portal_change_target_map_not_found(self) -> None:
         from_map = _make_map()
         portal = MapPortal(
@@ -164,6 +193,28 @@ class TestPortalServices:
             await services.update_portal(self.session, from_map.id, portal.id, data)
 
     # ── Delete ────────────────────────────────────────────
+
+    async def test_delete_portal_success(self) -> None:
+        """Line 224: delete_portal success path."""
+        map_id = uuid.uuid4()
+        portal = MapPortal(
+            id=uuid.uuid4(),
+            from_map_id=map_id,
+            from_x=0,
+            from_y=0,
+            to_map_id=uuid.uuid4(),
+            to_x=5,
+            to_y=5,
+        )
+        self.portal_repo.get_by_id.return_value = portal
+
+        with (
+            patch(_PATCH_MAP_REPO, return_value=self.map_repo),
+            patch(_PATCH_PORTAL_REPO, return_value=self.portal_repo),
+        ):
+            await services.delete_portal(self.session, map_id, portal.id)
+
+        self.portal_repo.delete.assert_awaited_once_with(portal)
 
     async def test_delete_portal_wrong_map(self) -> None:
         portal = MapPortal(

@@ -7,6 +7,7 @@ from src.modules.battles.constants import BattleAction, BattleType
 from src.modules.battles.engine.turn_resolver import (
     calculate_escape_chance,
     determine_turn_order,
+    resolve_escape,
     resolve_turn,
 )
 from src.modules.battles.services.session_manager import BattleSessionManager
@@ -248,3 +249,176 @@ class TestSessionManager:
         manager = BattleSessionManager()
         assert manager.is_in_battle(uuid.uuid4()) is False
         assert manager.get_session_for_character(uuid.uuid4()) is None
+
+
+class TestResolveEscape:
+    def test_escape_success(self) -> None:
+        """resolve_escape returns True and escape_success event when RNG succeeds."""
+        runner = build_creature_battle_state(
+            base_stats={"attack": 50, "defense": 50, "special_attack": 50, "special_defense": 50, "speed": 200},
+        )
+        opponent = build_creature_battle_state(
+            base_stats={"attack": 50, "defense": 50, "special_attack": 50, "special_defense": 50, "speed": 10},
+        )
+        session = build_battle_session(
+            initiator_state=runner,
+            opponent_state=opponent,
+            battle_type=BattleType.WILD,
+        )
+
+        with patch("src.modules.battles.engine.turn_resolver.random.random", return_value=0.0):
+            escaped, events = resolve_escape(session, runner, opponent)
+
+        assert escaped is True
+        assert any(e.event_type == "escape_success" for e in events)
+        assert session.escape_attempts == 1
+
+    def test_escape_fail(self) -> None:
+        """resolve_escape returns False and escape_failed event when RNG fails."""
+        runner = build_creature_battle_state(
+            base_stats={"attack": 50, "defense": 50, "special_attack": 50, "special_defense": 50, "speed": 10},
+        )
+        opponent = build_creature_battle_state(
+            base_stats={"attack": 50, "defense": 50, "special_attack": 50, "special_defense": 50, "speed": 200},
+        )
+        session = build_battle_session(
+            initiator_state=runner,
+            opponent_state=opponent,
+            battle_type=BattleType.WILD,
+        )
+
+        with patch("src.modules.battles.engine.turn_resolver.random.random", return_value=0.99):
+            escaped, events = resolve_escape(session, runner, opponent)
+
+        assert escaped is False
+        assert any(e.event_type == "escape_failed" for e in events)
+        assert session.escape_attempts == 1
+
+
+class TestResolveTurnEdgeCases:
+    def test_wild_escape_ends_battle(self) -> None:
+        """Successful escape in wild battle ends battle with no winner."""
+        runner = build_creature_battle_state(
+            base_stats={"attack": 50, "defense": 50, "special_attack": 50, "special_defense": 50, "speed": 200},
+        )
+        opponent = build_creature_battle_state(
+            base_stats={"attack": 50, "defense": 50, "special_attack": 50, "special_defense": 50, "speed": 10},
+        )
+        session = build_battle_session(
+            initiator_state=runner,
+            opponent_state=opponent,
+            battle_type=BattleType.WILD,
+        )
+        session.initiator_action = build_turn_action(action=BattleAction.RUN)
+        session.opponent_action = build_turn_action()
+
+        with patch("src.modules.battles.engine.turn_resolver.random.random", return_value=0.0):
+            result = resolve_turn(session)
+
+        assert result.battle_ended is True
+        assert result.winner_character_id is None
+
+    def test_second_fainted_mid_turn(self) -> None:
+        """When first attacker KOs second, battle ends without second attacking."""
+        strong = build_creature_battle_state(
+            types=["fire"],
+            level=100,
+            current_hp=500,
+            max_hp=500,
+            base_stats={"attack": 999, "defense": 999, "special_attack": 999, "special_defense": 999, "speed": 200},
+        )
+        weak = build_creature_battle_state(
+            types=["grass"],
+            level=5,
+            current_hp=1,
+            max_hp=1,
+            base_stats={"attack": 10, "defense": 10, "special_attack": 10, "special_defense": 10, "speed": 5},
+        )
+        session = build_battle_session(
+            initiator_state=strong,
+            opponent_state=weak,
+            battle_type=BattleType.PVP,
+        )
+        session.initiator_action = build_turn_action(move_power=200, move_type="fire", move_category="physical")
+        session.opponent_action = build_turn_action(move_power=40, move_type="normal", move_category="physical")
+
+        result = resolve_turn(session)
+
+        assert result.battle_ended is True
+        assert result.winner_character_id == strong.owner_character_id
+        # Weak creature should be fainted
+        assert weak.is_fainted is True
+
+    def test_status_damage_faint(self) -> None:
+        """Poison status damage at end-of-turn can cause faint."""
+        from src.modules.battles.constants import StatusEffect
+
+        # Poison does max(1, 12.5% of max_hp) = 12 damage.
+        # Set HP high enough to survive weak attack but die to poison.
+        poisoned = build_creature_battle_state(
+            types=["normal"],
+            level=50,
+            current_hp=10,
+            max_hp=100,
+            status_effect=StatusEffect.POISON,
+            base_stats={"attack": 50, "defense": 200, "special_attack": 50, "special_defense": 200, "speed": 100},
+        )
+        healthy = build_creature_battle_state(
+            types=["normal"],
+            level=50,
+            current_hp=100,
+            max_hp=100,
+            base_stats={"attack": 1, "defense": 50, "special_attack": 1, "special_defense": 50, "speed": 1},
+        )
+        session = build_battle_session(
+            initiator_state=poisoned,
+            opponent_state=healthy,
+            battle_type=BattleType.PVP,
+        )
+        # Use weakest possible attack to avoid killing the poisoned creature before end-of-turn
+        session.initiator_action = build_turn_action(move_power=0, move_type="normal", move_category="physical")
+        session.opponent_action = build_turn_action(move_power=0, move_type="normal", move_category="physical")
+
+        result = resolve_turn(session)
+
+        # The poisoned creature should faint from status damage
+        assert poisoned.is_fainted is True
+        assert result.battle_ended is True
+        assert any(e.event_type == "faint" for e in result.events)
+
+    def test_both_fainted_draw(self) -> None:
+        """When both creatures faint in end-of-turn, winner_character_id is None (draw)."""
+        from src.modules.battles.constants import StatusEffect
+
+        poisoned_1 = build_creature_battle_state(
+            types=["normal"],
+            level=50,
+            current_hp=1,
+            max_hp=100,
+            status_effect=StatusEffect.POISON,
+            base_stats={"attack": 50, "defense": 50, "special_attack": 50, "special_defense": 50, "speed": 100},
+        )
+        poisoned_2 = build_creature_battle_state(
+            types=["normal"],
+            level=50,
+            current_hp=1,
+            max_hp=100,
+            status_effect=StatusEffect.POISON,
+            base_stats={"attack": 50, "defense": 50, "special_attack": 50, "special_defense": 50, "speed": 99},
+        )
+        session = build_battle_session(
+            initiator_state=poisoned_1,
+            opponent_state=poisoned_2,
+            battle_type=BattleType.PVP,
+        )
+        # Use attacks that won't KO (move_power=None means no attack damage)
+        session.initiator_action = build_turn_action(move_power=None, move_type=None, move_category=None)
+        session.opponent_action = build_turn_action(move_power=None, move_type=None, move_category=None)
+
+        result = resolve_turn(session)
+
+        # Both should faint from poison at end of turn
+        assert poisoned_1.is_fainted is True
+        assert poisoned_2.is_fainted is True
+        assert result.battle_ended is True
+        assert result.winner_character_id is None

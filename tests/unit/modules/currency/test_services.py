@@ -169,3 +169,33 @@ async def test_transfer_insufficient_funds(session: AsyncSession) -> None:
     await services.credit(session, _op(sender.id, "GOLD", 50, "SETUP"))
     with pytest.raises(ValidationError, match="Insufficient funds"):
         await services.transfer(session, sender.id, receiver.id, "GOLD", 100, "TRADE")
+
+
+# ── Test 11: Get transaction history with account ──────
+
+
+async def test_get_history_with_account(session: AsyncSession) -> None:
+    """Returns transactions and count when account exists."""
+    character = await _seed_character(session)
+
+    await services.credit(session, _op(character.id, "GOLD", 100, "SETUP"))
+    await services.credit(session, _op(character.id, "GOLD", 50, "BONUS"))
+    await services.debit(session, _op(character.id, "GOLD", 25, "BUY"))
+
+    items, total = await services.get_transaction_history(session, character.id, "GOLD", limit=10, offset=0)
+
+    assert total == 3
+    assert len(items) == 3
+
+
+# ── Test 12: Get transaction history without account ───
+
+
+async def test_get_history_no_account(session: AsyncSession) -> None:
+    """Returns empty list and zero total when no account exists."""
+    character = await _seed_character(session)
+
+    items, total = await services.get_transaction_history(session, character.id, "GOLD", limit=10, offset=0)
+
+    assert items == []
+    assert total == 0

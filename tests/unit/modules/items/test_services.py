@@ -161,3 +161,15 @@ class TestItemServices:
             pytest.raises(NotFoundError),
         ):
             await services.delete_item(self.session, uuid.uuid4())
+
+    async def test_get_item_by_id_success(self) -> None:
+        item = AsyncMock()
+        item.id = uuid.uuid4()
+        self.item_repo.get_by_id_or_raise.return_value = item
+        with (
+            patch("src.modules.items.services.ItemTemplateRepository", return_value=self.item_repo),
+            patch("src.modules.items.services.ItemTemplateReadDTO") as mock_dto,
+        ):
+            mock_dto.model_validate.return_value = AsyncMock()
+            result = await services.get_item_by_id(self.session, item.id)
+        assert result is mock_dto.model_validate.return_value

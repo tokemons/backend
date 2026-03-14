@@ -40,6 +40,27 @@ class TestAbilityServices:
         assert result == expected
         self.ability_repo.save.assert_awaited_once_with(data)
 
+    async def test_get_ability_by_id_success(self) -> None:
+        """Line 207: get_ability_by_id success path."""
+        now = datetime.now(tz=UTC)
+        ability = Ability(
+            id=uuid.uuid4(),
+            slug="overgrow",
+            name="Overgrow",
+            description="Powers up Grass-type moves when HP is low.",
+            effect_type="low_hp_type_boost",
+            effect_value=50,
+            effect_metadata=None,
+            is_hidden=False,
+            created_at=now,
+            updated_at=now,
+        )
+        self.ability_repo.get_by_id_or_raise.return_value = ability
+        with patch(_PATCH_ABILITY, return_value=self.ability_repo):
+            result = await services.get_ability_by_id(self.session, ability.id)
+        assert result.slug == "overgrow"
+        assert result.name == "Overgrow"
+
     async def test_get_ability_by_id_not_found(self) -> None:
         self.ability_repo.get_by_id_or_raise.side_effect = NotFoundError("Ability not found")
         with (

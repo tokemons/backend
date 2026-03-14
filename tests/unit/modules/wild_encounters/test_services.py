@@ -287,6 +287,42 @@ class TestUpdateSpawnZone:
         ):
             await zone_services.update_spawn_zone(session, instance.id, data)
 
+    async def test_position_out_of_bounds(self) -> None:
+        session = AsyncMock()
+        zone_repo = AsyncMock()
+        instance = _make_zone(x=5, y=5, width=3, height=3)
+        zone_repo.get_by_id_with_species.return_value = instance
+
+        map_repo = AsyncMock()
+        map_repo.get_by_id.return_value = _make_map(width=10, height=10)
+
+        data = WildSpawnZoneUpdateDTO(x=15, y=15)
+
+        with (
+            patch(_PATCH_ZONE_REPO, return_value=zone_repo),
+            patch(_PATCH_MAP_REPO, return_value=map_repo),
+            pytest.raises(AppValidationError, match="out of map bounds"),
+        ):
+            await zone_services.update_spawn_zone(session, instance.id, data)
+
+    async def test_extends_beyond_bounds(self) -> None:
+        session = AsyncMock()
+        zone_repo = AsyncMock()
+        instance = _make_zone(x=5, y=5, width=3, height=3)
+        zone_repo.get_by_id_with_species.return_value = instance
+
+        map_repo = AsyncMock()
+        map_repo.get_by_id.return_value = _make_map(width=10, height=10)
+
+        data = WildSpawnZoneUpdateDTO(width=8)
+
+        with (
+            patch(_PATCH_ZONE_REPO, return_value=zone_repo),
+            patch(_PATCH_MAP_REPO, return_value=map_repo),
+            pytest.raises(AppValidationError, match="extends beyond map bounds"),
+        ):
+            await zone_services.update_spawn_zone(session, instance.id, data)
+
 
 class TestDeleteSpawnZone:
     async def test_success(self) -> None:
@@ -589,3 +625,42 @@ class TestTriggerEncounter:
         assert save_call.special_attack == 75  # 65 + 5*2
         assert save_call.special_defense == 75
         assert save_call.speed == 55  # 45 + 5*2
+
+
+# ── get_spawn_zone (lines 49-54) ──
+
+
+class TestGetSpawnZone:
+    async def test_returns_zone(self) -> None:
+        """Lines 49-54: returns zone read DTO when found."""
+        session = AsyncMock()
+        zone_id = uuid.uuid4()
+        zone_instance = _make_zone(id=zone_id)
+        zone_repo = AsyncMock()
+        zone_repo.get_by_id_with_species.return_value = zone_instance
+
+        expected = build_zone_read_dto(id=zone_id)
+
+        with (
+            patch(_PATCH_ZONE_REPO, return_value=zone_repo),
+            patch(
+                "src.modules.wild_encounters.dto.WildSpawnZoneReadDTO.model_validate",
+                return_value=expected,
+            ),
+        ):
+            result = await zone_services.get_spawn_zone(session, zone_id)
+
+        assert result == expected
+        zone_repo.get_by_id_with_species.assert_awaited_once_with(zone_id)
+
+    async def test_not_found_raises(self) -> None:
+        """Lines 51-53: zone not found raises NotFoundError."""
+        session = AsyncMock()
+        zone_repo = AsyncMock()
+        zone_repo.get_by_id_with_species.return_value = None
+
+        with (
+            patch(_PATCH_ZONE_REPO, return_value=zone_repo),
+            pytest.raises(NotFoundError, match="Spawn zone not found"),
+        ):
+            await zone_services.get_spawn_zone(session, uuid.uuid4())

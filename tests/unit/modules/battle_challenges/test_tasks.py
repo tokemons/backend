@@ -96,3 +96,63 @@ class TestExpireChallenges:
             await _expire_challenges(bot=bot)
 
         mock_notify.assert_not_awaited()
+
+
+# ── expire_challenges_loop (lines 22-27) ──
+
+_PATCH_EXPIRE = "src.modules.battle_challenges.tasks._expire_challenges"
+
+
+class TestExpireChallengesLoop:
+    async def test_calls_expire_and_continues_on_exception(self) -> None:
+        """Lines 22-27: loop calls _expire_challenges, catches exceptions, and sleeps."""
+        import asyncio
+
+        from src.modules.battle_challenges.tasks import expire_challenges_loop
+
+        call_count = 0
+
+        async def fake_expire(bot: object) -> None:
+            nonlocal call_count
+            call_count += 1
+            if call_count == 1:
+                msg = "simulated error"
+                raise RuntimeError(msg)
+            if call_count >= 2:
+                raise asyncio.CancelledError  # break the loop
+
+        with (
+            patch(_PATCH_EXPIRE, side_effect=fake_expire),
+            patch("src.modules.battle_challenges.tasks.asyncio.sleep", new_callable=AsyncMock),
+            pytest.raises(asyncio.CancelledError),
+        ):
+            await expire_challenges_loop(bot=None)
+
+        # Should have been called at least twice: once with exception, once to break
+        assert call_count >= 2
+
+    async def test_loop_sleeps_after_normal_run(self) -> None:
+        """Lines 22-27: loop calls sleep after successful _expire_challenges."""
+        import asyncio
+
+        from src.modules.battle_challenges.tasks import expire_challenges_loop
+
+        call_count = 0
+
+        async def fake_expire(bot: object) -> None:
+            nonlocal call_count
+            call_count += 1
+
+        async def fake_sleep(seconds: float) -> None:
+            # After the first sleep, cancel the loop
+            raise asyncio.CancelledError
+
+        with (
+            patch(_PATCH_EXPIRE, side_effect=fake_expire),
+            patch("src.modules.battle_challenges.tasks.asyncio.sleep", side_effect=fake_sleep) as mock_sleep,
+            pytest.raises(asyncio.CancelledError),
+        ):
+            await expire_challenges_loop(bot=None)
+
+        assert call_count == 1
+        mock_sleep.assert_called_once_with(60)

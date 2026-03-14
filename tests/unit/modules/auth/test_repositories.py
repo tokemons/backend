@@ -72,6 +72,25 @@ class TestUserRepository:
 
         assert found is None
 
+    async def test_get_by_wallet_address(self, mock_session: AsyncMock) -> None:
+        """Lines 41-43: get_by_wallet_address returns user when address matches."""
+        user = User(id=uuid.uuid4(), wallet_addresses=["0:" + "ab" * 32])
+        mock_session.execute.return_value = _make_scalar_result(user)
+
+        repo = UserRepository(mock_session)
+        found = await repo.get_by_wallet_address("0:" + "ab" * 32)
+
+        assert found is user
+        mock_session.execute.assert_awaited_once()
+
+    async def test_get_by_wallet_address_not_found(self, mock_session: AsyncMock) -> None:
+        mock_session.execute.return_value = _make_scalar_result(None)
+
+        repo = UserRepository(mock_session)
+        found = await repo.get_by_wallet_address("0:" + "ff" * 32)
+
+        assert found is None
+
 
 class TestRoleRepository:
     async def test_get_by_slug(self, mock_session: AsyncMock) -> None:
@@ -104,3 +123,27 @@ class TestRoleRepository:
         perms = await repo.get_permissions_for_role(role_id)
 
         assert perms == ["users.ban", "users.list"]
+
+    async def test_get_by_id(self, mock_session: AsyncMock) -> None:
+        """Lines 56-58: get_by_id returns role with permissions loaded."""
+        role_id = uuid.uuid4()
+        perm = Permission(slug="users.ban", name="Ban Users")
+        role = Role(id=role_id, slug="admin", name="Admin")
+        role.permissions = [perm]
+        mock_session.execute.return_value = _make_scalar_result(role)
+
+        repo = RoleRepository(mock_session)
+        found = await repo.get_by_id(role_id)
+
+        assert found is role
+        assert found is not None
+        assert found.slug == "admin"
+        mock_session.execute.assert_awaited_once()
+
+    async def test_get_by_id_not_found(self, mock_session: AsyncMock) -> None:
+        mock_session.execute.return_value = _make_scalar_result(None)
+
+        repo = RoleRepository(mock_session)
+        found = await repo.get_by_id(uuid.uuid4())
+
+        assert found is None

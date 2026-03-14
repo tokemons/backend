@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from src.core.exceptions import ConflictError
+from src.core.exceptions import ConflictError, NotFoundError
 from src.core.exceptions import ValidationError as AppValidationError
 from src.modules.creature_species import services
 from src.modules.creature_species.constants import LearnMethod
@@ -153,6 +153,49 @@ class TestSpeciesLearnsetServices:
             results = await services.batch_add_learnset(self.session, species_id, entries)
 
         assert len(results) == 2
+
+    async def test_remove_learnset_entry_not_found_none(self) -> None:
+        """Lines 399-403: remove_learnset_entry raises NotFoundError when entry not found."""
+        species_id = uuid.uuid4()
+        entry_id = uuid.uuid4()
+
+        self.learnset_repo.get_by_id.return_value = None
+
+        with (
+            patch(_PATCH_LEARNSET, return_value=self.learnset_repo),
+            pytest.raises(NotFoundError, match="Learnset entry not found"),
+        ):
+            await services.remove_learnset_entry(self.session, species_id, entry_id)
+
+    async def test_remove_learnset_entry_wrong_species(self) -> None:
+        """Lines 399-403: remove_learnset_entry raises NotFoundError when species mismatch."""
+        species_id = uuid.uuid4()
+        other_species_id = uuid.uuid4()
+        entry_id = uuid.uuid4()
+
+        entry = MagicMock()
+        entry.species_id = other_species_id  # different from requested
+        self.learnset_repo.get_by_id.return_value = entry
+
+        with (
+            patch(_PATCH_LEARNSET, return_value=self.learnset_repo),
+            pytest.raises(NotFoundError, match="Learnset entry not found"),
+        ):
+            await services.remove_learnset_entry(self.session, species_id, entry_id)
+
+    async def test_remove_learnset_entry_success(self) -> None:
+        """Lines 399-404: remove_learnset_entry success path."""
+        species_id = uuid.uuid4()
+        entry_id = uuid.uuid4()
+
+        entry = MagicMock()
+        entry.species_id = species_id
+        self.learnset_repo.get_by_id.return_value = entry
+
+        with patch(_PATCH_LEARNSET, return_value=self.learnset_repo):
+            await services.remove_learnset_entry(self.session, species_id, entry_id)
+
+        self.learnset_repo.delete.assert_awaited_once_with(entry)
 
     async def test_get_learnset_returns_detailed_moves(self) -> None:
         species_id = uuid.uuid4()

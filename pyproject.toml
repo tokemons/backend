@@ -122,6 +122,7 @@ external = [ "WPS" ]
   "FBT002", # boolean default values in parametrized tests
   "TC", # Python 3.14 PEP 649: deferred annotations break TYPE_CHECKING pattern
   "ARG001", # unused @patch mock params must be accepted
+  "PLC0415", # inline imports in test functions to avoid top-level circular deps
 ]
 "plugins/*.py" = [
   "S603", # subprocess calls for plugin CLI
@@ -241,5 +242,5 @@ parallel = true
 omit = ["**/tests/*", "src/core/*"]
 
 [tool.coverage-threshold]
-line_coverage_min = 80
-branch_coverage_min = 70
+line_coverage_min = 90
+branch_coverage_min = 87

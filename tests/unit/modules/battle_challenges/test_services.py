@@ -373,3 +373,369 @@ class TestGetChallengeDetail:
 
         with patch(_PATCH_CHALLENGE_REPO, return_value=repo), pytest.raises(NotFoundError):
             await get_challenge_detail(session, challenge.id, uuid.uuid4())
+
+
+# ── Create Battle from Challenge ──
+
+_PATCH_GET_CHAR = "src.modules.characters.services.get_character_for_user"
+_PATCH_PARTY_REPO = "src.modules.player_creatures.repositories.PartySlotRepository"
+_PATCH_BATTLE_SERVICE = "src.modules.battles.services.battle_service"
+
+
+class TestCreateBattleFromChallenge:
+    async def test_happy_path_creates_battle_and_links_challenge(self) -> None:
+        from src.modules.battle_challenges.services import create_battle_from_challenge
+
+        session = AsyncMock()
+        challenger_user = MagicMock()
+        challenger_user.id = uuid.uuid4()
+
+        applicant_user_id = uuid.uuid4()
+        challenge = build_challenge_read_dto(challenger_id=challenger_user.id)
+
+        challenger_char = MagicMock()
+        challenger_char.id = uuid.uuid4()
+
+        opponent_user = MagicMock()
+        opponent_user.id = applicant_user_id
+
+        opponent_char = MagicMock()
+        opponent_char.id = uuid.uuid4()
+
+        challenger_slot = MagicMock()
+        challenger_slot.creature_id = uuid.uuid4()
+
+        opponent_slot = MagicMock()
+        opponent_slot.creature_id = uuid.uuid4()
+
+        party_repo = AsyncMock()
+        party_repo.get_by_slot.side_effect = [challenger_slot, opponent_slot]
+
+        battle_result = MagicMock()
+        battle_result.battle = MagicMock()
+        battle_result.battle.id = uuid.uuid4()
+
+        battle_svc = AsyncMock()
+        battle_svc.start_battle = AsyncMock(return_value=battle_result)
+
+        challenge_model = MagicMock()
+        challenge_repo = AsyncMock()
+        challenge_repo.get_by_id.return_value = challenge_model
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = opponent_user
+        session.execute = AsyncMock(return_value=mock_result)
+
+        battle_session_manager = MagicMock()
+
+        with (
+            patch(_PATCH_GET_CHAR, side_effect=[challenger_char, opponent_char]) as mock_get_char,
+            patch(_PATCH_PARTY_REPO, return_value=party_repo),
+            patch(_PATCH_BATTLE_SERVICE, battle_svc),
+            patch(_PATCH_CHALLENGE_REPO, return_value=challenge_repo),
+        ):
+            result, init_id, opp_id = await create_battle_from_challenge(
+                session,
+                challenge,
+                applicant_user_id,
+                challenger_user,
+                battle_session_manager,
+            )
+
+        assert result == battle_result
+        assert init_id == challenger_char.id
+        assert opp_id == opponent_char.id
+        assert challenge_model.battle_id == battle_result.battle.id
+        assert mock_get_char.await_count == 2
+
+    async def test_raises_when_challenger_has_no_party(self) -> None:
+        from src.modules.battle_challenges.services import create_battle_from_challenge
+
+        session = AsyncMock()
+        challenger_user = MagicMock()
+        challenger_user.id = uuid.uuid4()
+
+        challenge = build_challenge_read_dto(challenger_id=challenger_user.id)
+        challenger_char = MagicMock()
+        challenger_char.id = uuid.uuid4()
+
+        party_repo = AsyncMock()
+        party_repo.get_by_slot.return_value = None
+
+        battle_session_manager = MagicMock()
+
+        with (
+            patch(_PATCH_GET_CHAR, return_value=challenger_char),
+            patch(_PATCH_PARTY_REPO, return_value=party_repo),
+            pytest.raises(ValidationError, match="Challenger has no creature"),
+        ):
+            await create_battle_from_challenge(
+                session,
+                challenge,
+                uuid.uuid4(),
+                challenger_user,
+                battle_session_manager,
+            )
+
+    async def test_raises_when_opponent_user_not_found(self) -> None:
+        from src.modules.battle_challenges.services import create_battle_from_challenge
+
+        session = AsyncMock()
+        challenger_user = MagicMock()
+        challenger_user.id = uuid.uuid4()
+
+        challenge = build_challenge_read_dto(challenger_id=challenger_user.id)
+        challenger_char = MagicMock()
+        challenger_char.id = uuid.uuid4()
+
+        challenger_slot = MagicMock()
+        challenger_slot.creature_id = uuid.uuid4()
+
+        party_repo = AsyncMock()
+        party_repo.get_by_slot.return_value = challenger_slot
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = None
+        session.execute = AsyncMock(return_value=mock_result)
+
+        battle_session_manager = MagicMock()
+
+        with (
+            patch(_PATCH_GET_CHAR, return_value=challenger_char),
+            patch(_PATCH_PARTY_REPO, return_value=party_repo),
+            pytest.raises(NotFoundError, match="Opponent user not found"),
+        ):
+            await create_battle_from_challenge(
+                session,
+                challenge,
+                uuid.uuid4(),
+                challenger_user,
+                battle_session_manager,
+            )
+
+    async def test_raises_when_opponent_has_no_party(self) -> None:
+        from src.modules.battle_challenges.services import create_battle_from_challenge
+
+        session = AsyncMock()
+        challenger_user = MagicMock()
+        challenger_user.id = uuid.uuid4()
+
+        applicant_user_id = uuid.uuid4()
+        challenge = build_challenge_read_dto(challenger_id=challenger_user.id)
+
+        challenger_char = MagicMock()
+        challenger_char.id = uuid.uuid4()
+
+        opponent_user = MagicMock()
+        opponent_char = MagicMock()
+        opponent_char.id = uuid.uuid4()
+
+        challenger_slot = MagicMock()
+        challenger_slot.creature_id = uuid.uuid4()
+
+        party_repo = AsyncMock()
+        party_repo.get_by_slot.side_effect = [challenger_slot, None]
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = opponent_user
+        session.execute = AsyncMock(return_value=mock_result)
+
+        battle_session_manager = MagicMock()
+
+        with (
+            patch(_PATCH_GET_CHAR, side_effect=[challenger_char, opponent_char]),
+            patch(_PATCH_PARTY_REPO, return_value=party_repo),
+            pytest.raises(ValidationError, match="Opponent has no creature"),
+        ):
+            await create_battle_from_challenge(
+                session,
+                challenge,
+                applicant_user_id,
+                challenger_user,
+                battle_session_manager,
+            )
+
+
+# ── find_or_create_challenge (lines 61-72) ──
+
+
+class TestFindOrCreateChallenge:
+    async def test_returns_existing_challenge(self) -> None:
+        """Lines 63-65: existing open challenge is returned as DTO."""
+        from src.modules.battle_challenges.services import find_or_create_challenge
+
+        session = AsyncMock()
+        challenger_id = uuid.uuid4()
+        existing = _make_challenge_model(challenger_id=challenger_id)
+
+        repo = AsyncMock()
+        repo.get_active_for_user.return_value = existing
+
+        expected = build_challenge_read_dto(challenger_id=challenger_id)
+        with (
+            patch(_PATCH_CHALLENGE_REPO, return_value=repo),
+            patch(
+                "src.modules.battle_challenges.dto.BattleChallengeReadDTO.model_validate",
+                return_value=expected,
+            ),
+        ):
+            result = await find_or_create_challenge(session, challenger_id, ttl_minutes=10)
+
+        assert result == expected
+        repo.save.assert_not_awaited()
+
+    async def test_creates_when_none_exists(self) -> None:
+        """Lines 67-72: no existing challenge, creates new one."""
+        from src.modules.battle_challenges.services import find_or_create_challenge
+
+        session = AsyncMock()
+        challenger_id = uuid.uuid4()
+        expected = build_challenge_read_dto(challenger_id=challenger_id)
+
+        repo = AsyncMock()
+        repo.get_active_for_user.return_value = None
+        repo.save.return_value = expected
+
+        with patch(_PATCH_CHALLENGE_REPO, return_value=repo):
+            result = await find_or_create_challenge(session, challenger_id, ttl_minutes=10)
+
+        assert result == expected
+        repo.save.assert_awaited_once()
+
+
+# ── accept_applicant edge cases (lines 125-126, 140-141) ──
+
+
+class TestAcceptApplicantEdgeCases:
+    async def test_challenge_not_found_raises(self) -> None:
+        """Lines 124-126: challenge not found raises NotFoundError."""
+        session = AsyncMock()
+        repo = AsyncMock()
+        repo.get_for_update.return_value = None
+
+        with patch(_PATCH_CHALLENGE_REPO, return_value=repo), pytest.raises(NotFoundError):
+            await accept_applicant(session, uuid.uuid4(), uuid.uuid4(), uuid.uuid4())
+
+    async def test_applicant_not_found_raises(self) -> None:
+        """Lines 139-141: applicant not found raises NotFoundError."""
+        session = AsyncMock()
+        challenger_id = uuid.uuid4()
+        challenge_id = uuid.uuid4()
+
+        challenge = _make_challenge_model(
+            id=challenge_id,
+            challenger_id=challenger_id,
+            status=ChallengeStatus.OPEN,
+        )
+
+        challenge_repo = AsyncMock()
+        challenge_repo.get_for_update.return_value = challenge
+
+        applicant_repo = AsyncMock()
+        applicant_repo.get_by_id.return_value = None
+
+        with (
+            patch(_PATCH_CHALLENGE_REPO, return_value=challenge_repo),
+            patch(_PATCH_APPLICANT_REPO, return_value=applicant_repo),
+            pytest.raises(NotFoundError, match="Applicant not found"),
+        ):
+            await accept_applicant(session, challenge_id, uuid.uuid4(), challenger_id)
+
+    async def test_applicant_wrong_challenge_raises(self) -> None:
+        """Lines 139-141: applicant belongs to different challenge."""
+        session = AsyncMock()
+        challenger_id = uuid.uuid4()
+        challenge_id = uuid.uuid4()
+
+        challenge = _make_challenge_model(
+            id=challenge_id,
+            challenger_id=challenger_id,
+            status=ChallengeStatus.OPEN,
+        )
+
+        # Applicant belongs to a different challenge
+        applicant = _make_applicant_model(challenge_id=uuid.uuid4())
+
+        challenge_repo = AsyncMock()
+        challenge_repo.get_for_update.return_value = challenge
+
+        applicant_repo = AsyncMock()
+        applicant_repo.get_by_id.return_value = applicant
+
+        with (
+            patch(_PATCH_CHALLENGE_REPO, return_value=challenge_repo),
+            patch(_PATCH_APPLICANT_REPO, return_value=applicant_repo),
+            pytest.raises(NotFoundError, match="Applicant not found"),
+        ):
+            await accept_applicant(session, challenge_id, applicant.id, challenger_id)
+
+
+# ── cancel_challenge edge case (lines 165-166) ──
+
+
+class TestCancelChallengeEdgeCases:
+    async def test_not_found_raises(self) -> None:
+        """Lines 164-166: challenge not found raises NotFoundError."""
+        session = AsyncMock()
+        repo = AsyncMock()
+        repo.get_by_id.return_value = None
+
+        with patch(_PATCH_CHALLENGE_REPO, return_value=repo), pytest.raises(NotFoundError):
+            await cancel_challenge(session, uuid.uuid4(), uuid.uuid4())
+
+
+# ── get_my_challenges (lines 229-230) ──
+
+
+class TestGetMyChallenges:
+    async def test_delegates_to_repo(self) -> None:
+        """Lines 229-230: delegates to repo.get_paginated_for_user."""
+        from src.modules.battle_challenges.services import get_my_challenges
+
+        session = AsyncMock()
+        user_id = uuid.uuid4()
+        mock_paginated = MagicMock()
+
+        repo = AsyncMock()
+        repo.get_paginated_for_user.return_value = mock_paginated
+
+        with patch(_PATCH_CHALLENGE_REPO, return_value=repo):
+            result = await get_my_challenges(session, user_id, limit=10, offset=5)
+
+        repo.get_paginated_for_user.assert_awaited_once_with(user_id, limit=10, offset=5)
+        assert result is mock_paginated
+
+
+# ── resolve_user_by_telegram_id (lines 235-237) ──
+
+_PATCH_USER_MODEL = "src.modules.battle_challenges.services.UserModel"
+
+
+class TestResolveUserByTelegramId:
+    async def test_returns_user_when_found(self) -> None:
+        """Lines 235-237: returns user from DB query."""
+        from src.modules.battle_challenges.services import resolve_user_by_telegram_id
+
+        session = AsyncMock()
+        user = MagicMock()
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = user
+        session.execute = AsyncMock(return_value=mock_result)
+
+        result = await resolve_user_by_telegram_id(session, 12345)
+
+        assert result is user
+        session.execute.assert_awaited_once()
+
+    async def test_returns_none_when_not_found(self) -> None:
+        """Lines 235-237: returns None when user not found."""
+        from src.modules.battle_challenges.services import resolve_user_by_telegram_id
+
+        session = AsyncMock()
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = None
+        session.execute = AsyncMock(return_value=mock_result)
+
+        result = await resolve_user_by_telegram_id(session, 99999)
+
+        assert result is None
