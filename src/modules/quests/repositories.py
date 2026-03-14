@@ -6,9 +6,9 @@ from sqlalchemy.orm import selectinload
 from src.core.types.repositories import BaseRepository, PaginatedResult
 from src.modules.quests.dto import (
     PlayerQuestCreateDTO,
-    PlayerQuestReadDTO,
+    PlayerQuestSimpleDTO,
     PlayerQuestStepCreateDTO,
-    PlayerQuestStepReadDTO,
+    PlayerQuestStepSimpleDTO,
     QuestRewardCreateDTO,
     QuestRewardReadDTO,
     QuestStepCreateDTO,
@@ -119,10 +119,10 @@ class QuestRewardRepository(BaseRepository[QuestReward, QuestRewardCreateDTO, Qu
         return list(result.scalars().all())
 
 
-class PlayerQuestRepository(BaseRepository[PlayerQuest, PlayerQuestCreateDTO, PlayerQuestReadDTO]):
+class PlayerQuestRepository(BaseRepository[PlayerQuest, PlayerQuestCreateDTO, PlayerQuestSimpleDTO]):
     _model = PlayerQuest
     _create_dto = PlayerQuestCreateDTO
-    _read_dto = PlayerQuestReadDTO
+    _read_dto = PlayerQuestSimpleDTO
 
     async def get_by_character_and_quest(
         self,
@@ -148,6 +148,7 @@ class PlayerQuestRepository(BaseRepository[PlayerQuest, PlayerQuestCreateDTO, Pl
                 selectinload(PlayerQuest.steps).selectinload(PlayerQuestStep.quest_step),
             )
             .order_by(PlayerQuest.started_at.desc())
+            .execution_options(populate_existing=True)
         )
         result = await self._session.execute(query)
         return list(result.scalars().all())
@@ -198,6 +199,7 @@ class PlayerQuestRepository(BaseRepository[PlayerQuest, PlayerQuestCreateDTO, Pl
                 selectinload(PlayerQuest.quest_template),
                 selectinload(PlayerQuest.steps).selectinload(PlayerQuestStep.quest_step),
             )
+            .execution_options(populate_existing=True)
         )
         result = await self._session.execute(query)
         return result.scalar_one_or_none()
@@ -216,11 +218,11 @@ class PlayerQuestRepository(BaseRepository[PlayerQuest, PlayerQuestCreateDTO, Pl
 
 
 class PlayerQuestStepRepository(
-    BaseRepository[PlayerQuestStep, PlayerQuestStepCreateDTO, PlayerQuestStepReadDTO],
+    BaseRepository[PlayerQuestStep, PlayerQuestStepCreateDTO, PlayerQuestStepSimpleDTO],
 ):
     _model = PlayerQuestStep
     _create_dto = PlayerQuestStepCreateDTO
-    _read_dto = PlayerQuestStepReadDTO
+    _read_dto = PlayerQuestStepSimpleDTO
 
     async def get_steps_for_player_quest(self, player_quest_id: "uuid.UUID") -> list[PlayerQuestStep]:
         query = (

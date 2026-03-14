@@ -208,3 +208,26 @@ class PlayerQuestStepCreateDTO(BaseDTO):
     quest_step_id: uuid.UUID
     current_count: int = 0
     is_completed: bool = False
+
+
+class PlayerQuestSimpleDTO(BaseDTO):
+    id: uuid.UUID
+    character_id: uuid.UUID
+    quest_id: uuid.UUID
+    status: str
+    selected_branch_id: str | None
+    started_at: datetime
+    completed_at: datetime | None
+    completion_count: int
+    last_completed_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class PlayerQuestStepSimpleDTO(BaseDTO):
+    id: uuid.UUID
+    player_quest_id: uuid.UUID
+    quest_step_id: uuid.UUID
+    current_count: int
+    is_completed: bool
+    completed_at: datetime | None

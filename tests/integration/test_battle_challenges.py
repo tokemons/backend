@@ -211,6 +211,77 @@ class TestAcceptApplicant:
         assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
 
+class TestGetChallengeDetailNotFound:
+    async def test_nonexistent_challenge(self, api_client: AsyncClient, session: AsyncSession) -> None:
+        user = await _create_user(session)
+        cookies = _auth_cookies(user.id, [])
+
+        api_client.cookies.update(cookies)
+        fake_id = uuid.uuid4()
+        resp = await api_client.get(f"/v1/battle-challenges/{fake_id}")
+        assert resp.status_code == status.HTTP_404_NOT_FOUND
+
+
+class TestListMyChallengesPagination:
+    async def test_pagination_params(self, api_client: AsyncClient, session: AsyncSession) -> None:
+        user = await _create_user(session)
+        for _ in range(3):
+            await _create_challenge(session, user.id)
+        cookies = _auth_cookies(user.id, [])
+
+        api_client.cookies.update(cookies)
+        resp = await api_client.get("/v1/battle-challenges/my?limit=2&offset=0")
+        assert resp.status_code == status.HTTP_200_OK
+        data = resp.json()
+        assert data["total"] == 3
+        assert len(data["items"]) == 2
+        assert data["has_more"] is True
+
+    async def test_pagination_offset(self, api_client: AsyncClient, session: AsyncSession) -> None:
+        user = await _create_user(session)
+        for _ in range(3):
+            await _create_challenge(session, user.id)
+        cookies = _auth_cookies(user.id, [])
+
+        api_client.cookies.update(cookies)
+        resp = await api_client.get("/v1/battle-challenges/my?limit=2&offset=2")
+        assert resp.status_code == status.HTTP_200_OK
+        data = resp.json()
+        assert data["total"] == 3
+        assert len(data["items"]) == 1
+        assert data["has_more"] is False
+
+
+class TestAcceptApplicantEdgeCases:
+    async def test_already_cancelled_challenge(self, api_client: AsyncClient, session: AsyncSession) -> None:
+        challenger, _, _ = await _create_user_with_creature(session)
+        applicant_user, _, _ = await _create_user_with_creature(session)
+        challenge = await _create_challenge(session, challenger.id, challenge_status=ChallengeStatus.CANCELLED)
+        applicant = await _create_applicant(session, challenge.id, applicant_user.id)
+        cookies = _auth_cookies(challenger.id, [])
+
+        api_client.cookies.update(cookies)
+        resp = await api_client.post(
+            f"/v1/battle-challenges/{challenge.id}/accept/{applicant.id}",
+        )
+        assert resp.status_code == status.HTTP_409_CONFLICT
+
+    async def test_nonexistent_applicant(self, api_client: AsyncClient, session: AsyncSession) -> None:
+        challenger, _, _ = await _create_user_with_creature(session)
+        challenge = await _create_challenge(session, challenger.id)
+        fake_applicant_id = uuid.uuid4()
+        cookies = _auth_cookies(challenger.id, [])
+
+        api_client.cookies.update(cookies)
+        resp = await api_client.post(
+            f"/v1/battle-challenges/{challenge.id}/accept/{fake_applicant_id}",
+        )
+        assert resp.status_code in {
+            status.HTTP_404_NOT_FOUND,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+        }
+
+
 class TestCancelChallenge:
     async def test_happy_path(self, api_client: AsyncClient, session: AsyncSession) -> None:
         user = await _create_user(session)
@@ -231,3 +302,20 @@ class TestCancelChallenge:
         api_client.cookies.update(cookies)
         resp = await api_client.post(f"/v1/battle-challenges/{challenge.id}/cancel")
         assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+    async def test_cancel_already_cancelled(self, api_client: AsyncClient, session: AsyncSession) -> None:
+        user = await _create_user(session)
+        challenge = await _create_challenge(session, user.id, challenge_status=ChallengeStatus.CANCELLED)
+        cookies = _auth_cookies(user.id, [])
+
+        api_client.cookies.update(cookies)
+        resp = await api_client.post(f"/v1/battle-challenges/{challenge.id}/cancel")
+        assert resp.status_code == status.HTTP_409_CONFLICT
+
+    async def test_cancel_unauthorized(self, api_client: AsyncClient, session: AsyncSession) -> None:
+        user = await _create_user(session)
+        challenge = await _create_challenge(session, user.id)
+
+        api_client.cookies = {}
+        resp = await api_client.post(f"/v1/battle-challenges/{challenge.id}/cancel")
+        assert resp.status_code == status.HTTP_401_UNAUTHORIZED

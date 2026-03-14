@@ -270,6 +270,79 @@ async def test_admin_add_item(api_client: "AsyncClient", session: "AsyncSession"
     assert response.status_code == status.HTTP_201_CREATED
 
 
+async def test_admin_update_shop(api_client: "AsyncClient", session: "AsyncSession") -> None:
+    user, perms = await _create_user_with_permissions(
+        session,
+        permission_slugs=["economy.update"],
+        role_slug="shop_admin_u",
+        public_key="admu" * 16,
+    )
+    shop = await _create_shop(session, slug="update-me", name="Old Name")
+    api_client.cookies = _auth_cookies(user.id, perms)
+
+    response = await api_client.patch(
+        f"/v1/economy/shops/{shop.id}",
+        json={"name": "New Name"},
+    )
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()
+    assert data["name"] == "New Name"
+    assert data["slug"] == "update-me"
+
+
+async def test_admin_update_shop_forbidden(api_client: "AsyncClient", session: "AsyncSession") -> None:
+    user, perms = await _create_user_with_permissions(
+        session,
+        permission_slugs=[],
+        role_slug="no_upd_perms",
+        public_key="noup" * 16,
+    )
+    shop = await _create_shop(session, slug="no-update")
+    api_client.cookies = _auth_cookies(user.id, perms)
+
+    response = await api_client.patch(
+        f"/v1/economy/shops/{shop.id}",
+        json={"name": "Should Fail"},
+    )
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+
+
+async def test_admin_remove_shop_item(api_client: "AsyncClient", session: "AsyncSession") -> None:
+    user, perms = await _create_user_with_permissions(
+        session,
+        permission_slugs=["economy.delete"],
+        role_slug="shop_admin_ri",
+        public_key="adri" * 16,
+    )
+    shop = await _create_shop(session, slug="remove-item-shop")
+    item = await _create_item_template(session)
+    shop_item = await _add_shop_item(session, shop.id, item.id)
+    api_client.cookies = _auth_cookies(user.id, perms)
+
+    response = await api_client.delete(
+        f"/v1/economy/shops/{shop.id}/items/{shop_item.id}",
+    )
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+
+
+async def test_admin_remove_shop_item_forbidden(api_client: "AsyncClient", session: "AsyncSession") -> None:
+    user, perms = await _create_user_with_permissions(
+        session,
+        permission_slugs=[],
+        role_slug="no_del_item_perms",
+        public_key="nodi" * 16,
+    )
+    shop = await _create_shop(session, slug="no-remove-item-shop")
+    item = await _create_item_template(session)
+    shop_item = await _add_shop_item(session, shop.id, item.id)
+    api_client.cookies = _auth_cookies(user.id, perms)
+
+    response = await api_client.delete(
+        f"/v1/economy/shops/{shop.id}/items/{shop_item.id}",
+    )
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+
+
 # ── Auth ──────────────────────────────────────────────
 
 

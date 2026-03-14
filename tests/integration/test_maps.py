@@ -171,6 +171,63 @@ async def test_create_portal(admin_client: AsyncClient) -> None:
     assert data["to_map_id"] == map2["id"]
 
 
+async def test_get_portal_detail(admin_client: AsyncClient) -> None:
+    map1 = await _create_map(admin_client, slug="map-gp1", name="Map GP1")
+    map2 = await _create_map(admin_client, slug="map-gp2", name="Map GP2")
+
+    payload = build_portal_payload(to_map_id=map2["id"], from_x=3, from_y=4, to_x=1, to_y=1)
+    create_resp = await admin_client.post(f"/v1/maps/{map1['id']}/portals", json=payload)
+    portal_id = create_resp.json()["id"]
+
+    response = await admin_client.get(f"/v1/maps/{map1['id']}/portals/{portal_id}")
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()
+    assert data["id"] == portal_id
+    assert data["from_map_id"] == map1["id"]
+    assert data["to_map_id"] == map2["id"]
+    assert data["from_x"] == 3
+    assert data["from_y"] == 4
+
+
+async def test_get_portal_not_found(admin_client: AsyncClient) -> None:
+    map1 = await _create_map(admin_client, slug="map-gpnf", name="Map GPNF")
+    fake_portal_id = str(uuid.uuid4())
+
+    response = await admin_client.get(f"/v1/maps/{map1['id']}/portals/{fake_portal_id}")
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
+async def test_delete_portal(admin_client: AsyncClient) -> None:
+    map1 = await _create_map(admin_client, slug="map-dp1", name="Map DP1")
+    map2 = await _create_map(admin_client, slug="map-dp2", name="Map DP2")
+
+    payload = build_portal_payload(to_map_id=map2["id"], from_x=2, from_y=2, to_x=0, to_y=0)
+    create_resp = await admin_client.post(f"/v1/maps/{map1['id']}/portals", json=payload)
+    portal_id = create_resp.json()["id"]
+
+    # Delete
+    response = await admin_client.delete(f"/v1/maps/{map1['id']}/portals/{portal_id}")
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+
+    # Verify it's gone
+    response = await admin_client.get(f"/v1/maps/{map1['id']}/portals/{portal_id}")
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
+async def test_delete_portal_unauthorized(api_client: AsyncClient, admin_client: AsyncClient) -> None:
+    map1 = await _create_map(admin_client, slug="map-dpu", name="Map DPU")
+    map2 = await _create_map(admin_client, slug="map-dpu2", name="Map DPU2")
+
+    payload = build_portal_payload(to_map_id=map2["id"], from_x=1, from_y=1, to_x=0, to_y=0)
+    create_resp = await admin_client.post(f"/v1/maps/{map1['id']}/portals", json=payload)
+    portal_id = create_resp.json()["id"]
+
+    # Try to delete with unauthenticated client
+    api_client.cookies = {}
+    response = await api_client.delete(f"/v1/maps/{map1['id']}/portals/{portal_id}")
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+
 async def test_deactivate_portal(admin_client: AsyncClient) -> None:
     map1 = await _create_map(admin_client, slug="map-x", name="Map X")
     map2 = await _create_map(admin_client, slug="map-y", name="Map Y")

@@ -291,6 +291,99 @@ async def test_cancel_listing(api_client: "AsyncClient", session: "AsyncSession"
     assert response.status_code == status.HTTP_204_NO_CONTENT
 
 
+# ── My listings / My bids ────────────────────────────
+
+
+async def test_get_my_listings_empty(api_client: "AsyncClient", session: "AsyncSession") -> None:
+    user, perms = await _create_user_with_permissions(
+        session, permission_slugs=[], role_slug="auc_my_empty", public_key="mye0" * 16
+    )
+    await _create_character(session, user)
+    api_client.cookies = _auth_cookies(user.id, perms)
+
+    response = await api_client.get("/v1/economy/auction/my/listings")
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()
+    assert data["total"] == 0
+    assert data["items"] == []
+
+
+async def test_get_my_listings_with_listing(api_client: "AsyncClient", session: "AsyncSession") -> None:
+    user, perms = await _create_user_with_permissions(
+        session, permission_slugs=[], role_slug="auc_my_list", public_key="myls" * 16
+    )
+    char = await _create_character(session, user)
+    item = await _create_item_template(session)
+    await _create_listing(session, char.id, item.id)
+    api_client.cookies = _auth_cookies(user.id, perms)
+
+    response = await api_client.get("/v1/economy/auction/my/listings")
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()
+    assert data["total"] == 1
+    assert len(data["items"]) == 1
+
+
+async def test_get_my_bids_empty(api_client: "AsyncClient", session: "AsyncSession") -> None:
+    user, perms = await _create_user_with_permissions(
+        session, permission_slugs=[], role_slug="auc_my_bids_e", public_key="myb0" * 16
+    )
+    await _create_character(session, user)
+    api_client.cookies = _auth_cookies(user.id, perms)
+
+    response = await api_client.get("/v1/economy/auction/my/bids")
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()
+    assert data["total"] == 0
+    assert data["items"] == []
+
+
+async def test_get_my_bids_with_bid(api_client: "AsyncClient", session: "AsyncSession") -> None:
+    # Create seller with listing
+    seller_user, _ = await _create_user_with_permissions(
+        session, permission_slugs=[], role_slug="auc_sell_mb", public_key="smb1" * 16
+    )
+    seller_char = await _create_character(session, seller_user)
+    item = await _create_item_template(session)
+    listing = await _create_listing(session, seller_char.id, item.id, starting_price=100, bid_increment=10)
+    listing_id = listing.id  # capture before API calls may invalidate ORM state
+
+    # Create bidder with gold, place a bid via API
+    bidder_user, bidder_perms = await _create_user_with_permissions(
+        session, permission_slugs=[], role_slug="auc_bid_mb", public_key="bmb1" * 16
+    )
+    bidder_char = await _create_character(session, bidder_user)
+    await _give_gold(session, bidder_char.id, 5000)
+    api_client.cookies = _auth_cookies(bidder_user.id, bidder_perms)
+
+    # Place a bid
+    bid_resp = await api_client.post(
+        f"/v1/economy/auction/listings/{listing_id}/bid",
+        json={"amount": 100},
+    )
+    assert bid_resp.status_code == status.HTTP_200_OK
+
+    # Now get my bids
+    response = await api_client.get("/v1/economy/auction/my/bids")
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()
+    assert data["total"] == 1
+    assert len(data["items"]) == 1
+    assert data["items"][0]["listing_id"] == str(listing_id)
+
+
+async def test_get_my_listings_unauthorized(api_client: "AsyncClient") -> None:
+    api_client.cookies = {}
+    response = await api_client.get("/v1/economy/auction/my/listings")
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+async def test_get_my_bids_unauthorized(api_client: "AsyncClient") -> None:
+    api_client.cookies = {}
+    response = await api_client.get("/v1/economy/auction/my/bids")
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+
 # ── Admin settle ──────────────────────────────────────
 
 

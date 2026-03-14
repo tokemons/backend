@@ -199,6 +199,7 @@ async def evolve(
     creature.speed = stats["speed"]
 
     await session.flush()
+    await session.refresh(creature)
 
     return EvolutionResultDTO(
         creature=PlayerCreatureReadDTO.model_validate(creature),
