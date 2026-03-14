@@ -517,6 +517,59 @@ class TestPlayerCreatureServices:
         ):
             await services.choose_starter(self.session, character_id, data)
 
+    # ── Hidden ability blocked ────────────────────────────
+
+    async def test_hidden_ability_blocked_when_allow_hidden_false(self) -> None:
+        """BR-ABL-006: hidden ability rejected when allow_hidden=False."""
+        from src.modules.creature_species.dto import SpeciesAbilityPoolReadDTO
+
+        species_id = uuid.uuid4()
+        hidden_ability_id = uuid.uuid4()
+        primary_ability_id = uuid.uuid4()
+
+        pool_entries = [
+            SpeciesAbilityPoolReadDTO(
+                id=uuid.uuid4(),
+                species_id=species_id,
+                ability_id=primary_ability_id,
+                slot=0,
+                is_hidden=False,
+            ),
+            SpeciesAbilityPoolReadDTO(
+                id=uuid.uuid4(),
+                species_id=species_id,
+                ability_id=hidden_ability_id,
+                slot=2,
+                is_hidden=True,
+            ),
+        ]
+        self.pool_repo.get_by_species.return_value = pool_entries
+
+        with (
+            patch(_PATCH_POOL, return_value=self.pool_repo),
+            pytest.raises(AppValidationError, match="Hidden ability not allowed"),
+        ):
+            await services._validate_ability_for_species(
+                self.session,
+                species_id,
+                hidden_ability_id,
+                allow_hidden=False,
+            )
+
+    # ── Update creature not found ────────────────────────
+
+    async def test_update_creature_not_found(self) -> None:
+        """update_creature raises NotFoundError when creature does not exist."""
+        self.creature_repo.get_by_id_and_owner.return_value = None
+
+        data = PlayerCreatureUpdateDTO(nickname="Ghost")
+
+        with (
+            patch(_PATCH_CREATURE, return_value=self.creature_repo),
+            pytest.raises(NotFoundError, match="Creature not found"),
+        ):
+            await services.update_creature(self.session, uuid.uuid4(), uuid.uuid4(), data)
+
     # ── Stat Calculation ─────────────────────────────────
 
     def test_stat_calculation(self) -> None:

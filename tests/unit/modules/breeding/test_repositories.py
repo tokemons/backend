@@ -140,6 +140,27 @@ class TestEggRepository:
         mock_session.flush.assert_awaited_once()
         mock_session.refresh.assert_awaited_once_with(egg)
 
+    async def test_save_model_not_modified_returns_early(self, mock_session: AsyncMock) -> None:
+        """EggRepository.save() returns read DTO without flushing when model is not modified."""
+        egg = _make_egg_mock()
+        egg.current_steps = 50
+        egg.required_steps = 100
+        from src.modules.breeding.models import Egg
+
+        egg.__class__ = Egg  # type: ignore[assignment]
+
+        repo = EggRepository(mock_session)
+        repo.is_modified = MagicMock(return_value=False)  # type: ignore[method-assign]
+        result = await repo.save(egg)
+
+        # Should NOT call add/flush/refresh — early return
+        mock_session.add.assert_not_called()
+        mock_session.flush.assert_not_awaited()
+        mock_session.refresh.assert_not_awaited()
+        # Should return a valid read DTO
+        assert result.id == egg.id
+        assert result.progress_percent == 50.0
+
 
 # ---------------------------------------------------------------------------
 # BreedingRequestRepository

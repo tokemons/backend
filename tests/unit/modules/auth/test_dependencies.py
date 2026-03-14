@@ -213,6 +213,33 @@ class TestResolveCurrentUser:
         with pytest.raises(AuthenticationError):
             await resolve_current_user(request, session, jwt_service)
 
+    async def test_invalid_token_sub_not_string(
+        self,
+        fake_session: AsyncMock,
+    ) -> None:
+        """Token with non-string sub raises AuthenticationError."""
+        mock_jwt = MagicMock(spec=JWTService)
+        mock_jwt.validate_token.return_value = {"sub": 12345, "type": "access"}
+        request = _make_request(cookie_token="some-token")
+
+        with pytest.raises(AuthenticationError, match="Invalid token payload"):
+            await resolve_current_user(request, fake_session, mock_jwt)
+
+    async def test_user_not_found_by_token_sub(
+        self,
+        jwt_service: JWTService,
+        mock_repo: AsyncMock,
+        fake_session: AsyncMock,
+    ) -> None:
+        """Valid token but user not in DB raises AuthenticationError."""
+        user_id = uuid.uuid4()
+        token = jwt_service.create_access_token(user_id, [])
+        request = _make_request(cookie_token=token)
+        mock_repo.get_by_id.return_value = None
+
+        with pytest.raises(AuthenticationError, match="User not found"):
+            await resolve_current_user(request, fake_session, jwt_service)
+
     async def test_banned_user(
         self,
         jwt_service: JWTService,

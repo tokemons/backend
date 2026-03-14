@@ -1,6 +1,6 @@
 import uuid
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -42,6 +42,11 @@ class TestStatCalculator:
     def test_get_nature_modifier_hp_always_neutral(self) -> None:
         assert StatCalculator.get_nature_modifier("adamant", "hp") == 1.0
         assert StatCalculator.get_nature_modifier("modest", "hp") == 1.0
+
+    def test_get_nature_modifier_unknown_nature_returns_neutral(self) -> None:
+        """Line 71: unknown nature not in NATURE_MODIFIERS returns 1.0."""
+        assert StatCalculator.get_nature_modifier("nonexistent_nature", "attack") == 1.0
+        assert StatCalculator.get_nature_modifier("nonexistent_nature", "speed") == 1.0
 
 
 class TestCreatureSpeciesServices:
@@ -238,9 +243,9 @@ class TestCreatureSpeciesServices:
 # ── Evolution Chain Edge Cases ──────────────────────────
 
 
-def _make_species_mock(sid: uuid.UUID, name: str, slug: str, tokedex_number: int = 1) -> object:
+def _make_species_mock(sid: uuid.UUID, name: str, slug: str, tokedex_number: int = 1) -> MagicMock:
     """Lightweight mock of a CreatureSpecies model instance."""
-    m = type("Species", (), {})()
+    m = MagicMock()
     m.id = sid
     m.name = name
     m.slug = slug
@@ -302,7 +307,7 @@ class TestEvolutionChainMultiStage:
         stage1 = _make_species_mock(stage1_id, "Charmeleon", "charmeleon", 5)
         stage2 = _make_species_mock(stage2_id, "Charizard", "charizard", 6)
 
-        trigger1 = type("Trigger", (), {})()
+        trigger1 = MagicMock()
         trigger1.from_species_id = base_id
         trigger1.to_species_id = stage1_id
         trigger1.trigger_type = "level"
@@ -310,7 +315,7 @@ class TestEvolutionChainMultiStage:
         trigger1.trigger_item_slug = None
         trigger1.time_period = None
 
-        trigger2 = type("Trigger", (), {})()
+        trigger2 = MagicMock()
         trigger2.from_species_id = stage1_id
         trigger2.to_species_id = stage2_id
         trigger2.trigger_type = "level"

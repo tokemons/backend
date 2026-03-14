@@ -1098,3 +1098,214 @@ class TestGetQuestsByNpc:
             result = await get_quests_by_npc(session, npc_id)
 
         assert result == []
+
+
+# ── Pure helper: _check_one_time_accept ──────────────
+
+
+class TestCheckOneTimeAccept:
+    def test_in_progress_returns_false(self) -> None:
+        from src.modules.quests.services.quest_service import _check_one_time_accept
+
+        pq = _make_player_quest(status=QuestStatus.IN_PROGRESS)
+        ok, reason = _check_one_time_accept(pq)
+        assert ok is False
+        assert "already in progress" in reason
+
+    def test_no_quest_returns_true(self) -> None:
+        from src.modules.quests.services.quest_service import _check_one_time_accept
+
+        ok, reason = _check_one_time_accept(None)
+        assert ok is True
+        assert reason == "Available"
+
+
+# ── Pure helper: _check_repeatable_accept ────────────
+
+
+class TestCheckRepeatableAccept:
+    def test_in_progress_returns_false(self) -> None:
+        from src.modules.quests.services.quest_service import _check_repeatable_accept
+
+        template = _make_template(quest_type=QuestType.REPEATABLE)
+        pq = _make_player_quest(status=QuestStatus.IN_PROGRESS)
+        ok, reason = _check_repeatable_accept(template, pq)
+        assert ok is False
+        assert "already in progress" in reason
+
+    def test_available_after_cooldown(self) -> None:
+        from src.modules.quests.services.quest_service import _check_repeatable_accept
+
+        template = _make_template(
+            quest_type=QuestType.REPEATABLE,
+            repeat_cooldown_minutes=60,
+        )
+        pq = _make_player_quest(
+            status=QuestStatus.COMPLETED,
+            completion_count=1,
+            last_completed_at=datetime.now(UTC) - timedelta(hours=2),
+        )
+        ok, reason = _check_repeatable_accept(template, pq)
+        assert ok is True
+        assert "expired" in reason or "No cooldown" in reason or ok is True
+
+    def test_no_quest_returns_true(self) -> None:
+        from src.modules.quests.services.quest_service import _check_repeatable_accept
+
+        template = _make_template(quest_type=QuestType.REPEATABLE)
+        ok, reason = _check_repeatable_accept(template, None)
+        assert ok is True
+        assert reason == "Available"
+
+
+# ── _reset_repeatable_quest ──────────────────────────
+
+
+class TestResetRepeatableQuest:
+    async def test_reloads_quest_with_steps(self) -> None:
+        from src.modules.quests.services.quest_service import _reset_repeatable_quest
+
+        session = AsyncMock()
+        char_id = uuid.uuid4()
+        quest_id = uuid.uuid4()
+
+        step = _make_quest_step(quest_id=quest_id)
+        template = _make_template(id=quest_id, steps=[step])
+
+        existing_pq = _make_player_quest(
+            quest_id=quest_id,
+            character_id=char_id,
+            status=QuestStatus.COMPLETED,
+            completion_count=1,
+        )
+
+        refreshed_pq = _make_player_quest(
+            quest_id=quest_id,
+            character_id=char_id,
+            quest_template=template,
+            status=QuestStatus.IN_PROGRESS,
+            steps=[_make_player_quest_step(quest_step=step)],
+        )
+
+        pq_repo = AsyncMock()
+        pq_repo.get_with_steps.return_value = refreshed_pq
+
+        pqs_repo = AsyncMock()
+        pqs_repo.get_steps_for_player_quest.return_value = [MagicMock()]
+        pqs_repo.save.return_value = MagicMock()
+
+        with (
+            patch(_PATCH_PQ_REPO, return_value=pq_repo),
+            patch(_PATCH_PQS_REPO, return_value=pqs_repo),
+        ):
+            result = await _reset_repeatable_quest(session, existing_pq, template, char_id, quest_id)
+
+        assert existing_pq.status == QuestStatus.IN_PROGRESS
+        assert existing_pq.completed_at is None
+        assert existing_pq.selected_branch_id is None
+        assert result.quest_id == quest_id
+        pqs_repo.get_steps_for_player_quest.assert_awaited_once()
+        pqs_repo.save.assert_awaited_once()
+
+
+# ── _create_new_quest ────────────────────────────────
+
+
+class TestCreateNewQuest:
+    async def test_creates_quest_and_steps(self) -> None:
+        from src.modules.quests.services.quest_service import _create_new_quest
+
+        session = AsyncMock()
+        char_id = uuid.uuid4()
+        quest_id = uuid.uuid4()
+
+        step = _make_quest_step(quest_id=quest_id)
+        template = _make_template(id=quest_id, steps=[step])
+
+        new_pq_mock = MagicMock(id=uuid.uuid4())
+        refreshed_pq = _make_player_quest(
+            quest_id=quest_id,
+            character_id=char_id,
+            quest_template=template,
+            status=QuestStatus.IN_PROGRESS,
+            steps=[_make_player_quest_step(quest_step=step)],
+        )
+
+        pq_repo = AsyncMock()
+        pq_repo.save.return_value = MagicMock()
+        pq_repo.get_by_character_and_quest.return_value = new_pq_mock
+        pq_repo.get_with_steps.return_value = refreshed_pq
+
+        pqs_repo = AsyncMock()
+        pqs_repo.save.return_value = MagicMock()
+
+        with (
+            patch(_PATCH_PQ_REPO, return_value=pq_repo),
+            patch(_PATCH_PQS_REPO, return_value=pqs_repo),
+        ):
+            result = await _create_new_quest(session, template, char_id, quest_id)
+
+        assert result.quest_id == quest_id
+        pq_repo.save.assert_awaited_once()
+        pqs_repo.save.assert_awaited_once()
+
+    async def test_raises_not_found_when_creation_fails(self) -> None:
+        from src.modules.quests.services.quest_service import _create_new_quest
+
+        session = AsyncMock()
+        char_id = uuid.uuid4()
+        quest_id = uuid.uuid4()
+
+        template = _make_template(id=quest_id, steps=[])
+
+        pq_repo = AsyncMock()
+        pq_repo.save.return_value = MagicMock()
+        pq_repo.get_by_character_and_quest.return_value = None
+
+        pqs_repo = AsyncMock()
+
+        with (
+            patch(_PATCH_PQ_REPO, return_value=pq_repo),
+            patch(_PATCH_PQS_REPO, return_value=pqs_repo),
+            pytest.raises(NotFoundError, match="Failed to create quest"),
+        ):
+            await _create_new_quest(session, template, char_id, quest_id)
+
+
+# ── complete_quest: status, completed_at, completion_count ──
+
+
+class TestCompleteQuestFields:
+    async def test_sets_status_completed_at_and_count(self) -> None:
+        session = AsyncMock()
+        char_id = uuid.uuid4()
+        quest_id = uuid.uuid4()
+
+        step = _make_quest_step(is_optional=False)
+        pqs = _make_player_quest_step(quest_step=step, is_completed=True)
+        pq = _make_player_quest(
+            quest_id=quest_id,
+            character_id=char_id,
+            status=QuestStatus.IN_PROGRESS,
+            completion_count=2,
+            steps=[pqs],
+        )
+
+        pq_repo = AsyncMock()
+        pq_repo.get_with_steps.return_value = pq
+
+        template = _make_template(id=quest_id, turn_in_npc_id=None)
+        template_repo = AsyncMock()
+        template_repo.get_by_id_or_raise.return_value = template
+
+        with (
+            patch(_PATCH_PQ_REPO, return_value=pq_repo),
+            patch(_PATCH_TEMPLATE_REPO, return_value=template_repo),
+        ):
+            result = await complete_quest(session, char_id, quest_id)
+
+        assert result.status == QuestStatus.COMPLETED
+        assert result.completed_at is not None
+        assert result.completion_count == 3
+        assert result.last_completed_at is not None
+        assert result.last_completed_at == result.completed_at

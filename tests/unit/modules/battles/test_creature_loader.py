@@ -184,3 +184,48 @@ class TestLoadWildCreatureState:
         creature_id = uuid.uuid4()
         with pytest.raises(NotFoundError):
             await load_wild_creature_state(session, creature_id)
+
+    async def test_wild_creature_with_secondary_type(self) -> None:
+        """Wild creature with secondary type includes both types."""
+        creature = MagicMock()
+        creature.id = uuid.uuid4()
+        creature.species_id = uuid.uuid4()
+        creature.level = 15
+        creature.current_hp = 50
+        creature.max_hp = 50
+        creature.attack = 40
+        creature.defense = 35
+        creature.special_attack = 30
+        creature.special_defense = 35
+        creature.speed = 45
+
+        species = MagicMock()
+        species.primary_type.value = "water"
+        species.secondary_type = MagicMock()
+        species.secondary_type.value = "ice"
+        creature.creature_species = species
+
+        session = AsyncMock()
+        session.execute.return_value = _make_scalar_result(creature)
+
+        sentinel = MagicMock()
+        with patch(_PATCH_CBS, return_value=sentinel) as mock_cbs:
+            result = await load_wild_creature_state(session, creature.id)
+
+        assert result is sentinel
+        mock_cbs.assert_called_once_with(
+            creature_id=creature.id,
+            species_id=creature.species_id,
+            owner_character_id=uuid.UUID(int=0),
+            level=creature.level,
+            current_hp=creature.current_hp,
+            max_hp=creature.max_hp,
+            base_stats={
+                "attack": creature.attack,
+                "defense": creature.defense,
+                "special_attack": creature.special_attack,
+                "special_defense": creature.special_defense,
+                "speed": creature.speed,
+            },
+            types=["water", "ice"],
+        )

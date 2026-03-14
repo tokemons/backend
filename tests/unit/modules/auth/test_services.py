@@ -1229,3 +1229,19 @@ class TestTelegramMiniAppService:
 
         assert profile.display_name == "John Doe"
         assert profile.telegram_id == 123456789
+
+    def test_verify_missing_auth_date(self) -> None:
+        """init_data without auth_date raises AuthenticationError."""
+        user_data = {"id": 123456789, "first_name": "John"}
+        params: dict[str, str] = {
+            "user": json.dumps(user_data, separators=(",", ":")),
+        }
+        check_items = sorted(f"{k}={v}" for k, v in params.items())
+        data_check_string = "\n".join(check_items)
+        secret_key = hmac.new(b"WebAppData", self.BOT_TOKEN.encode(), hashlib.sha256).digest()
+        computed_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
+        params["hash"] = computed_hash
+        init_data = urlencode(params)
+
+        with pytest.raises(AuthenticationError, match="Missing auth_date"):
+            self.service.verify(init_data)

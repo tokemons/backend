@@ -1,6 +1,18 @@
 from __future__ import annotations
 
-from src.modules.bot.challenge_card import compose_card
+import io
+from pathlib import Path
+from unittest.mock import patch
+
+from PIL import Image, ImageFont
+
+from src.modules.bot.challenge_card import (
+    CARD_HEIGHT,
+    CARD_WIDTH,
+    _load_font,
+    _load_template,
+    compose_card,
+)
 from src.modules.bot.dto import ChallengeCardData
 
 
@@ -32,10 +44,6 @@ class TestComposeCard:
         assert len(result) > 0
 
     def test_with_sprite_bytes(self) -> None:
-        import io
-
-        from PIL import Image
-
         # Create a small test sprite
         sprite = Image.new("RGBA", (96, 96), (255, 0, 0, 255))
         buf = io.BytesIO()
@@ -53,3 +61,27 @@ class TestComposeCard:
         result = compose_card(data, sprite_bytes=sprite_bytes)
         assert isinstance(result, bytes)
         assert result[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+class TestLoadTemplate:
+    def test_fallback_gradient_when_bg_missing(self) -> None:
+        """When background image does not exist, generates a gradient placeholder."""
+        with patch("src.modules.bot.challenge_card._BG_PATH", Path("/nonexistent/path.png")):
+            img = _load_template()
+
+        assert img.size == (CARD_WIDTH, CARD_HEIGHT)
+        assert img.mode == "RGBA"
+
+        # Verify gradient: top-left pixel should be darker than bottom pixel
+        top_pixel = img.getpixel((0, 0))
+        bottom_pixel = img.getpixel((0, CARD_HEIGHT - 1))
+        assert isinstance(top_pixel, tuple)
+        assert isinstance(bottom_pixel, tuple)
+        assert top_pixel[0] < bottom_pixel[0]  # R channel increases
+
+
+class TestLoadFont:
+    def test_fallback_font_when_ttf_not_found(self) -> None:
+        """When font file does not exist, falls back to default font."""
+        font = _load_font(Path("/nonexistent/font.ttf"), 20)
+        assert isinstance(font, (ImageFont.FreeTypeFont, ImageFont.ImageFont))

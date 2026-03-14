@@ -449,3 +449,108 @@ class TestTryAutoComplete:
             await _try_auto_complete(session, pq_repo, {pq_id}, char_id)
 
         mock_grant.assert_not_awaited()
+
+    async def test_optional_steps_ignored_for_completion(self) -> None:
+        """_try_auto_complete: optional incomplete steps do not block completion."""
+        from src.modules.quests.services.quest_trigger_service import _try_auto_complete
+
+        session = AsyncMock()
+        char_id = uuid.uuid4()
+        quest_id = uuid.uuid4()
+        pq_id = uuid.uuid4()
+
+        pq = MagicMock()
+        pq.id = pq_id
+        pq.quest_id = quest_id
+        pq.status = QuestStatus.IN_PROGRESS
+
+        template = MagicMock()
+        template.turn_in_npc_id = None
+
+        required_step = MagicMock()
+        required_step.is_completed = True
+        required_step.quest_step = MagicMock()
+        required_step.quest_step.is_optional = False
+
+        optional_step = MagicMock()
+        optional_step.is_completed = False
+        optional_step.quest_step = MagicMock()
+        optional_step.quest_step.is_optional = True
+
+        pq_with_steps = MagicMock()
+        pq_with_steps.steps = [required_step, optional_step]
+
+        pq_repo = AsyncMock()
+        pq_repo.get_by_id.return_value = pq
+        pq_repo.get_with_steps.return_value = pq_with_steps
+
+        with (
+            patch(_PATCH_TEMPLATE_REPO) as mock_tmpl_cls,
+            patch(_PATCH_COMPLETE) as mock_complete,
+            patch(_PATCH_GRANT) as mock_grant,
+        ):
+            tmpl_repo = AsyncMock()
+            tmpl_repo.get_by_id.return_value = template
+            mock_tmpl_cls.return_value = tmpl_repo
+            completed_pq = MagicMock()
+            mock_complete.return_value = completed_pq
+
+            await _try_auto_complete(session, pq_repo, {pq_id}, char_id)
+
+        mock_complete.assert_awaited_once_with(session, char_id, quest_id)
+        mock_grant.assert_awaited_once_with(session, completed_pq, char_id)
+
+
+class TestCheckAutoStartQuestsConditionMatching:
+    async def test_trigger_conditions_match(self) -> None:
+        """check_auto_start_quests: trigger conditions are checked against event conditions."""
+        session = AsyncMock()
+        char_id = uuid.uuid4()
+
+        template = MagicMock()
+        template.id = uuid.uuid4()
+        template.slug = "area-quest"
+        template.auto_start_trigger = {"event_type": "zone_enter", "map_id": "map-42"}
+        template.is_active = True
+
+        template_repo = AsyncMock()
+        template_repo.get_active_with_auto_start.return_value = [template]
+
+        pq_repo = AsyncMock()
+        pq_repo.get_completed_quest_slugs.return_value = set()
+        pq_repo.get_by_character_and_quest.return_value = None
+
+        with (
+            patch(_PATCH_TEMPLATE_REPO, return_value=template_repo),
+            patch(_PATCH_PQ_REPO, return_value=pq_repo),
+            patch(_PATCH_CHECK_CAN_ACCEPT, return_value=(True, "Available")),
+            patch(_PATCH_ACCEPT) as mock_accept,
+        ):
+            await check_auto_start_quests(session, ["zone_enter"], char_id, {"map_id": "map-42"})
+
+        mock_accept.assert_awaited_once_with(session, char_id, template.id)
+
+    async def test_trigger_conditions_mismatch_skips(self) -> None:
+        """check_auto_start_quests: mismatching conditions skip the quest."""
+        session = AsyncMock()
+        char_id = uuid.uuid4()
+
+        template = MagicMock()
+        template.id = uuid.uuid4()
+        template.slug = "area-quest"
+        template.auto_start_trigger = {"event_type": "zone_enter", "map_id": "map-42"}
+
+        template_repo = AsyncMock()
+        template_repo.get_active_with_auto_start.return_value = [template]
+
+        pq_repo = AsyncMock()
+        pq_repo.get_completed_quest_slugs.return_value = set()
+
+        with (
+            patch(_PATCH_TEMPLATE_REPO, return_value=template_repo),
+            patch(_PATCH_PQ_REPO, return_value=pq_repo),
+            patch(_PATCH_ACCEPT) as mock_accept,
+        ):
+            await check_auto_start_quests(session, ["zone_enter"], char_id, {"map_id": "map-99"})
+
+        mock_accept.assert_not_awaited()

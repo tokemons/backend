@@ -139,3 +139,16 @@ class TestProcessStatusEndOfTurn:
         creature = build_creature_battle_state(current_hp=100, max_hp=100)
         events = process_status_end_of_turn(creature)
         assert events == []
+
+    def test_burn_faint(self) -> None:
+        """Burn damage causing HP to reach 0 should faint the creature."""
+        creature = build_creature_battle_state(
+            current_hp=1,
+            max_hp=100,
+            status_effect=StatusEffect.BURN,
+        )
+        events = process_status_end_of_turn(creature)
+        assert creature.current_hp == 0
+        assert creature.is_fainted is True
+        assert any(e.event_type == "faint" and e.data.get("cause") == "burn" for e in events)
+        assert any(e.event_type == "status_damage" for e in events)

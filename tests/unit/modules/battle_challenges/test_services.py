@@ -849,3 +849,52 @@ class TestAssertBattleReady:
         ):
             # Should not raise
             await _assert_battle_ready(session, uuid.uuid4())
+
+
+# ── set_inline_message_id ──
+
+
+class TestSetInlineMessageId:
+    async def test_sets_inline_message_id_when_not_already_set(self) -> None:
+        from src.modules.battle_challenges.services import set_inline_message_id
+
+        session = AsyncMock()
+        challenge_id = uuid.uuid4()
+
+        challenge = _make_challenge_model(id=challenge_id, inline_message_id=None)
+
+        repo = AsyncMock()
+        repo.get_by_id.return_value = challenge
+
+        with patch(_PATCH_CHALLENGE_REPO, return_value=repo):
+            await set_inline_message_id(session, challenge_id, "new_msg_id")
+
+        assert challenge.inline_message_id == "new_msg_id"
+
+    async def test_skips_when_already_set(self) -> None:
+        from src.modules.battle_challenges.services import set_inline_message_id
+
+        session = AsyncMock()
+        challenge_id = uuid.uuid4()
+
+        challenge = _make_challenge_model(id=challenge_id, inline_message_id="existing_msg_id")
+
+        repo = AsyncMock()
+        repo.get_by_id.return_value = challenge
+
+        with patch(_PATCH_CHALLENGE_REPO, return_value=repo):
+            await set_inline_message_id(session, challenge_id, "new_msg_id")
+
+        assert challenge.inline_message_id == "existing_msg_id"
+
+    async def test_skips_when_challenge_not_found(self) -> None:
+        from src.modules.battle_challenges.services import set_inline_message_id
+
+        session = AsyncMock()
+
+        repo = AsyncMock()
+        repo.get_by_id.return_value = None
+
+        with patch(_PATCH_CHALLENGE_REPO, return_value=repo):
+            # Should not raise
+            await set_inline_message_id(session, uuid.uuid4(), "msg_id")

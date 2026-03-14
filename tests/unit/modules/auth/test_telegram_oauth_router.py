@@ -4,7 +4,10 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from src.modules.auth.models import Permission, Role, User
-from src.modules.auth.routers.telegram_oauth import _COOKIE_LINK_KEY, _resolve_link_user
+from src.modules.auth.routers.telegram_oauth import (
+    _COOKIE_LINK_KEY,
+    _resolve_link_user,
+)
 from src.modules.auth.services.jwt_service import JWTService
 
 _JWT_DEFAULTS = {
@@ -113,3 +116,112 @@ class TestResolveLinkUser:
         session = AsyncMock()
         result = await _resolve_link_user(request, jwt_service, session)
         assert result is None
+
+    async def test_invalid_uuid_sub_returns_none(self) -> None:
+        """Token with non-UUID sub returns None."""
+        mock_jwt = MagicMock(spec=JWTService)
+        mock_jwt.validate_token.return_value = {"sub": "not-a-uuid", "type": "access"}
+        request = _make_request({_COOKIE_LINK_KEY: "some-token"})
+        session = AsyncMock()
+        result = await _resolve_link_user(request, mock_jwt, session)
+        assert result is None
+
+
+class TestErrorHtml:
+    def test_generates_post_message_script_with_origin(self) -> None:
+        from src.modules.auth.routers.telegram_oauth import _error_html
+
+        response = _error_html("Test Error", "something went wrong", target_origin="https://app.example.com")
+        html = bytes(response.body).decode()
+
+        assert "window.opener" in html
+        assert "postMessage" in html
+        assert "telegram_oauth_error" in html
+        assert "something went wrong" in html
+        assert "https://app.example.com" in html
+
+    def test_generates_close_script_without_origin(self) -> None:
+        from src.modules.auth.routers.telegram_oauth import _error_html
+
+        response = _error_html("Test Error", "something went wrong")
+        html = bytes(response.body).decode()
+
+        assert "window.close();" in html
+        assert "postMessage" not in html
+
+
+class TestSuccessHtml:
+    def test_generates_post_message_with_origin(self) -> None:
+        from src.modules.auth.routers.telegram_oauth import _success_html
+
+        response = _success_html("test-access-token", target_origin="https://app.example.com")
+        html = bytes(response.body).decode()
+
+        assert "window.opener" in html
+        assert "postMessage" in html
+        assert "telegram_oauth_success" in html
+        assert "test-access-token" in html
+        assert "https://app.example.com" in html
+
+    def test_generates_close_script_without_origin(self) -> None:
+        from src.modules.auth.routers.telegram_oauth import _success_html
+
+        response = _success_html("test-access-token")
+        html = bytes(response.body).decode()
+
+        assert "window.close();" in html
+        assert "postMessage" not in html
+        assert "Authentication successful" in html
+
+
+class TestValidateCallbackRequest:
+    def test_returns_tuple_on_valid_request(self) -> None:
+        from src.modules.auth.routers.telegram_oauth import _validate_callback_request
+
+        request = MagicMock()
+        request.cookies = {"oauth_state": "abc123", "oauth_verifier": "verifier123"}
+        request.query_params = {"state": "abc123", "code": "auth-code-456"}
+
+        result = _validate_callback_request(request)
+        assert isinstance(result, tuple)
+        assert result == ("auth-code-456", "abc123", "verifier123")
+
+    def test_missing_cookies_returns_error_html(self) -> None:
+        from fastapi.responses import HTMLResponse
+
+        from src.modules.auth.routers.telegram_oauth import _validate_callback_request
+
+        request = MagicMock()
+        request.cookies = {}
+        request.query_params = {"state": "abc123", "code": "auth-code"}
+
+        result = _validate_callback_request(request)
+        assert isinstance(result, HTMLResponse)
+
+    def test_csrf_mismatch_returns_error_html(self) -> None:
+        from fastapi.responses import HTMLResponse
+
+        from src.modules.auth.routers.telegram_oauth import _validate_callback_request
+
+        request = MagicMock()
+        request.cookies = {"oauth_state": "abc123", "oauth_verifier": "verifier123"}
+        request.query_params = {"state": "wrong-state", "code": "auth-code"}
+
+        result = _validate_callback_request(request)
+        assert isinstance(result, HTMLResponse)
+        html = bytes(result.body).decode()
+        assert "CSRF" in html
+
+    def test_missing_code_returns_error_html(self) -> None:
+        from fastapi.responses import HTMLResponse
+
+        from src.modules.auth.routers.telegram_oauth import _validate_callback_request
+
+        request = MagicMock()
+        request.cookies = {"oauth_state": "abc123", "oauth_verifier": "verifier123"}
+        request.query_params = {"state": "abc123", "error": "access_denied"}
+
+        result = _validate_callback_request(request)
+        assert isinstance(result, HTMLResponse)
+        html = bytes(result.body).decode()
+        assert "access_denied" in html

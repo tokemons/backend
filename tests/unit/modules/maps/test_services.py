@@ -408,6 +408,32 @@ class TestCreatePortal:
         with pytest.raises(NotFoundError, match="Target map not found"):
             await create_portal(session, from_map.id, data)
 
+    @pytest.mark.asyncio
+    @patch(_PATCH_PORTAL_REPO)
+    @patch(_PATCH_MAP_REPO)
+    async def test_portal_source_area_exceeds_map_bounds(
+        self,
+        mock_map_repo_cls: MagicMock,
+        _mock_portal_repo_cls: MagicMock,  # noqa: PT019
+    ) -> None:
+        session = AsyncMock()
+        from_map = _make_map_mock(width=10, height=10)
+        to_map = _make_map_mock()
+
+        mock_map_repo_cls.return_value.get_by_id = AsyncMock(side_effect=[from_map, to_map])
+
+        data = MapPortalCreateDTO(
+            from_x=8,
+            from_y=8,
+            width=5,
+            height=5,
+            to_map_id=to_map.id,
+            to_x=0,
+            to_y=0,
+        )
+        with pytest.raises(ValidationError, match="Portal source area extends beyond map bounds"):
+            await create_portal(session, from_map.id, data)
+
 
 # ── TestUpdatePortal ─────────────────────────────────────
 

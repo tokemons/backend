@@ -14,6 +14,8 @@ from src.modules.bot.handlers.inline_query import (
 
 _PATCH_SETTINGS = "src.modules.bot.handlers.inline_query.settings"
 _PATCH_LOAD_CARD_DATA = "src.modules.bot.handlers.inline_query._load_card_data"
+_PATCH_SESSION_MAKER = "src.modules.bot.handlers.inline_query.AsyncSessionMaker"
+_PATCH_GET_CARD_DATA = "src.modules.bot.handlers.inline_query.get_challenge_card_data"
 
 
 class TestRegisterInlineHandlers:
@@ -160,3 +162,49 @@ class TestHandleInlineQuery:
         results = query.answer.call_args[0][0]
         assert len(results) == 1
         assert isinstance(results[0], InlineQueryResultArticle)
+
+
+class TestLoadCardData:
+    async def test_calls_get_challenge_card_data(self) -> None:
+        """_load_card_data delegates to get_challenge_card_data service."""
+        from src.modules.bot.handlers.inline_query import _load_card_data
+
+        session = AsyncMock()
+        session_ctx = AsyncMock()
+        session_ctx.__aenter__ = AsyncMock(return_value=session)
+        session_ctx.__aexit__ = AsyncMock(return_value=False)
+
+        expected = ChallengeCardData(
+            display_name="Ash",
+            creature_level=42,
+            species_name="Pikachu",
+            species_slug="pikachu",
+            sprite_url=None,
+            is_shiny=False,
+        )
+
+        with (
+            patch(_PATCH_SESSION_MAKER, return_value=session_ctx),
+            patch(_PATCH_GET_CARD_DATA, return_value=expected) as mock_get,
+        ):
+            result = await _load_card_data(telegram_id=123)
+
+        mock_get.assert_awaited_once_with(session, 123)
+        assert result == expected
+
+    async def test_returns_none_when_no_data(self) -> None:
+        """_load_card_data returns None when service returns None."""
+        from src.modules.bot.handlers.inline_query import _load_card_data
+
+        session = AsyncMock()
+        session_ctx = AsyncMock()
+        session_ctx.__aenter__ = AsyncMock(return_value=session)
+        session_ctx.__aexit__ = AsyncMock(return_value=False)
+
+        with (
+            patch(_PATCH_SESSION_MAKER, return_value=session_ctx),
+            patch(_PATCH_GET_CARD_DATA, return_value=None),
+        ):
+            result = await _load_card_data(telegram_id=999)
+
+        assert result is None

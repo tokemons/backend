@@ -156,6 +156,24 @@ class TestValidateIdToken:
         assert result.display_name == "Ruslan Korneev"
         assert result.avatar_url == "https://example.com/photo.jpg"
 
+    def test_missing_id_claim_raises_auth_error(self) -> None:
+        """validate_id_token raises when 'id' claim is absent from payload."""
+        service = _make_service()
+        fake_payload = {
+            "sub": "9999",
+            "preferred_username": "ruslan",
+            "name": "Ruslan Korneev",
+            "aud": "123456",
+        }
+
+        with (
+            patch.object(service._jwks_client, "get_signing_key_from_jwt") as mock_jwks,
+            patch("src.modules.auth.services.telegram_oauth_service.jwt.decode", return_value=fake_payload),
+        ):
+            mock_jwks.return_value = MagicMock(key="fake-key")
+            with pytest.raises(AuthenticationError, match="Missing 'id' claim"):
+                service.validate_id_token("fake-jwt")
+
 
 class TestResolveRedirectUri:
     def test_allowed_host_builds_https_uri(self) -> None:

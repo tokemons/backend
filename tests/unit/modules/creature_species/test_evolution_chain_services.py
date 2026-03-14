@@ -255,6 +255,97 @@ class TestGetEvolutionChain:
             assert evo.trigger.trigger_type == "item"
             assert evo.evolutions == []
 
+    async def test_cycle_detection_in_backwards_walk(self) -> None:
+        """Lines 460-461: cycle detection breaks when prev_id already in visited set."""
+        # A -> B -> A (cycle)
+        a_id = uuid.uuid4()
+        b_id = uuid.uuid4()
+
+        species_a = _make_species(species_id=a_id, slug="alpha", name="Alpha", tokedex_number=1)
+        species_b = _make_species(species_id=b_id, slug="beta", name="Beta", tokedex_number=2)
+
+        trigger_a_to_b = _make_trigger(a_id, b_id, trigger_value=16)
+        trigger_b_to_a = _make_trigger(b_id, a_id, trigger_value=32)
+
+        self.species_repo.get_by_id_or_raise.return_value = species_b  # queried species is B
+
+        # Walk backwards from B: predecessor is A, predecessor of A is B (cycle!)
+        self.trigger_repo.get_triggers_to_species.side_effect = [
+            [trigger_a_to_b],  # predecessors of B -> A
+            [trigger_b_to_a],  # predecessors of A -> B (cycle, should break)
+        ]
+
+        # BFS forward from A (root after cycle detection breaks)
+        self.trigger_repo.get_triggers_by_species_ids.side_effect = [
+            [trigger_a_to_b],  # from {A} -> B
+            [],  # from {B} -> none (B->A already visited)
+        ]
+        self.species_repo.get_by_ids.return_value = [species_a, species_b]
+
+        with (
+            patch(
+                "src.modules.creature_species.services.CreatureSpeciesRepository",
+                return_value=self.species_repo,
+            ),
+            patch(
+                "src.modules.evolution.repositories.EvolutionTriggerRepository",
+                return_value=self.trigger_repo,
+            ),
+        ):
+            result = await services.get_evolution_chain(self.session, b_id)
+
+        # Root should be A (walked back from B, then cycle detected)
+        assert result.root.slug == "alpha"
+        assert len(result.root.evolutions) == 1
+        assert result.root.evolutions[0].slug == "beta"
+        assert result.root.evolutions[0].is_queried is True
+
+    async def test_bfs_forward_traversal_multiple_levels(self) -> None:
+        """Lines 472-484: BFS forward traversal advances through multiple levels."""
+        base_id = uuid.uuid4()
+        mid_id = uuid.uuid4()
+        final_id = uuid.uuid4()
+
+        base = _make_species(species_id=base_id, slug="base", name="Base", tokedex_number=1)
+        mid = _make_species(species_id=mid_id, slug="mid", name="Mid", tokedex_number=2)
+        final = _make_species(species_id=final_id, slug="final", name="Final", tokedex_number=3)
+
+        trigger_1 = _make_trigger(base_id, mid_id, trigger_value=16)
+        trigger_2 = _make_trigger(mid_id, final_id, trigger_value=36)
+
+        self.species_repo.get_by_id_or_raise.return_value = base
+        self.trigger_repo.get_triggers_to_species.return_value = []
+
+        # BFS: level 0 = {base}, level 1 = {mid}, level 2 = {final}, level 3 = empty
+        self.trigger_repo.get_triggers_by_species_ids.side_effect = [
+            [trigger_1],  # from {base} -> mid
+            [trigger_2],  # from {mid} -> final
+            [],  # from {final} -> none
+        ]
+        self.species_repo.get_by_ids.return_value = [base, mid, final]
+
+        with (
+            patch(
+                "src.modules.creature_species.services.CreatureSpeciesRepository",
+                return_value=self.species_repo,
+            ),
+            patch(
+                "src.modules.evolution.repositories.EvolutionTriggerRepository",
+                return_value=self.trigger_repo,
+            ),
+        ):
+            result = await services.get_evolution_chain(self.session, base_id)
+
+        assert result.root.slug == "base"
+        assert result.root.is_queried is True
+        assert len(result.root.evolutions) == 1
+        mid_node = result.root.evolutions[0]
+        assert mid_node.slug == "mid"
+        assert len(mid_node.evolutions) == 1
+        final_node = mid_node.evolutions[0]
+        assert final_node.slug == "final"
+        assert final_node.evolutions == []
+
     async def test_trigger_info_correctly_mapped(self) -> None:
         base_id = uuid.uuid4()
         evo_id = uuid.uuid4()

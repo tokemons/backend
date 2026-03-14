@@ -422,3 +422,253 @@ class TestResolveTurnEdgeCases:
         assert poisoned_2.is_fainted is True
         assert result.battle_ended is True
         assert result.winner_character_id is None
+
+
+class TestSpeedTieRandomization:
+    def test_speed_tie_initiator_first(self) -> None:
+        """On speed tie, random < 0.5 picks initiator first."""
+        creature_a = build_creature_battle_state(
+            base_stats={"attack": 100, "defense": 80, "special_attack": 90, "special_defense": 85, "speed": 100},
+        )
+        creature_b = build_creature_battle_state(
+            base_stats={"attack": 100, "defense": 80, "special_attack": 90, "special_defense": 85, "speed": 100},
+        )
+        session = build_battle_session(
+            initiator_state=creature_a,
+            opponent_state=creature_b,
+        )
+        session.initiator_action = build_turn_action()
+        session.opponent_action = build_turn_action()
+
+        with patch("src.modules.battles.engine.turn_resolver.random.random", return_value=0.3):
+            first, _, second, _ = determine_turn_order(session)
+
+        assert first.creature_id == creature_a.creature_id
+        assert second.creature_id == creature_b.creature_id
+
+    def test_speed_tie_opponent_first(self) -> None:
+        """On speed tie, random >= 0.5 picks opponent first."""
+        creature_a = build_creature_battle_state(
+            base_stats={"attack": 100, "defense": 80, "special_attack": 90, "special_defense": 85, "speed": 100},
+        )
+        creature_b = build_creature_battle_state(
+            base_stats={"attack": 100, "defense": 80, "special_attack": 90, "special_defense": 85, "speed": 100},
+        )
+        session = build_battle_session(
+            initiator_state=creature_a,
+            opponent_state=creature_b,
+        )
+        session.initiator_action = build_turn_action()
+        session.opponent_action = build_turn_action()
+
+        with patch("src.modules.battles.engine.turn_resolver.random.random", return_value=0.7):
+            first, _, second, _ = determine_turn_order(session)
+
+        assert first.creature_id == creature_b.creature_id
+        assert second.creature_id == creature_a.creature_id
+
+
+class TestMoveIdInDamageEvents:
+    def test_damage_event_includes_move_id(self) -> None:
+        """Damage events should include move_id as string when present."""
+        move_id = uuid.uuid4()
+        attacker = build_creature_battle_state(
+            types=["fire"],
+            level=50,
+            current_hp=150,
+            max_hp=150,
+            base_stats={"attack": 120, "defense": 80, "special_attack": 90, "special_defense": 85, "speed": 200},
+        )
+        defender = build_creature_battle_state(
+            types=["normal"],
+            level=50,
+            current_hp=150,
+            max_hp=150,
+            base_stats={"attack": 80, "defense": 80, "special_attack": 90, "special_defense": 85, "speed": 50},
+        )
+        session = build_battle_session(
+            initiator_state=attacker,
+            opponent_state=defender,
+            battle_type=BattleType.PVP,
+        )
+        session.initiator_action = build_turn_action(
+            move_id=move_id,
+            move_power=80,
+            move_type="fire",
+            move_category="physical",
+        )
+        session.opponent_action = build_turn_action(move_power=None, move_type=None, move_category=None)
+
+        result = resolve_turn(session)
+
+        damage_events = [e for e in result.events if e.event_type == "damage"]
+        assert len(damage_events) >= 1
+        assert damage_events[0].data["move_id"] == str(move_id)
+
+    def test_damage_event_move_id_none(self) -> None:
+        """Damage events should have move_id=None when no move_id is set."""
+        attacker = build_creature_battle_state(
+            types=["fire"],
+            level=50,
+            current_hp=150,
+            max_hp=150,
+            base_stats={"attack": 120, "defense": 80, "special_attack": 90, "special_defense": 85, "speed": 200},
+        )
+        defender = build_creature_battle_state(
+            types=["normal"],
+            level=50,
+            current_hp=150,
+            max_hp=150,
+            base_stats={"attack": 80, "defense": 80, "special_attack": 90, "special_defense": 85, "speed": 50},
+        )
+        session = build_battle_session(
+            initiator_state=attacker,
+            opponent_state=defender,
+            battle_type=BattleType.PVP,
+        )
+        session.initiator_action = build_turn_action(
+            move_id=None,
+            move_power=80,
+            move_type="fire",
+            move_category="physical",
+        )
+        session.opponent_action = build_turn_action(move_power=None, move_type=None, move_category=None)
+
+        result = resolve_turn(session)
+
+        damage_events = [e for e in result.events if e.event_type == "damage"]
+        assert len(damage_events) >= 1
+        assert damage_events[0].data["move_id"] is None
+
+
+class TestBattleEndAfterFirstAttacker:
+    def test_battle_ends_when_first_attacker_faints_defender(self) -> None:
+        """When first attacker KOs defender, battle ends and winner is determined."""
+        strong = build_creature_battle_state(
+            types=["fire"],
+            level=100,
+            current_hp=500,
+            max_hp=500,
+            base_stats={"attack": 999, "defense": 999, "special_attack": 999, "special_defense": 999, "speed": 200},
+        )
+        weak = build_creature_battle_state(
+            types=["grass"],
+            level=5,
+            current_hp=1,
+            max_hp=1,
+            base_stats={"attack": 10, "defense": 10, "special_attack": 10, "special_defense": 10, "speed": 5},
+        )
+        session = build_battle_session(
+            initiator_state=strong,
+            opponent_state=weak,
+            battle_type=BattleType.PVP,
+        )
+        session.initiator_action = build_turn_action(move_power=200, move_type="fire", move_category="physical")
+        session.opponent_action = build_turn_action(move_power=40, move_type="normal", move_category="physical")
+
+        result = resolve_turn(session)
+
+        assert result.battle_ended is True
+        assert result.winner_character_id == strong.owner_character_id
+        assert weak.is_fainted is True
+        # Second attacker should NOT have attacked (no damage from weak)
+        damage_events = [e for e in result.events if e.event_type == "damage"]
+        # Only one damage event (from strong attacking weak)
+        assert all(e.source_creature_id == strong.creature_id for e in damage_events)
+
+
+class TestWeatherDamageBattleEnd:
+    def test_weather_damage_causes_battle_end(self) -> None:
+        """Sandstorm weather damage at end of turn can faint a creature and end battle."""
+        from src.modules.maps.constants import Weather
+
+        # Fire type not immune to sandstorm, will take weather damage
+        low_hp = build_creature_battle_state(
+            types=["fire"],
+            level=50,
+            current_hp=1,
+            max_hp=100,
+            base_stats={"attack": 50, "defense": 200, "special_attack": 50, "special_defense": 200, "speed": 100},
+        )
+        # Rock type immune to sandstorm
+        rock_creature = build_creature_battle_state(
+            types=["rock"],
+            level=50,
+            current_hp=100,
+            max_hp=100,
+            base_stats={"attack": 50, "defense": 50, "special_attack": 50, "special_defense": 50, "speed": 99},
+        )
+        session = build_battle_session(
+            initiator_state=low_hp,
+            opponent_state=rock_creature,
+            battle_type=BattleType.PVP,
+        )
+        session.weather = Weather.SANDSTORM
+        session.weather_turns_remaining = 3
+
+        # Use no-damage attacks so creature survives to weather phase
+        session.initiator_action = build_turn_action(move_power=None, move_type=None, move_category=None)
+        session.opponent_action = build_turn_action(move_power=None, move_type=None, move_category=None)
+
+        result = resolve_turn(session)
+
+        assert low_hp.is_fainted is True
+        assert result.battle_ended is True
+        assert result.winner_character_id == rock_creature.owner_character_id
+        assert any(e.event_type == "weather_damage" for e in result.events)
+
+
+class TestCheckEndOfTurnFaintWinner:
+    def test_first_fainted_second_wins(self) -> None:
+        """When only first is fainted, second's owner_character_id is the winner."""
+        from src.modules.battles.engine.turn_resolver import _check_end_of_turn_faint
+
+        first = build_creature_battle_state(is_fainted=True)
+        second = build_creature_battle_state(is_fainted=False)
+        session = build_battle_session(initiator_state=first, opponent_state=second)
+
+        result = _check_end_of_turn_faint(session, first, second, [])
+
+        assert result is not None
+        assert result.battle_ended is True
+        assert result.winner_character_id == second.owner_character_id
+
+    def test_second_fainted_first_wins(self) -> None:
+        """When only second is fainted, first's owner_character_id is the winner."""
+        from src.modules.battles.engine.turn_resolver import _check_end_of_turn_faint
+
+        first = build_creature_battle_state(is_fainted=False)
+        second = build_creature_battle_state(is_fainted=True)
+        session = build_battle_session(initiator_state=first, opponent_state=second)
+
+        result = _check_end_of_turn_faint(session, first, second, [])
+
+        assert result is not None
+        assert result.battle_ended is True
+        assert result.winner_character_id == first.owner_character_id
+
+    def test_both_fainted_draw(self) -> None:
+        """When both are fainted, winner is None (draw)."""
+        from src.modules.battles.engine.turn_resolver import _check_end_of_turn_faint
+
+        first = build_creature_battle_state(is_fainted=True)
+        second = build_creature_battle_state(is_fainted=True)
+        session = build_battle_session(initiator_state=first, opponent_state=second)
+
+        result = _check_end_of_turn_faint(session, first, second, [])
+
+        assert result is not None
+        assert result.battle_ended is True
+        assert result.winner_character_id is None
+
+    def test_neither_fainted_returns_none(self) -> None:
+        """When neither is fainted, returns None (battle continues)."""
+        from src.modules.battles.engine.turn_resolver import _check_end_of_turn_faint
+
+        first = build_creature_battle_state(is_fainted=False)
+        second = build_creature_battle_state(is_fainted=False)
+        session = build_battle_session(initiator_state=first, opponent_state=second)
+
+        result = _check_end_of_turn_faint(session, first, second, [])
+
+        assert result is None

@@ -258,3 +258,37 @@ class TestPlayerQuestStepRepository:
         result = await repo.get_by_quest_and_step(uuid.uuid4(), uuid.uuid4())
 
         assert result is None
+
+
+# ---------------------------------------------------------------------------
+# QuestStepRepository
+# ---------------------------------------------------------------------------
+
+
+class TestQuestStepRepository:
+    async def test_get_steps_for_quest_returns_ordered_steps(self, mock_session: AsyncMock) -> None:
+        step1 = MagicMock(step_order=0)
+        step2 = MagicMock(step_order=1)
+        step3 = MagicMock(step_order=2)
+        mock_session.execute.return_value = make_scalars_result([step1, step2, step3])
+
+        from src.modules.quests.repositories import QuestStepRepository
+
+        repo = QuestStepRepository(mock_session)
+        result = await repo.get_steps_for_quest(uuid.uuid4())
+
+        assert len(result) == 3
+        assert result[0] is step1
+        assert result[1] is step2
+        assert result[2] is step3
+        mock_session.execute.assert_awaited_once()
+
+    async def test_get_steps_for_quest_returns_empty(self, mock_session: AsyncMock) -> None:
+        mock_session.execute.return_value = make_scalars_result([])
+
+        from src.modules.quests.repositories import QuestStepRepository
+
+        repo = QuestStepRepository(mock_session)
+        result = await repo.get_steps_for_quest(uuid.uuid4())
+
+        assert result == []

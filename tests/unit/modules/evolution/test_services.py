@@ -555,6 +555,16 @@ class TestCheckTriggerEligibility:
             eligible, _reason = _check_trigger_eligibility(creature, trigger, None)
         assert eligible is True
 
+    def test_trade_trigger_returns_false(self) -> None:
+        """Line 74: TRADE trigger always returns (False, 'Requires trading')."""
+        creature = _make_creature()
+        trigger = _make_trigger(
+            trigger_type=EvolutionTriggerType.TRADE,
+        )
+        eligible, reason = _check_trigger_eligibility(creature, trigger, None)
+        assert eligible is False
+        assert reason == "Requires trading"
+
     def test_time_of_day_trigger_wrong_period(self) -> None:
         creature = _make_creature(happiness=220)
         trigger = _make_trigger(

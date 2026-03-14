@@ -222,3 +222,40 @@ class TestBattleChallengeApplicantRepository:
         result = await repo.decline_all_except(uuid.uuid4(), uuid.uuid4())
 
         assert result == []
+
+    async def test_count_pending_applicants(self, mock_session: AsyncMock) -> None:
+        mock_session.execute.return_value = make_count_result(3)
+
+        repo = BattleChallengeApplicantRepository(mock_session)
+        result = await repo.count_pending_applicants(uuid.uuid4())
+
+        assert result == 3
+        mock_session.execute.assert_awaited_once()
+
+    async def test_count_pending_applicants_zero(self, mock_session: AsyncMock) -> None:
+        mock_session.execute.return_value = make_count_result(0)
+
+        repo = BattleChallengeApplicantRepository(mock_session)
+        result = await repo.count_pending_applicants(uuid.uuid4())
+
+        assert result == 0
+
+
+class TestBattleChallengeRepositoryGetByBattleId:
+    async def test_get_by_battle_id_returns_challenge(self, mock_session: AsyncMock) -> None:
+        challenge = MagicMock(id=uuid.uuid4())
+        mock_session.execute.return_value = make_scalar_result(challenge)
+
+        repo = BattleChallengeRepository(mock_session)
+        result = await repo.get_by_battle_id(uuid.uuid4())
+
+        assert result is challenge
+        mock_session.execute.assert_awaited_once()
+
+    async def test_get_by_battle_id_not_found(self, mock_session: AsyncMock) -> None:
+        mock_session.execute.return_value = make_scalar_result(None)
+
+        repo = BattleChallengeRepository(mock_session)
+        result = await repo.get_by_battle_id(uuid.uuid4())
+
+        assert result is None

@@ -199,3 +199,22 @@ async def test_get_history_no_account(session: AsyncSession) -> None:
 
     assert items == []
     assert total == 0
+
+
+# ── Test 13: Debit with amount <= 0 raises ──────────────
+
+
+async def test_debit_zero_amount_raises(session: AsyncSession) -> None:
+    """Debit amount must be positive; zero raises ValidationError."""
+    character = await _seed_character(session)
+
+    with pytest.raises(ValidationError, match="Debit amount must be positive"):
+        await services.debit(session, _op(character.id, "GOLD", 0, "TEST"))
+
+
+async def test_debit_negative_amount_raises(session: AsyncSession) -> None:
+    """Debit amount must be positive; negative raises ValidationError."""
+    character = await _seed_character(session)
+
+    with pytest.raises(ValidationError, match="Debit amount must be positive"):
+        await services.debit(session, _op(character.id, "GOLD", -5, "TEST"))

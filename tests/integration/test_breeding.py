@@ -419,6 +419,147 @@ class TestFeeTable:
 # ── GET /v1/breeding/breed/requests ──────────────────────
 
 
+# ── POST /v1/breeding/breed/on-chain ──────────────────────
+
+
+class TestCreateOnChainRequest:
+    async def test_happy_path(self, api_client: "AsyncClient", session: "AsyncSession") -> None:
+        user, _char, male, female, _species = await _setup_breedable_pair(session)
+        user_id = user.id
+        male_id = str(male.id)
+        female_id = str(female.id)
+        api_client.cookies = _auth_cookies(user_id)
+
+        resp = await api_client.post(
+            "/v1/breeding/breed/on-chain",
+            json={"sire_creature_id": male_id, "dam_creature_id": female_id},
+        )
+        assert resp.status_code == status.HTTP_200_OK
+        data = resp.json()
+        assert data["status"] == "pending"
+        assert data["sire_creature_id"] == male_id
+        assert data["dam_creature_id"] == female_id
+        assert data["fee_paid"] > 0
+
+    async def test_creature_not_found(self, api_client: "AsyncClient", session: "AsyncSession") -> None:
+        user = await _create_user(session)
+        await _create_character(session, user)
+        api_client.cookies = _auth_cookies(user.id)
+
+        resp = await api_client.post(
+            "/v1/breeding/breed/on-chain",
+            json={"sire_creature_id": str(uuid.uuid4()), "dam_creature_id": str(uuid.uuid4())},
+        )
+        assert resp.status_code == status.HTTP_404_NOT_FOUND
+
+    async def test_unauthenticated(self, api_client: "AsyncClient") -> None:
+        api_client.cookies = {}
+        resp = await api_client.post(
+            "/v1/breeding/breed/on-chain",
+            json={"sire_creature_id": str(uuid.uuid4()), "dam_creature_id": str(uuid.uuid4())},
+        )
+        assert resp.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+# ── POST /v1/breeding/breed/confirm ──────────────────────
+
+
+class TestConfirmOnChainBreed:
+    async def test_happy_path(self, api_client: "AsyncClient", session: "AsyncSession") -> None:
+        user, _char, male, female, _species = await _setup_breedable_pair(session)
+        male_id = str(male.id)
+        female_id = str(female.id)
+        api_client.cookies = _auth_cookies(user.id)
+
+        # First create a request
+        resp = await api_client.post(
+            "/v1/breeding/breed/on-chain",
+            json={"sire_creature_id": male_id, "dam_creature_id": female_id},
+        )
+        assert resp.status_code == status.HTTP_200_OK
+        request_id = resp.json()["id"]
+
+        # Then confirm it
+        resp = await api_client.post(
+            "/v1/breeding/breed/confirm",
+            json={"request_id": request_id, "tx_hash": "0xabc123def456"},
+        )
+        assert resp.status_code == status.HTTP_200_OK
+        data = resp.json()
+        assert data["status"] == "completed"
+        assert data["tx_hash"] == "0xabc123def456"
+
+    async def test_request_not_found(self, api_client: "AsyncClient", session: "AsyncSession") -> None:
+        user = await _create_user(session)
+        await _create_character(session, user)
+        api_client.cookies = _auth_cookies(user.id)
+
+        resp = await api_client.post(
+            "/v1/breeding/breed/confirm",
+            json={"request_id": str(uuid.uuid4()), "tx_hash": "0xabc"},
+        )
+        assert resp.status_code == status.HTTP_404_NOT_FOUND
+
+    async def test_unauthenticated(self, api_client: "AsyncClient") -> None:
+        api_client.cookies = {}
+        resp = await api_client.post(
+            "/v1/breeding/breed/confirm",
+            json={"request_id": str(uuid.uuid4()), "tx_hash": "0xabc"},
+        )
+        assert resp.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+# ── POST /v1/breeding/breed/cancel ───────────────────────
+
+
+class TestCancelOnChainBreed:
+    async def test_happy_path(self, api_client: "AsyncClient", session: "AsyncSession") -> None:
+        user, _char, male, female, _species = await _setup_breedable_pair(session)
+        male_id = str(male.id)
+        female_id = str(female.id)
+        api_client.cookies = _auth_cookies(user.id)
+
+        # First create a request
+        resp = await api_client.post(
+            "/v1/breeding/breed/on-chain",
+            json={"sire_creature_id": male_id, "dam_creature_id": female_id},
+        )
+        assert resp.status_code == status.HTTP_200_OK
+        request_id = resp.json()["id"]
+
+        # Then cancel it
+        resp = await api_client.post(
+            "/v1/breeding/breed/cancel",
+            json={"request_id": request_id},
+        )
+        assert resp.status_code == status.HTTP_200_OK
+        data = resp.json()
+        assert data["status"] == "cancelled"
+        assert data["completed_at"] is not None
+
+    async def test_request_not_found(self, api_client: "AsyncClient", session: "AsyncSession") -> None:
+        user = await _create_user(session)
+        await _create_character(session, user)
+        api_client.cookies = _auth_cookies(user.id)
+
+        resp = await api_client.post(
+            "/v1/breeding/breed/cancel",
+            json={"request_id": str(uuid.uuid4())},
+        )
+        assert resp.status_code == status.HTTP_404_NOT_FOUND
+
+    async def test_unauthenticated(self, api_client: "AsyncClient") -> None:
+        api_client.cookies = {}
+        resp = await api_client.post(
+            "/v1/breeding/breed/cancel",
+            json={"request_id": str(uuid.uuid4())},
+        )
+        assert resp.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+# ── GET /v1/breeding/breed/requests ──────────────────────
+
+
 class TestListRequests:
     async def test_empty_list(self, api_client: "AsyncClient", session: "AsyncSession") -> None:
         user = await _create_user(session)

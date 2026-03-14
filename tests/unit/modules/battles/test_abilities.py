@@ -139,3 +139,35 @@ class TestGetWeatherSpeedMultiplier:
     def test_no_ability(self) -> None:
         creature = build_creature_battle_state(ability_slug=None, ability_effect_type=None)
         assert get_weather_speed_multiplier(creature, "rain") == 1.0
+
+
+class TestCheckTypeImmunityNullSlug:
+    def test_ability_slug_none_with_type_immunity_effect(self) -> None:
+        """ability_slug=None but effect_type=TYPE_IMMUNITY returns False."""
+        defender = build_creature_battle_state(
+            ability_slug=None,
+            ability_effect_type=AbilityEffectType.TYPE_IMMUNITY,
+        )
+        assert check_type_immunity(defender, "ground") is False
+
+
+class TestGetLowHpTypeBoostNullSlug:
+    def test_ability_slug_none_with_low_hp_effect(self) -> None:
+        """ability_slug=None but effect_type=LOW_HP_TYPE_BOOST returns 1.0."""
+        creature = build_creature_battle_state(
+            ability_slug=None,
+            ability_effect_type=AbilityEffectType.LOW_HP_TYPE_BOOST,
+            current_hp=10,
+            max_hp=100,
+        )
+        assert get_low_hp_type_boost(creature, "fire") == 1.0
+
+
+class TestGetWeatherSpeedMultiplierNullSlug:
+    def test_ability_slug_none_with_weather_speed_effect(self) -> None:
+        """ability_slug=None but effect_type=WEATHER_SPEED_BOOST returns 1.0."""
+        creature = build_creature_battle_state(
+            ability_slug=None,
+            ability_effect_type=AbilityEffectType.WEATHER_SPEED_BOOST,
+        )
+        assert get_weather_speed_multiplier(creature, "rain") == 1.0

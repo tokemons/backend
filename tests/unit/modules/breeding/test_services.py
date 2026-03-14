@@ -274,6 +274,15 @@ class TestDetermineOffspringSpeciesId:
         result = _determine_offspring_species_id(s_ditto, s_other, c1, c2)
         assert result == s_other.id
 
+    def test_ditto_second_returns_species1(self) -> None:
+        """Line 162: when species2 is Ditto and species1 is not, return species1.id."""
+        s_normal = _make_species(egg_groups=["monster"])
+        s_ditto = _make_species(egg_groups=[EggGroup.DITTO])
+        c1 = _make_creature(gender="male")
+        c2 = _make_creature(gender="female")
+        result = _determine_offspring_species_id(s_normal, s_ditto, c1, c2)
+        assert result == s_normal.id
+
     def test_both_non_ditto_returns_female_species(self) -> None:
         s1 = _make_species(egg_groups=["monster"])
         s2 = _make_species(egg_groups=["monster"])
@@ -290,6 +299,15 @@ class TestDetermineOffspringSpeciesId:
         c2 = _make_creature(gender="male")
         result = _determine_offspring_species_id(s1, s2, c1, c2)
         assert result == s1.id
+
+    def test_male_first_returns_species2(self) -> None:
+        """Line 167: both non-ditto, creature1 is male -> offspring is species2."""
+        s1 = _make_species(egg_groups=["monster"])
+        s2 = _make_species(egg_groups=["monster"])
+        c1 = _make_creature(gender="male")
+        c2 = _make_creature(gender="female")
+        result = _determine_offspring_species_id(s1, s2, c1, c2)
+        assert result == s2.id
 
 
 class TestCalculateOnChainFee:
@@ -353,7 +371,7 @@ class TestCheckCompatibility:
         assert result.compatible is True
         assert result.offspring_species_name == "Offspring"
 
-    async def test_parent_not_found(self) -> None:
+    async def test_first_parent_not_found(self) -> None:
         session = AsyncMock()
         creature_repo = AsyncMock()
         creature_repo.get_by_id_and_owner.return_value = None
@@ -363,6 +381,21 @@ class TestCheckCompatibility:
             pytest.raises(NotFoundError, match="First parent not found"),
         ):
             await check_compatibility(session, uuid.uuid4(), uuid.uuid4(), uuid.uuid4())
+
+    async def test_second_parent_not_found(self) -> None:
+        """Lines 374-375: second parent not found raises NotFoundError."""
+        session = AsyncMock()
+        char_id = uuid.uuid4()
+        c1 = _make_creature(owner_character_id=char_id)
+
+        creature_repo = AsyncMock()
+        creature_repo.get_by_id_and_owner.side_effect = [c1, None]
+
+        with (
+            patch(_PATCH_CREATURE_REPO, return_value=creature_repo),
+            pytest.raises(NotFoundError, match="Second parent not found"),
+        ):
+            await check_compatibility(session, c1.id, uuid.uuid4(), char_id)
 
     async def test_incompatible(self) -> None:
         session = AsyncMock()
@@ -899,6 +932,22 @@ class TestLoadBreedingInfo:
 
 
 class TestLoadAndValidateBreedPairEdges:
+    async def test_first_parent_not_found(self) -> None:
+        """Lines 221-222: first parent not found raises NotFoundError."""
+        from src.modules.breeding.services import _load_and_validate_breed_pair
+
+        session = AsyncMock()
+        char_id = uuid.uuid4()
+
+        creature_repo = AsyncMock()
+        creature_repo.get_by_id_and_owner.return_value = None
+
+        with (
+            patch(_PATCH_CREATURE_REPO, return_value=creature_repo),
+            pytest.raises(NotFoundError, match="First parent not found"),
+        ):
+            await _load_and_validate_breed_pair(session, uuid.uuid4(), uuid.uuid4(), char_id)
+
     async def test_second_parent_not_found(self) -> None:
         """Lines 225-227: second parent not found raises NotFoundError."""
         from src.modules.breeding.services import _load_and_validate_breed_pair
