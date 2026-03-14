@@ -36,6 +36,7 @@ def challenge_keyboard(
                 InlineKeyboardButton(
                     text=BUTTON_OPEN_GAME_TEXT,
                     url=f"https://t.me/{bot_username}/game",
+                    style="primary",
                 ),
             ],
         ],
@@ -70,6 +71,7 @@ def expired_keyboard(bot_username: str) -> InlineKeyboardMarkup:
                 InlineKeyboardButton(
                     text=BUTTON_EXPIRED_TEXT,
                     url=f"https://t.me/{bot_username}/game",
+                    style="danger",
                 ),
             ],
         ],
@@ -83,6 +85,7 @@ def completed_keyboard(bot_username: str) -> InlineKeyboardMarkup:
                 InlineKeyboardButton(
                     text=BUTTON_COMPLETED_TEXT,
                     url=f"https://t.me/{bot_username}/game",
+                    style="success",
                 ),
             ],
         ],
@@ -96,6 +99,7 @@ def fighting_keyboard(deep_link_url: str) -> InlineKeyboardMarkup:
                 InlineKeyboardButton(
                     text=BUTTON_FIGHTING_TEXT,
                     url=deep_link_url,
+                    style="primary",
                 ),
             ],
         ],

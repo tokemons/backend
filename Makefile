@@ -1,6 +1,6 @@
 all: fmt lint db test
 
-ci: sync-all fmt lint upgrade-db db test
+ci: sync-all fmt lint upgrade-db db test-xdist
 
 sync:
 	uv sync
@@ -24,6 +24,9 @@ db:
 
 test:
 	uv run pytest
+
+test-xdist:
+	uv run pytest -n auto
 
 test-build:
 	docker build -t tmp .
