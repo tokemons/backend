@@ -18,6 +18,7 @@ _FALLBACK_DATA = ChallengeCardData(
     display_name="Trainer",
     creature_level=1,
     species_name="???",
+    species_slug="unknown",
     sprite_url=None,
     is_shiny=False,
 )

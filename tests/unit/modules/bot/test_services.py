@@ -21,7 +21,15 @@ class TestGetChallengeCardData:
     async def test_returns_card_data(self) -> None:
         session = AsyncMock()
         row = MagicMock()
-        row.tuple.return_value = ("Ash", 42, False, "Pikachu", "sprites/pikachu.png", "sprites/pikachu_shiny.png")
+        row.tuple.return_value = (
+            "Ash",
+            42,
+            False,
+            "Pikachu",
+            "pikachu",
+            "sprites/pikachu.png",
+            "sprites/pikachu_shiny.png",
+        )
         result_mock = MagicMock()
         result_mock.one_or_none.return_value = row
         session.execute = AsyncMock(return_value=result_mock)
@@ -33,13 +41,22 @@ class TestGetChallengeCardData:
         assert result.display_name == "Ash"
         assert result.creature_level == 42
         assert result.species_name == "Pikachu"
+        assert result.species_slug == "pikachu"
         assert result.sprite_url == "sprites/pikachu.png"
         assert result.is_shiny is False
 
     async def test_shiny_uses_shiny_sprite(self) -> None:
         session = AsyncMock()
         row = MagicMock()
-        row.tuple.return_value = ("Red", 100, True, "Charizard", "sprites/charizard.png", "sprites/charizard_shiny.png")
+        row.tuple.return_value = (
+            "Red",
+            100,
+            True,
+            "Charizard",
+            "charizard",
+            "sprites/charizard.png",
+            "sprites/charizard_shiny.png",
+        )
         result_mock = MagicMock()
         result_mock.one_or_none.return_value = row
         session.execute = AsyncMock(return_value=result_mock)
@@ -53,7 +70,7 @@ class TestGetChallengeCardData:
     async def test_no_display_name_defaults_to_trainer(self) -> None:
         session = AsyncMock()
         row = MagicMock()
-        row.tuple.return_value = (None, 5, False, "Bulbasaur", "sprites/bulbasaur.png", None)
+        row.tuple.return_value = (None, 5, False, "Bulbasaur", "bulbasaur", "sprites/bulbasaur.png", None)
         result_mock = MagicMock()
         result_mock.one_or_none.return_value = row
         session.execute = AsyncMock(return_value=result_mock)

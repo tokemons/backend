@@ -60,10 +60,13 @@ def _build_photo_result(
     """Build a rich photo inline result with HTML caption."""
     image_url = f"{public_base_url}/bot/challenge-card/{telegram_id}"
 
+    species_link = (
+        f'<a href="https://t.me/{bot_username}/game?startapp=species_{data.species_slug}">{data.species_name}</a>'
+    )
     caption_lines = [
         f"\u2694\ufe0f <b>{data.display_name}</b> challenges you to battle!",
         "",
-        f"\ud83d\udc3e Lead: <b>{data.species_name}</b> Lv.{data.creature_level}",
+        f"\ud83d\udc3e Lead: <b>{species_link}</b> Lv.{data.creature_level}",
         "",
         f'<a href="https://t.me/{bot_username}/game">Open Tokemons</a> to prepare your team',
     ]

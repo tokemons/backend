@@ -29,6 +29,7 @@ class TestBuildPhotoResult:
             display_name="Ash",
             creature_level=42,
             species_name="Pikachu",
+            species_slug="pikachu",
             sprite_url="https://example.com/sprite.png",
             is_shiny=False,
         )
@@ -47,6 +48,7 @@ class TestBuildPhotoResult:
             display_name="Misty",
             creature_level=10,
             species_name="Starmie",
+            species_slug="starmie",
             sprite_url=None,
             is_shiny=True,
         )
@@ -58,6 +60,7 @@ class TestBuildPhotoResult:
             display_name="Brock",
             creature_level=15,
             species_name="Onix",
+            species_slug="onix",
             sprite_url=None,
             is_shiny=False,
         )
@@ -109,6 +112,7 @@ class TestHandleInlineQuery:
             display_name="Ash",
             creature_level=42,
             species_name="Pikachu",
+            species_slug="pikachu",
             sprite_url=None,
             is_shiny=False,
         )

@@ -23,6 +23,7 @@ async def get_challenge_card_data(session: AsyncSession, telegram_id: int) -> Ch
             PlayerCreature.level,
             PlayerCreature.is_shiny,
             CreatureSpecies.name,
+            CreatureSpecies.slug,
             CreatureSpecies.sprite_front,
             CreatureSpecies.sprite_front_shiny,
         )
@@ -38,7 +39,7 @@ async def get_challenge_card_data(session: AsyncSession, telegram_id: int) -> Ch
     if row is None:
         return None
 
-    display_name, level, is_shiny, species_name, sprite_front, sprite_front_shiny = row.tuple()
+    display_name, level, is_shiny, species_name, species_slug, sprite_front, sprite_front_shiny = row.tuple()
 
     sprite_url = sprite_front_shiny if is_shiny and sprite_front_shiny else sprite_front
 
@@ -46,6 +47,7 @@ async def get_challenge_card_data(session: AsyncSession, telegram_id: int) -> Ch
         display_name=display_name or "Trainer",
         creature_level=level,
         species_name=species_name,
+        species_slug=species_slug,
         sprite_url=sprite_url,
         is_shiny=is_shiny,
     )

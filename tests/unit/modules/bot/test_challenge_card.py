@@ -10,6 +10,7 @@ class TestComposeCard:
             display_name="Ash",
             creature_level=42,
             species_name="Pikachu",
+            species_slug="pikachu",
             sprite_url=None,
             is_shiny=False,
         )
@@ -22,6 +23,7 @@ class TestComposeCard:
             display_name="Red",
             creature_level=100,
             species_name="Charizard",
+            species_slug="charizard",
             sprite_url=None,
             is_shiny=True,
         )
@@ -44,6 +46,7 @@ class TestComposeCard:
             display_name="Blue",
             creature_level=50,
             species_name="Blastoise",
+            species_slug="blastoise",
             sprite_url="http://example.com/sprite.png",
             is_shiny=False,
         )

@@ -24,6 +24,7 @@ class TestGetChallengeCardEndpoint:
             display_name="Ash",
             creature_level=42,
             species_name="Pikachu",
+            species_slug="pikachu",
             sprite_url=None,
             is_shiny=False,
         )

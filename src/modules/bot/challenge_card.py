@@ -11,9 +11,9 @@ if TYPE_CHECKING:
 
 CARD_WIDTH = 600
 CARD_HEIGHT = 320
-SPRITE_SIZE = 160
-SPRITE_X = 400
-SPRITE_Y = 80
+SPRITE_SIZE = 130
+SPRITE_X = 420
+SPRITE_Y = 20
 
 _ASSETS_DIR = Path(__file__).resolve().parent.parent.parent.parent / "assets"
 _BG_PATH = _ASSETS_DIR / "img" / "tokemons-bg-image.png"
@@ -70,21 +70,18 @@ def _draw_text(card: Image.Image, data: ChallengeCardData) -> None:
     label_font = _load_font(_FONT_REGULAR_PATH, 20)
     value_font = _load_font(_FONT_MEDIUM_PATH, 22)
 
-    draw.text((30, 30), "Battle Challenge", font=title_font, fill=(255, 215, 0, 255))
+    draw.text((30, 15), "Battle Challenge", font=title_font, fill=(255, 215, 0, 255))
 
     # Challenger name
-    draw.text((30, 90), "Challenger", font=label_font, fill=(180, 180, 200, 255))
-    draw.text((30, 115), data.display_name, font=value_font, fill=(255, 255, 255, 255))
+    draw.text((30, 55), "Challenger", font=label_font, fill=(180, 180, 200, 255))
+    draw.text((30, 77), data.display_name, font=value_font, fill=(255, 255, 255, 255))
 
-    # Lead creature
-    draw.text((30, 165), "Lead Creature", font=label_font, fill=(180, 180, 200, 255))
+    # Lead creature + level on one line
     species_text = data.species_name
     if data.is_shiny:
         species_text += " \u2728"
-    draw.text((30, 190), species_text, font=value_font, fill=(255, 255, 255, 255))
-
-    # Level
-    draw.text((30, 240), f"Lv. {data.creature_level}", font=value_font, fill=(100, 220, 255, 255))
+    lead_text = f"Lead: {species_text}  Lv.{data.creature_level}"
+    draw.text((30, 115), lead_text, font=value_font, fill=(100, 220, 255, 255))
 
 
 def _render_png(card: Image.Image) -> bytes:
