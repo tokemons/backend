@@ -84,6 +84,7 @@ async def _process_accept_by_telegram_id(callback: CallbackQuery, challenger_tel
             callback.inline_message_id,
             challenger_telegram_id,
             count,
+            bot_username=settings.telegram.bot_username,
         )
 
     return "Request sent! Wait for the challenger."

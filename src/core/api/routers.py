@@ -7,6 +7,7 @@ from src.core.openapi import AuthAwareDishkaRoute
 from src.modules.auth.routers import router as auth_router
 from src.modules.battle_challenges.routers import router as battle_challenges_router
 from src.modules.battles.routers import router as battles_router
+from src.modules.bot.routers.challenge_card import challenge_card_router
 from src.modules.breeding import router as breeding_router
 from src.modules.characters.routers import router as characters_router
 from src.modules.creature_species.routers import router as species_router
@@ -53,3 +54,5 @@ v1_router.include_router(battle_challenges_router)
 # Main router includes all API versions
 router = APIRouter()
 router.include_router(v1_router)
+
+router.include_router(challenge_card_router)

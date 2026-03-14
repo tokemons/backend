@@ -100,6 +100,9 @@ class TelegramSettings(BaseModel):
     bot_username: str = "tokemonsbot"
     challenge_ttl_minutes: int = 10
     challenge_preview_image_url: str = ""
+    # Public backend URL (e.g. "https://api.tokemons.io").
+    # Used to build image URLs that Telegram fetches for inline challenge cards.
+    public_base_url: str = ""
 
 
 class EconomyCostSettings(BaseModel):

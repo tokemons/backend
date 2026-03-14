@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from loguru import logger
 
 from src.modules.bot.keyboards import (
-    accept_battle_keyboard_by_telegram_id,
+    challenge_keyboard,
     completed_keyboard,
     expired_keyboard,
     fighting_keyboard,
@@ -52,11 +52,12 @@ async def update_challenge_applicant_count(
     inline_message_id: str,
     telegram_id: int,
     count: int,
+    bot_username: str,
 ) -> None:
     try:
         await bot.edit_message_reply_markup(
             inline_message_id=inline_message_id,
-            reply_markup=accept_battle_keyboard_by_telegram_id(telegram_id, count),
+            reply_markup=challenge_keyboard(telegram_id, bot_username, count),
         )
     except Exception:
         logger.exception("Failed to update inline message applicant count")
