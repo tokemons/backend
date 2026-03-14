@@ -523,6 +523,6 @@ async def build_battle_state_payload(
         turn_number=battle_session.turn_number,
         your_creature=your_creature,
         opponent_creature=opponent_creature,
-        entry_events=[e.to_dict() for e in entry_events] if entry_events else None,
+        entry_events=[e.to_dict() for e in entry_events] if entry_events is not None else [],
     )
     return state_dto.model_dump(mode="json")

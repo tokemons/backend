@@ -27,7 +27,9 @@ class ConnectionManager:
             await existing.close(code=WS_CLOSE_DUPLICATE, reason="Duplicate connection")
         self._connections[character_id] = websocket
 
-    def disconnect(self, character_id: UUID) -> None:
+    def disconnect(self, character_id: UUID, websocket: WebSocket | None = None) -> None:
+        if websocket is not None and self._connections.get(character_id) is not websocket:
+            return  # Newer connection replaced this one
         self._connections.pop(character_id, None)
 
     async def send_to(self, character_id: UUID, message: WSResponse) -> None:

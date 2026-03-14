@@ -1139,3 +1139,33 @@ class TestBuildBattleStatePayloadMoveNotFound:
 
         # The move should be skipped, resulting in empty moves list
         assert result["your_creature"]["moves"] == []  # type: ignore[index]
+
+
+class TestBuildBattleStatePayloadEntryEvents:
+    async def test_empty_entry_events_returns_empty_list(self) -> None:
+        """entry_events=[] returns [] not None in payload."""
+        session = AsyncMock()
+        initiator_id = uuid.uuid4()
+        bs = build_battle_session(initiator_id=initiator_id, battle_type=BattleType.PVP)
+
+        creature_move_repo = AsyncMock()
+        creature_move_repo.get_by_creature.return_value = []
+
+        with patch(_PATCH_CREATURE_MOVE_REPO, return_value=creature_move_repo):
+            result = await battle_service.build_battle_state_payload(session, bs, initiator_id, entry_events=[])
+
+        assert result["entry_events"] == []
+
+    async def test_no_entry_events_defaults_to_empty_list(self) -> None:
+        """entry_events not passed defaults to [] in payload."""
+        session = AsyncMock()
+        initiator_id = uuid.uuid4()
+        bs = build_battle_session(initiator_id=initiator_id, battle_type=BattleType.PVP)
+
+        creature_move_repo = AsyncMock()
+        creature_move_repo.get_by_creature.return_value = []
+
+        with patch(_PATCH_CREATURE_MOVE_REPO, return_value=creature_move_repo):
+            result = await battle_service.build_battle_state_payload(session, bs, initiator_id)
+
+        assert result["entry_events"] == []

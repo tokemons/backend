@@ -504,6 +504,7 @@ class TestSendWaitingOpponentNotification:
         battle_session = MagicMock(spec=BattleSession)
         battle_session.initiator_id = char_id
         battle_session.opponent_id = opponent_id
+        battle_session.battle_id = uuid.uuid4()
 
         with patch(_PATCH_CONNECTION_MANAGER) as mock_conn:
             mock_conn.send_to = AsyncMock()
@@ -520,6 +521,7 @@ class TestSendWaitingOpponentNotification:
         battle_session = MagicMock(spec=BattleSession)
         battle_session.initiator_id = char_id
         battle_session.opponent_id = None
+        battle_session.battle_id = uuid.uuid4()
 
         with patch(_PATCH_CONNECTION_MANAGER) as mock_conn:
             mock_conn.send_to = AsyncMock()
@@ -566,3 +568,169 @@ class TestSendErrorException:
 
         # Should not raise
         await ws_handler._send_error(ws, "TEST_CODE", "detail", "req-1")
+
+
+# ── Personalized turn_result payloads (Bug 2 + Bug 5) ──
+
+
+class TestSendTurnResultPersonalized:
+    async def test_submitter_gets_your_creature_with_own_hp(self) -> None:
+        """Each player receives your_creature with their own HP data."""
+        import json
+
+        char_id = uuid.uuid4()
+        opponent_id = uuid.uuid4()
+        battle_id = uuid.uuid4()
+        ws = AsyncMock()
+
+        battle_session = MagicMock(spec=BattleSession)
+        battle_session.initiator_id = char_id
+        battle_session.opponent_id = opponent_id
+        battle_session.turn_number = 2
+        battle_session.battle_id = battle_id
+
+        # Initiator has 80 HP, opponent has 50 HP
+        battle_session.initiator_state = MagicMock()
+        battle_session.initiator_state.current_hp = 80
+        battle_session.initiator_state.max_hp = 100
+        battle_session.initiator_state.status_effect = None
+
+        battle_session.opponent_state = MagicMock()
+        battle_session.opponent_state.current_hp = 50
+        battle_session.opponent_state.max_hp = 90
+        battle_session.opponent_state.status_effect = None
+
+        turn_result = TurnResult(events=[], battle_ended=False)
+
+        with patch(_PATCH_CONNECTION_MANAGER) as mock_conn:
+            mock_conn.send_to = AsyncMock()
+            await ws_handler._send_turn_result(char_id, battle_session, turn_result, ws, "req-1")
+
+        # Submitter (initiator) payload
+        sent_raw = ws.send_text.call_args[0][0]
+        sent = json.loads(sent_raw)
+        assert sent["payload"]["your_creature"]["current_hp"] == 80
+        assert sent["payload"]["opponent_creature"]["current_hp"] == 50
+        assert sent["payload"]["battle_id"] == str(battle_id)
+
+    async def test_opponent_gets_swapped_perspective(self) -> None:
+        """Opponent receives swapped your_creature/opponent_creature data."""
+        import json
+
+        char_id = uuid.uuid4()
+        opponent_id = uuid.uuid4()
+        battle_id = uuid.uuid4()
+        ws = AsyncMock()
+
+        battle_session = MagicMock(spec=BattleSession)
+        battle_session.initiator_id = char_id
+        battle_session.opponent_id = opponent_id
+        battle_session.turn_number = 2
+        battle_session.battle_id = battle_id
+
+        battle_session.initiator_state = MagicMock()
+        battle_session.initiator_state.current_hp = 80
+        battle_session.initiator_state.max_hp = 100
+        battle_session.initiator_state.status_effect = None
+
+        battle_session.opponent_state = MagicMock()
+        battle_session.opponent_state.current_hp = 50
+        battle_session.opponent_state.max_hp = 90
+        battle_session.opponent_state.status_effect = None
+
+        turn_result = TurnResult(events=[], battle_ended=False)
+
+        with patch(_PATCH_CONNECTION_MANAGER) as mock_conn:
+            mock_conn.send_to = AsyncMock()
+            await ws_handler._send_turn_result(char_id, battle_session, turn_result, ws, "req-1")
+
+        # Opponent payload (sent via connection_manager.send_to)
+        opp_msg = mock_conn.send_to.call_args[0][1]
+        opp_payload = json.loads(opp_msg.model_dump_json())["payload"]
+        # Opponent's your_creature should be the opponent_state (50 HP)
+        assert opp_payload["your_creature"]["current_hp"] == 50
+        assert opp_payload["opponent_creature"]["current_hp"] == 80
+
+    async def test_battle_end_includes_reason_and_battle_id(self) -> None:
+        """battle.end payload includes reason and battle_id."""
+        import json
+
+        char_id = uuid.uuid4()
+        opponent_id = uuid.uuid4()
+        battle_id = uuid.uuid4()
+        ws = AsyncMock()
+
+        battle_session = MagicMock(spec=BattleSession)
+        battle_session.initiator_id = char_id
+        battle_session.opponent_id = opponent_id
+        battle_session.turn_number = 3
+        battle_session.battle_id = battle_id
+
+        battle_session.initiator_state = MagicMock()
+        battle_session.initiator_state.current_hp = 100
+        battle_session.initiator_state.max_hp = 100
+        battle_session.initiator_state.status_effect = None
+
+        battle_session.opponent_state = MagicMock()
+        battle_session.opponent_state.current_hp = 0
+        battle_session.opponent_state.max_hp = 90
+        battle_session.opponent_state.status_effect = None
+
+        turn_result = TurnResult(events=[], battle_ended=True, winner_character_id=char_id)
+
+        with patch(_PATCH_CONNECTION_MANAGER) as mock_conn:
+            mock_conn.send_to = AsyncMock()
+            await ws_handler._send_turn_result(char_id, battle_session, turn_result, ws, "req-1")
+
+        # Find the battle.end message (second send_text call)
+        calls = ws.send_text.call_args_list
+        end_raw = calls[-1][0][0]
+        end_msg = json.loads(end_raw)
+        assert end_msg["type"] == "battle.end"
+        assert end_msg["payload"]["reason"] == "knockout"
+        assert end_msg["payload"]["battle_id"] == str(battle_id)
+
+
+class TestSendWaitingBattleId:
+    async def test_waiting_payload_includes_battle_id(self) -> None:
+        """Waiting payload includes battle_id when BattleSession is available."""
+        import json
+
+        char_id = uuid.uuid4()
+        battle_id = uuid.uuid4()
+        ws = AsyncMock()
+
+        battle_session = MagicMock(spec=BattleSession)
+        battle_session.initiator_id = char_id
+        battle_session.opponent_id = uuid.uuid4()
+        battle_session.battle_id = battle_id
+
+        with patch(_PATCH_CONNECTION_MANAGER) as mock_conn:
+            mock_conn.send_to = AsyncMock()
+            await ws_handler._send_waiting(char_id, battle_session, ws, "req-1")
+
+        sent_raw = ws.send_text.call_args[0][0]
+        sent = json.loads(sent_raw)
+        assert sent["payload"]["battle_id"] == str(battle_id)
+
+    async def test_opponent_ready_includes_battle_id(self) -> None:
+        """battle.opponent_ready payload includes battle_id."""
+        import json
+
+        char_id = uuid.uuid4()
+        opponent_id = uuid.uuid4()
+        battle_id = uuid.uuid4()
+        ws = AsyncMock()
+
+        battle_session = MagicMock(spec=BattleSession)
+        battle_session.initiator_id = char_id
+        battle_session.opponent_id = opponent_id
+        battle_session.battle_id = battle_id
+
+        with patch(_PATCH_CONNECTION_MANAGER) as mock_conn:
+            mock_conn.send_to = AsyncMock()
+            await ws_handler._send_waiting(char_id, battle_session, ws, "req-1")
+
+        opp_msg = mock_conn.send_to.call_args[0][1]
+        opp_payload = json.loads(opp_msg.model_dump_json())["payload"]
+        assert opp_payload["battle_id"] == str(battle_id)

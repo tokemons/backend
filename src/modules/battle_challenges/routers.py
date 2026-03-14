@@ -80,7 +80,9 @@ async def accept_challenge_applicant(
     await session.commit()
 
     # Fire-and-forget: WS push battle.start + bot notifications
-    _send_battle_start_notification(session, battle_result, initiator_char_id, opponent_char_id)
+    _send_battle_start_notification(
+        request.app.state.dishka_container, battle_result, initiator_char_id, opponent_char_id
+    )
     _send_accept_notifications(request, challenge_dto, accepted_user_id, declined_user_ids)
 
     return challenge_dto
@@ -135,7 +137,7 @@ def _send_accept_notifications(
 
 
 def _send_battle_start_notification(
-    session: AsyncSession,
+    container: object,
     battle_result: object,
     initiator_char_id: uuid.UUID,
     opponent_char_id: uuid.UUID,
@@ -145,14 +147,18 @@ def _send_battle_start_notification(
 
     async def _push() -> None:
         try:
+            from sqlalchemy.ext.asyncio import AsyncSession as _AsyncSession
+
             from src.modules.battles import ws_handler as battle_ws_handler
 
-            await battle_ws_handler.send_battle_start(
-                battle_result,  # type: ignore[arg-type]
-                initiator_char_id,
-                opponent_char_id,
-                session,
-            )
+            async with container() as scope:  # type: ignore[operator]
+                session = await scope.get(_AsyncSession)
+                await battle_ws_handler.send_battle_start(
+                    battle_result,  # type: ignore[arg-type]
+                    initiator_char_id,
+                    opponent_char_id,
+                    session,
+                )
         except Exception:
             logger.exception("Failed to send battle.start WS notification")
 

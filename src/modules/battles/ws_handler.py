@@ -19,7 +19,15 @@ if TYPE_CHECKING:
     from starlette.websockets import WebSocket
 
     from src.core.ws.models import WSMessage
-    from src.modules.battles.engine.state import BattleStartResult
+    from src.modules.battles.engine.state import BattleStartResult, CreatureBattleState
+
+
+def _build_creature_hp_payload(state: CreatureBattleState | None) -> dict[str, object]:
+    return {
+        "current_hp": state.current_hp if state else 0,
+        "max_hp": state.max_hp if state else 0,
+        "status_effect": (state.status_effect.value if state and state.status_effect else None),
+    }
 
 
 async def handle(
@@ -158,10 +166,13 @@ async def _send_waiting(
     websocket: WebSocket,
     request_id: str | None,
 ) -> None:
+    waiting_payload: dict[str, object] = {"message": "Waiting for opponent action"}
+    if isinstance(battle_session, BattleSession):
+        waiting_payload["battle_id"] = str(battle_session.battle_id)
 
     waiting_msg = WSResponse(
         type="battle.waiting",
-        payload={"message": "Waiting for opponent action"},
+        payload=waiting_payload,
         request_id=request_id,
     )
     await websocket.send_text(waiting_msg.model_dump_json())
@@ -173,7 +184,10 @@ async def _send_waiting(
         if opponent_id is not None:
             await connection_manager.send_to(
                 opponent_id,
-                WSResponse(type="battle.opponent_ready", payload={}),
+                WSResponse(
+                    type="battle.opponent_ready",
+                    payload={"battle_id": str(battle_session.battle_id)},
+                ),
             )
 
 
@@ -190,60 +204,62 @@ async def _send_turn_result(
 
     turn_number = 0
     opponent_id: UUID | None = None
+    battle_id_str: str | None = None
+    is_initiator = True
     if isinstance(battle_session, BattleSession):
         turn_number = battle_session.turn_number
-        opponent_id = (
-            battle_session.opponent_id if character_id == battle_session.initiator_id else battle_session.initiator_id
-        )
+        battle_id_str = str(battle_session.battle_id)
+        is_initiator = character_id == battle_session.initiator_id
+        opponent_id = battle_session.opponent_id if is_initiator else battle_session.initiator_id
 
-    result_payload: dict[str, object] = {
+    base_payload: dict[str, object] = {
         "turn_number": turn_number,
+        "battle_id": battle_id_str,
         "events": [e.to_dict() for e in result.events],
         "battle_ended": result.battle_ended,
         "winner_character_id": str(result.winner_character_id) if result.winner_character_id else None,
     }
 
-    # Include creature HP in turn results
+    # Build personalized creature HP payloads
     if isinstance(battle_session, BattleSession):
-        result_payload["initiator_creature"] = {
-            "current_hp": battle_session.initiator_state.current_hp if battle_session.initiator_state else 0,
-            "max_hp": battle_session.initiator_state.max_hp if battle_session.initiator_state else 0,
-            "status_effect": (
-                battle_session.initiator_state.status_effect.value
-                if battle_session.initiator_state and battle_session.initiator_state.status_effect
-                else None
-            ),
-        }
-        result_payload["opponent_creature"] = {
-            "current_hp": battle_session.opponent_state.current_hp if battle_session.opponent_state else 0,
-            "max_hp": battle_session.opponent_state.max_hp if battle_session.opponent_state else 0,
-            "status_effect": (
-                battle_session.opponent_state.status_effect.value
-                if battle_session.opponent_state and battle_session.opponent_state.status_effect
-                else None
-            ),
-        }
+        initiator_hp = _build_creature_hp_payload(battle_session.initiator_state)
+        opponent_hp = _build_creature_hp_payload(battle_session.opponent_state)
 
-    turn_msg = WSResponse(
-        type="battle.turn_result",
-        payload=result_payload,
-        request_id=request_id,
+        submitter_payload = {
+            **base_payload,
+            "your_creature": initiator_hp if is_initiator else opponent_hp,
+            "opponent_creature": opponent_hp if is_initiator else initiator_hp,
+        }
+        opponent_payload = {
+            **base_payload,
+            "your_creature": opponent_hp if is_initiator else initiator_hp,
+            "opponent_creature": initiator_hp if is_initiator else opponent_hp,
+        }
+    else:
+        submitter_payload = base_payload
+        opponent_payload = base_payload
+
+    await websocket.send_text(
+        WSResponse(
+            type="battle.turn_result",
+            payload=submitter_payload,
+            request_id=request_id,
+        ).model_dump_json()
     )
-    await websocket.send_text(turn_msg.model_dump_json())
 
     if opponent_id is not None:
         await connection_manager.send_to(
             opponent_id,
-            WSResponse(type="battle.turn_result", payload=result_payload),
+            WSResponse(type="battle.turn_result", payload=opponent_payload),
         )
 
     if result.battle_ended:
-        end_msg = WSResponse(
-            type="battle.end",
-            payload={
-                "winner_character_id": str(result.winner_character_id) if result.winner_character_id else None,
-            },
-        )
+        end_payload: dict[str, object] = {
+            "winner_character_id": str(result.winner_character_id) if result.winner_character_id else None,
+            "reason": "knockout",
+            "battle_id": battle_id_str,
+        }
+        end_msg = WSResponse(type="battle.end", payload=end_payload)
         await websocket.send_text(end_msg.model_dump_json())
         if opponent_id is not None:
             await connection_manager.send_to(opponent_id, end_msg)

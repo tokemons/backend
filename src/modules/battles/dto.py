@@ -132,4 +132,4 @@ class BattleStateDTO(BaseDTO):
     turn_number: int
     your_creature: CreatureBattleViewDTO
     opponent_creature: CreatureBattleViewDTO
-    entry_events: list[dict[str, object]] | None = None
+    entry_events: list[dict[str, object]] = []  # noqa: RUF012

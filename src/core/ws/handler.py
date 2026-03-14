@@ -94,22 +94,16 @@ async def _send_reconnect_battle_state(
 async def _cleanup_on_disconnect(
     character_id: UUID,
     websocket: WebSocket,
-    container: AsyncContainer,
+    container: AsyncContainer,  # noqa: ARG001
 ) -> None:
-    """Forfeit active battles when a character disconnects."""
+    """Schedule disconnect grace period for active battles."""
     if not battle_session_manager.is_in_battle(character_id):
         return
-    try:
-        async with container() as cleanup_scope:
-            from src.modules.battles.services import battle_service  # noqa: PLC0415
-
-            session = await cleanup_scope.get(AsyncSession)
-            event_bus = websocket.app.state.event_bus
-            await battle_service.forfeit_battle(session, battle_session_manager, event_bus, character_id)
-            await session.commit()
-        logger.info("Auto-forfeited battle for disconnected character {}", character_id)
-    except Exception:
-        logger.opt(exception=True).warning("Failed to auto-forfeit for character {}", character_id)
+    disconnect_manager = getattr(websocket.app.state, "disconnect_manager", None)
+    if disconnect_manager is None:
+        logger.warning("disconnect_manager not available, cannot schedule forfeit for {}", character_id)
+        return
+    disconnect_manager.schedule_forfeit(character_id)
 
 
 @inject
@@ -132,6 +126,11 @@ async def websocket_handler(
 
     await connection_manager.connect(character_id, websocket)
     logger.info("WS connected: character {}", character_id)
+
+    # Cancel pending disconnect forfeit on reconnect
+    disconnect_manager = getattr(websocket.app.state, "disconnect_manager", None)
+    if disconnect_manager is not None:
+        disconnect_manager.cancel_forfeit(character_id)
 
     # Reconnect: if player is already in a battle, send current state
     if battle_session_manager.is_in_battle(character_id):
@@ -158,5 +157,5 @@ async def websocket_handler(
     except Exception:
         logger.opt(exception=True).warning("WS error for character {}", character_id)
     finally:
-        connection_manager.disconnect(character_id)
+        connection_manager.disconnect(character_id, websocket)
         await _cleanup_on_disconnect(character_id, websocket, container)

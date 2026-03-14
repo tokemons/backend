@@ -140,6 +140,7 @@ def _make_turn_timeout_handler(
             end_payload: dict[str, object] = {
                 "winner_character_id": str(winner_id) if winner_id else None,
                 "reason": "timeout",
+                "battle_id": str(battle_session.battle_id),
             }
             end_msg = WSResponse(type="battle.end", payload=end_payload)
             for char_id in (battle_session.initiator_id, battle_session.opponent_id):
@@ -153,11 +154,63 @@ def _make_turn_timeout_handler(
     return handle
 
 
+def _make_disconnect_timeout_handler(
+    container: object,
+    event_bus: object,
+) -> "Callable[[UUID], Awaitable[None]]":
+    """Create disconnect-timeout callback closed over container & event_bus."""
+
+    async def handle(character_id: UUID) -> None:
+        from src.modules.battles.services import battle_service
+        from src.modules.battles.services.session_manager import battle_session_manager
+
+        if not battle_session_manager.is_in_battle(character_id):
+            return
+
+        battle_session = battle_session_manager.get_session_for_character(character_id)
+        if battle_session is None:
+            return
+
+        from src.core.ws.connection_manager import connection_manager
+        from src.core.ws.models import WSResponse
+
+        try:
+            async with container() as scope:  # type: ignore[operator]
+                from sqlalchemy.ext.asyncio import AsyncSession
+
+                session = await scope.get(AsyncSession)
+                result = await battle_service.forfeit_battle(
+                    session,
+                    battle_session_manager,
+                    event_bus,  # type: ignore[arg-type]
+                    character_id,
+                )
+                await session.commit()
+
+            winner_id = result.winner_character_id
+            end_payload: dict[str, object] = {
+                "winner_character_id": str(winner_id) if winner_id else None,
+                "reason": "disconnect",
+                "battle_id": str(battle_session.battle_id),
+            }
+            end_msg = WSResponse(type="battle.end", payload=end_payload)
+            for char_id in (battle_session.initiator_id, battle_session.opponent_id):
+                if char_id is not None:
+                    await connection_manager.send_to(char_id, end_msg)
+        except Exception:
+            import logging
+
+            logging.getLogger(__name__).exception("Disconnect timeout handler failed for character %s", character_id)
+
+    return handle
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     import asyncio
     import contextlib
 
+    from src.core.ws.disconnect_manager import DisconnectManager
     from src.modules.battles.services.turn_timer import TurnTimerManager
 
     bot = getattr(app.state, "bot", None)
@@ -171,6 +224,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     turn_timer = TurnTimerManager(on_timeout=on_timeout)
     app.state.turn_timer = turn_timer
 
+    # Setup disconnect manager
+    on_disconnect = _make_disconnect_timeout_handler(app.state.dishka_container, app.state.event_bus)
+    disconnect_manager = DisconnectManager(on_timeout=on_disconnect)
+    app.state.disconnect_manager = disconnect_manager
+
     # Start background tasks
     from src.modules.battle_challenges.tasks import expire_challenges_loop
 
@@ -180,6 +238,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     # Cancel background tasks
     turn_timer.cancel_all()
+    disconnect_manager.cancel_all()
     task.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await task
